@@ -231,7 +231,7 @@ class MatformerPreTrainedModel(PreTrainedModel):
                                     num_labels=num_labels, pooling_type=pooling_type)
         if holder is None:
             ckpt_configs.import_config(overrides.asdict(include_defaults=False))
-            overrides = MatformerConfigs()
+            overrides = ckpt_configs
 
         model_dict = load_model(checkpoint_holder=holder, configs=overrides,
                                 map_location=map_location, dtype=dtype, inference=True,
@@ -588,7 +588,7 @@ class MatformerForTokenClassification(MatformerPreTrainedModel):
             labels = labels.to(logits.device)
             if labels.dtype in (torch.int32, torch.int64):
                 loss = F.cross_entropy(
-                    logits.transpose(1, 2).reshape(-1, logits.size(-1)),
+                    logits.reshape(-1, logits.size(-1)),
                     labels.reshape(-1), ignore_index=-100)
             else:
                 loss = F.binary_cross_entropy_with_logits(logits, labels.to(logits.dtype))

@@ -1,23 +1,10 @@
-"""FlashInfer attention kernel: paged keys and values, so inference appends one token at a time
-instead of recomputing the whole prefix.
-
-It is an inference-only implementation (constraints={'is_training': False}): training keeps
-flash/sdpa. It is also the only kernel that needs a KV batch state, so it is never selected by
-priority -- ask for it with MATFORMER_ATTENTION_NORMAL=flashinfer or run_task.py --attention.
-
-The state (matformer.utils.kv_cache.KVBatchState) travels inside the batch's attributes and says
-everything the kernel needs: which pages back each sequence, how long it is, and where in the page
-table the tokens of this call must be written. Positions are absolute, which is what makes a
-decode step append after the prefix rather than overwrite it; RoPE stays outside the kernel (the
-mixer applies it with the same offsets), so ALiBi is what flashinfer is asked for here.
-"""
 from __future__ import annotations
 
 import torch
 import torch.nn as nn
 
 from matformer.matformer_registry import registry
-from matformer.utils.kv_cache import PAGED_KV_CACHE_KEY
+from matformer.generation.kv_cache import PAGED_KV_CACHE_KEY
 
 
 @registry.register(

@@ -1,8 +1,9 @@
 id = "mdat_view"
 title = "Create and shuffle a view"
 description = "Define a selection of the container, write its pointer file and shuffle it."
-category = "Data"
+category = "MDAT"
 order = 60
+includes = ["_fragments/mdat_plan.toml"]
 
 [[steps]]
 id = "container"
@@ -73,6 +74,7 @@ name = "shuffle_source"
 kind = "bool"
 label = "Shuffle the source view first"
 default = true
+advanced = true
 doc = "A head or range view is a slice of a shuffled pointer file."
 when = { field = "mode", in = ["head", "range"] }
 [[steps.fields]]
@@ -85,11 +87,13 @@ name = "use"
 kind = "bool"
 label = "Make it the active view"
 default = true
+advanced = true
 
 [action]
 kind = "mdat"
 name = "view"
 container = "${container}"
+open = false
 [[action.commands]]
 cmd = "open"
 args = { path = "${container}" }
@@ -111,7 +115,7 @@ when = { field = "mode", is = "range" }
 args = { name = "${view_name}", start = "${start}", end = "${end}", source = "${source_view}" }
 [[action.commands]]
 cmd = "shuffle"
-when = { field = "shuffle", truthy = true }
+when = { all = [{ field = "mode", in = ["head", "range"] }, { field = "shuffle", truthy = true }] }
 args = { view = "${view_name}" }
 [[action.commands]]
 cmd = "use"

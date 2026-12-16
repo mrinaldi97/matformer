@@ -12,7 +12,6 @@ from matformer.dataclasses.model_dataclasses import ModelConfig
 from matformer.utils.matformer_cache import ensure_cache, CachedStuff
 from matformer.matformer_registry import registry
 from matformer.utils.masked_models import Maskerator
-from matformer.matformer_tokenizers import ByteLevelTokenizer,MatformerTokenizer
 from .language_models import Autoregressive_Model
 from ..transformer import NakedTransformer
 #Other

@@ -1,0 +1,1354 @@
+#!/usr/bin/env python3
+"""MS-DOS style configurator for Matformer assets, preferences, registry, and servers.
+
+Interactive TUI (default on TTY):
+    ./configure                     # Open TUI (starts on [1] Assets tab)
+    ./configure --servers           # Open TUI directly on [6] Servers tab
+    ./configure --tab env           # Open TUI on a specific tab
+
+CLI (non-interactive):
+    ./configure assets [show | set PATH [--move]]
+    ./configure --list [--all] [--file PATH]
+    ./configure --set attention.normal=sdpa [--file PATH]
+    ./configure --reset [--file PATH]
+    ./configure servers {list|get|add|delete|status|spawn|kill|respawn|install|sync} ...
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+os.environ.setdefault("MATFORMER_SERVER", "0")
+
+from matformer.interface.server import fleet as servers_mod
+from matformer.utils import env_variables, matformer_assets, preferences
+
+
+def _get_registry():
+    from matformer.matformer_registry import registry
+    return registry
+
+
+def _registry_entries(show_all: bool = False):
+    reg = _get_registry()
+    out = []
+    for cat, cobj in sorted(reg.registry.items()):
+        for var, vobj in sorted(cobj.variants.items()):
+            impls = sorted(vobj.implementations.values(), key=lambda i: (-i.priority, i.implementation_name))
+            if impls and (show_all or len(impls) > 1):
+                out.append((cat, var, impls))
+    return out
+
+
+def _flat_dict(data: dict, prefix: str = "") -> list[tuple[str, Any]]:
+    rows: list[tuple[str, Any]] = []
+    for k, v in data.items():
+        full = f"{prefix}.{k}" if prefix else k
+        if isinstance(v, dict) and v:
+            rows.extend(_flat_dict(v, full))
+        else:
+            rows.append((full, v))
+    return rows
+
+
+# ── Non-interactive CLI ────────────────────────────────────────────────────────
+
+def _assets_cli(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="configure assets", description="Inspect or relocate matformer_assets.")
+    sub = p.add_subparsers(dest="cmd")
+    sub.add_parser("show", help="Show current matformer_assets path and subfolders")
+    p_set = sub.add_parser("set", help="Set matformer_assets in configuration.yaml (optionally moving files)")
+    p_set.add_argument("path", help="New absolute path for matformer_assets")
+    p_set.add_argument("--move", action="store_true", help="Move existing files from current assets folder")
+    args = p.parse_args(argv)
+
+    if args.cmd == "set":
+        res = matformer_assets.relocate(args.path, move_files=bool(args.move))
+        print(json.dumps(res, indent=2))
+        return 0
+    root = matformer_assets.assets_root()
+    print(f"root:   {root or '(unset)'}")
+    print(f"source: {matformer_assets.configured_source()}")
+    if root is not None:
+        for area in matformer_assets.AREAS:
+            sub_dir = root / matformer_assets.AREA_FOLDER[area]
+            status = "ok" if sub_dir.is_dir() else "missing"
+            print(f"  {area:<14} {sub_dir} [{status}]")
+    return 0
+
+
+def _servers_cli(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="configure servers", description="Manage configured Matformer servers.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("list", help="List configured servers")
+    p_get = sub.add_parser("get", help="Show JSON spec for one server")
+    p_get.add_argument("name")
+
+    p_add = sub.add_parser("add", help="Add or update a server spec")
+    p_add.add_argument("name")
+    p_add.add_argument("--address", required=True, help="host, user@host, or host:port")
+    p_add.add_argument("--auth", default="ssh_default",
+                       choices=["ssh_default", "ssh_key", "password", "advanced", "direct"])
+    p_add.add_argument("--port", type=int, default=8765)
+    p_add.add_argument("--ssh-port", type=int, default=22)
+    p_add.add_argument("--key", default="")
+    p_add.add_argument("--user", default="")
+    p_add.add_argument("--ssh-cmd", default="")
+    p_add.add_argument("--root", default="~/matformer")
+    p_add.add_argument("--python", default="python3")
+    p_add.add_argument("--assets", default=servers_mod.DEFAULT_ASSETS_PATH)
+    p_add.add_argument("--role", default="standard", choices=["standard", "cluster"])
+    p_add.add_argument("--api-key", default="")
+    p_add.add_argument("--setup", default="manual", choices=["manual", "auto"])
+    p_add.add_argument("--install-method", default="rsync", choices=["rsync", "git"])
+    p_add.add_argument("--git-url", default=servers_mod.DEFAULT_REPO_URL)
+    p_add.add_argument("--venv-mode", default="create", choices=["create", "existing"])
+    p_add.add_argument("--extras", default="full", help="Comma-separated pyproject.toml extras (default: full; empty for base)")
+    p_add.add_argument("--no-pip-install", action="store_true")
+    p_add.add_argument("--no-start", action="store_true")
+    p_add.add_argument("--old-name", default=None)
+
+    p_del = sub.add_parser("delete", help="Delete a configured server")
+    p_del.add_argument("name")
+
+    p_st = sub.add_parser("status", help="Probe a server (default: local)")
+    p_st.add_argument("name", nargs="?", default=None)
+
+    p_sp = sub.add_parser("spawn", help="Spawn server without duplicating an existing instance")
+    p_sp.add_argument("name", nargs="?", default=None)
+    p_sp.add_argument("--force-respawn", action="store_true")
+    p_sp.add_argument("--python", default="")
+    p_sp.add_argument("--assets", default="")
+    p_sp.add_argument("--timeout", type=float, default=30.0)
+
+    p_kl = sub.add_parser("kill", help="Stop or force-kill a running/blocked server")
+    p_kl.add_argument("name", nargs="?", default=None)
+    p_kl.add_argument("--force", action="store_true")
+    p_kl.add_argument("--timeout", type=float, default=8.0)
+
+    p_rs = sub.add_parser("respawn", help="Kill existing/blocked server and respawn fresh")
+    p_rs.add_argument("name", nargs="?", default=None)
+    p_rs.add_argument("--no-force", action="store_true")
+    p_rs.add_argument("--python", default="")
+    p_rs.add_argument("--assets", default="")
+    p_rs.add_argument("--timeout", type=float, default=30.0)
+
+    p_in = sub.add_parser("install", help="Install Matformer remotely over SSH")
+    p_in.add_argument("name")
+    p_in.add_argument("--method", default=None, choices=["rsync", "git"])
+    p_in.add_argument("--no-venv", action="store_true")
+    p_in.add_argument("--python", default=None)
+    p_in.add_argument("--extras", default=None, help="Comma-separated pyproject.toml extras (default: full; '' for base)")
+    p_in.add_argument("--no-pip-install", action="store_true")
+    p_in.add_argument("--git-url", default=None)
+
+    p_sy = sub.add_parser("sync", help="Sync Matformer code remotely without touching venv")
+    p_sy.add_argument("name")
+    p_sy.add_argument("--method", default="rsync", choices=["rsync", "git"])
+
+    args = p.parse_args(argv)
+    on_step = lambda i, total, label, _c: print(f"[{i}/{total}] {label}", flush=True)
+    on_line = lambda line: (sys.stdout.write(line), sys.stdout.flush())
+
+    if args.cmd == "list":
+        specs = servers_mod.list_servers()
+        rows = specs if any(s.get("name") == "local" for s in specs) else [
+            dict(servers_mod.default_local_server(), _builtin=True), *specs,
+        ]
+        for s in rows:
+            ssh = s.get("ssh") or {}
+            _, d_host, _ = servers_mod.parse_address(s.get("url") or "", 8765)
+            kind = "ssh" if ssh else ("local" if (s.get("_builtin") or d_host in servers_mod._LOCAL_HOSTS) else "direct")
+            target = f"{ssh['host']}:{ssh.get('remote_port', 8765)}" if ssh else (s.get("url") or "")
+            role = s.get("role") or ("cluster" if s.get("cluster") else "standard")
+            tag = " [built-in]" if s.get("_builtin") else ""
+            print(f"{s['name']:20s} {kind:7s} {target:40s} role={role}{tag}")
+        return 0
+    if args.cmd == "get":
+        spec = servers_mod.get_server(args.name)
+        if spec is None:
+            sys.exit(f"Unknown server '{args.name}'")
+        print(json.dumps(spec, indent=2, ensure_ascii=False))
+        return 0
+    if args.cmd == "add":
+        spec = servers_mod.build_server_spec(
+            name=args.name, address=args.address, remote_port=args.port,
+            auth_mode=args.auth, ssh_port=args.ssh_port, key_path=args.key,
+            user=args.user, ssh_command=args.ssh_cmd, root=args.root,
+            python=args.python, assets=args.assets, role=args.role,
+            api_key=args.api_key, setup_mode=args.setup,
+            install_method=args.install_method, git_url=args.git_url,
+            venv_mode=args.venv_mode, pip_install=not args.no_pip_install,
+            extras=args.extras, start=not args.no_start,
+        )
+        servers_mod.upsert_server(spec, old_name=args.old_name)
+        print(f"Saved server '{spec['name']}' to {servers_mod.servers_file()}")
+        return 0
+    if args.cmd == "delete":
+        if not servers_mod.delete_server(args.name):
+            sys.exit(f"Server '{args.name}' not found")
+        print(f"Deleted server '{args.name}'")
+        return 0
+    if args.cmd == "status":
+        print(json.dumps(servers_mod.server_status(args.name), indent=2, default=str))
+        return 0
+    if args.cmd == "spawn":
+        res = servers_mod.spawn_server(
+            args.name, python=args.python, assets=args.assets,
+            force_respawn=args.force_respawn, timeout=args.timeout,
+        )
+        print(json.dumps(res, indent=2, default=str))
+        return 0 if res.get("running") else 1
+    if args.cmd == "kill":
+        res = servers_mod.kill_server(args.name, force=args.force, timeout=args.timeout)
+        print(json.dumps(res, indent=2, default=str))
+        return 0 if res.get("stopped") else 1
+    if args.cmd == "respawn":
+        res = servers_mod.respawn_server(
+            args.name, force=not args.no_force, python=args.python,
+            assets=args.assets, timeout=args.timeout,
+        )
+        print(json.dumps(res, indent=2, default=str))
+        return 0 if res.get("running") else 1
+    if args.cmd == "install":
+        res = servers_mod.install_remote(
+            args.name, method=args.method,
+            create_venv=False if args.no_venv else None,
+            python_path=args.python,
+            pip_install=False if args.no_pip_install else None,
+            extras=args.extras,
+            git_url=args.git_url, on_step=on_step, on_line=on_line,
+        )
+        return 0 if res.get("ok") else 1
+    if args.cmd == "sync":
+        res = servers_mod.sync_remote(args.name, method=args.method, on_step=on_step, on_line=on_line)
+        return 0 if res.get("ok") else 1
+    return 1
+
+
+# ── MS-DOS ncurses TUI (Calm Navy / Soft Cyan / Silver / Deep Crimson) ─────────
+
+C_BODY = 1      # Crisp off-white on deep navy
+C_SEL = 2       # Dark ink on calm cyan (selection bar / active tab)
+C_HI = 3        # Bright sky-cyan on deep navy (active/overridden values — no orange!)
+C_BAR = 4       # Dark ink on light silver (top/bottom chrome bars)
+C_DANGER = 5    # White on deep crimson (errors / danger dialogs)
+C_ALERT = 6     # Deep crimson on light silver (dirty marker in chrome bar)
+C_INPUT = 7     # Bright white on charcoal (input fields & drop shadows)
+C_MUTED = 8     # Soft slate-blue on deep navy (secondary descriptions/defaults)
+C_OK = 9        # Soft mint-green on deep navy (running / ok indicators)
+
+
+class _UI:
+    """Compact reusable ncurses primitives shared by every configurator tab."""
+
+    def __init__(self, scr):
+        import curses
+        self.curses = curses
+        self.scr = scr
+        curses.curs_set(0)
+        curses.start_color()
+        if curses.COLORS >= 256:
+            bg = 17           # Deep midnight navy (easy on the eyes)
+            curses.init_pair(C_BODY, 253, bg)
+            curses.init_pair(C_SEL, 16, 73)        # Black on calm teal-cyan
+            curses.init_pair(C_HI, 117, bg)        # Crisp light sky-cyan on navy
+            curses.init_pair(C_BAR, 16, 250)       # Charcoal on soft silver
+            curses.init_pair(C_DANGER, 255, 124)   # White on deep crimson
+            curses.init_pair(C_ALERT, 124, 250)    # Deep crimson on silver
+            curses.init_pair(C_INPUT, 255, 235)    # Bright white on dark charcoal
+            curses.init_pair(C_MUTED, 110, bg)     # Muted steel-blue on navy
+            curses.init_pair(C_OK, 114, bg)        # Calm sage-green on navy
+        else:
+            curses.init_pair(C_BODY, curses.COLOR_WHITE, curses.COLOR_BLUE)
+            curses.init_pair(C_SEL, curses.COLOR_BLACK, curses.COLOR_CYAN)
+            curses.init_pair(C_HI, curses.COLOR_CYAN, curses.COLOR_BLUE)
+            curses.init_pair(C_BAR, curses.COLOR_BLACK, curses.COLOR_WHITE)
+            curses.init_pair(C_DANGER, curses.COLOR_WHITE, curses.COLOR_RED)
+            curses.init_pair(C_ALERT, curses.COLOR_RED, curses.COLOR_WHITE)
+            curses.init_pair(C_INPUT, curses.COLOR_WHITE, curses.COLOR_BLACK)
+            curses.init_pair(C_MUTED, curses.COLOR_WHITE, curses.COLOR_BLUE)
+            curses.init_pair(C_OK, curses.COLOR_GREEN, curses.COLOR_BLUE)
+        scr.bkgd(" ", curses.color_pair(C_BODY))
+
+    def pair(self, idx: int, bold: bool = False, underline: bool = False) -> int:
+        attr = self.curses.color_pair(idx)
+        if bold:
+            attr |= self.curses.A_BOLD
+        if underline:
+            attr |= self.curses.A_UNDERLINE
+        return attr
+
+    def put(self, y: int, x: int, text: str, attr: int, max_w: int | None = None):
+        h, w = self.scr.getmaxyx()
+        if y < 0 or y >= h or x >= w:
+            return
+        avail = min(w - 1 - x, max_w if max_w is not None else w - 1 - x)
+        if avail <= 0:
+            return
+        try:
+            self.scr.addnstr(y, x, text, avail, attr)
+        except self.curses.error:
+            pass
+
+    def draw_box(self, y: int, x: int, bh: int, bw: int, title: str, fill_attr: int, border_attr: int):
+        h, w = self.scr.getmaxyx()
+        shadow = self.pair(C_INPUT)
+        for sy in range(y + 1, min(h - 1, y + bh + 1)):
+            self.put(sy, min(w - 2, x + bw), "  ", shadow)
+        if y + bh < h - 1:
+            self.put(y + bh, x + 2, " " * min(bw, w - 1 - (x + 2)), shadow)
+        top = "+" + "-" * max(0, bw - 2) + "+"
+        mid = "|" + " " * max(0, bw - 2) + "|"
+        self.put(y, x, top, border_attr, bw)
+        for row in range(1, bh - 1):
+            self.put(y + row, x, mid, fill_attr, bw)
+            self.put(y + row, x, "|", border_attr, 1)
+            self.put(y + row, x + bw - 1, "|", border_attr, 1)
+        self.put(y + bh - 1, x, top, border_attr, bw)
+        if title:
+            t = f" {title} "
+            self.put(y, x + max(2, (bw - len(t)) // 2), t, border_attr | self.curses.A_BOLD, bw - 4)
+
+    def confirm(self, title: str, message: str, *, danger: bool = True) -> bool:
+        h, w = self.scr.getmaxyx()
+        lines = [ln for ln in message.splitlines() if ln] or [message]
+        bw = min(w - 4, max(46, max(len(l) for l in lines) + 6, len(title) + 8))
+        bh = min(h - 4, len(lines) + 6)
+        y, x = max(1, (h - bh) // 2), max(1, (w - bw) // 2)
+        attr = self.pair(C_DANGER if danger else C_BAR)
+        self.draw_box(y, x, bh, bw, title, attr, attr | self.curses.A_BOLD)
+        for i, line in enumerate(lines[: bh - 4]):
+            self.put(y + 2 + i, x + 3, line, attr, bw - 6)
+        prompt = "[Y] Yes    [N / Esc] No"
+        self.put(y + bh - 2, x + max(2, (bw - len(prompt)) // 2), prompt, attr | self.curses.A_BOLD, bw - 4)
+        self.scr.refresh()
+        while True:
+            ch = self.scr.getch()
+            if ch in (ord("y"), ord("Y")):
+                return True
+            if ch in (ord("n"), ord("N"), 27, ord("q"), ord("Q")):
+                return False
+
+    def choose(self, title: str, options: list[tuple[str, str]]) -> str | None:
+        h, w = self.scr.getmaxyx()
+        bw = min(w - 4, max(50, max(len(lbl) for _, lbl in options) + 10, len(title) + 8))
+        bh = min(h - 4, len(options) + 5)
+        y, x = max(1, (h - bh) // 2), max(1, (w - bw) // 2)
+        sel = 0
+        while True:
+            self.draw_box(y, x, bh, bw, title, self.pair(C_BODY), self.pair(C_BODY, bold=True))
+            for i, (_val, lbl) in enumerate(options):
+                attr = self.pair(C_SEL, bold=True) if i == sel else self.pair(C_BODY)
+                self.put(y + 2 + i, x + 2, f" {lbl}".ljust(bw - 4), attr, bw - 4)
+            self.put(y + bh - 2, x + 2, " [Enter] Select   [Esc] Cancel ".ljust(bw - 4), self.pair(C_BAR), bw - 4)
+            self.scr.refresh()
+            ch = self.scr.getch()
+            if ch in (27, ord("q"), ord("Q")):
+                return None
+            if ch in (self.curses.KEY_UP, ord("k")):
+                sel = (sel - 1) % len(options)
+            elif ch in (self.curses.KEY_DOWN, ord("j")):
+                sel = (sel + 1) % len(options)
+            elif ch in (10, 13):
+                return options[sel][0]
+
+    def checklist(self, title: str, items: list[tuple[str, str]], selected: set[str],
+                  *, all_key: str | None = None, all_members: list[str] | None = None) -> list[str] | None:
+        """Multi-select checkbox popup (Space toggles, Enter confirms, Esc cancels)."""
+        sel_set = set(selected)
+        members = list(all_members or [])
+        if all_key and all_key in sel_set:
+            sel_set.update(members)
+        idx, top = 0, 0
+        while True:
+            h, w = self.scr.getmaxyx()
+            bw = min(w - 4, 80)
+            bh = min(h - 3, len(items) + 6)
+            y, x = max(1, (h - bh) // 2), max(1, (w - bw) // 2)
+            vis = max(1, bh - 5)
+            if idx < top:
+                top = idx
+            elif idx >= top + vis:
+                top = idx - vis + 1
+            self.draw_box(y, x, bh, bw, title, self.pair(C_BODY), self.pair(C_BODY, bold=True))
+            for row in range(vis):
+                pos = top + row
+                if pos >= len(items):
+                    break
+                key, desc = items[pos]
+                mark = "[x]" if key in sel_set else "[ ]"
+                line = f" {mark} {key:16s} {desc}".ljust(bw - 4)
+                attr = self.pair(C_SEL, bold=True) if pos == idx else (
+                    self.pair(C_HI, bold=True) if key in sel_set else self.pair(C_BODY)
+                )
+                self.put(y + 2 + row, x + 2, line, attr, bw - 4)
+            chosen_preview = [all_key] if (all_key and all_key in sel_set) else [k for k, _ in items if k != all_key and k in sel_set]
+            footer = f" [Space] Toggle  [Enter] Confirm ({','.join(chosen_preview) or 'base'})  [Esc] Cancel "
+            self.put(y + bh - 2, x + 2, footer.ljust(bw - 4), self.pair(C_BAR), bw - 4)
+            self.scr.refresh()
+            ch = self.scr.getch()
+            if ch in (27, ord("q"), ord("Q")):
+                return None
+            if ch in (self.curses.KEY_UP, ord("k")):
+                idx = (idx - 1) % len(items)
+            elif ch in (self.curses.KEY_DOWN, ord("j")):
+                idx = (idx + 1) % len(items)
+            elif ch == ord(" "):
+                key = items[idx][0]
+                if all_key and key == all_key:
+                    if all_key in sel_set:
+                        sel_set.discard(all_key)
+                        for m in members:
+                            sel_set.discard(m)
+                    else:
+                        sel_set.add(all_key)
+                        sel_set.update(members)
+                else:
+                    if key in sel_set:
+                        sel_set.discard(key)
+                    else:
+                        sel_set.add(key)
+                    if all_key and members:
+                        if all(m in sel_set for m in members):
+                            sel_set.add(all_key)
+                        else:
+                            sel_set.discard(all_key)
+            elif ch in (10, 13):
+                if all_key and all_key in sel_set:
+                    return [all_key]
+                return [k for k, _ in items if k != all_key and k in sel_set]
+
+    def prompt_text(self, label: str, initial: str = "", hint: str = "") -> str | None:
+        h, w = self.scr.getmaxyx()
+        bw = min(w - 4, max(58, len(label) + 14, len(hint) + 8))
+        bh = 7 if hint else 6
+        y, x = max(1, (h - bh) // 2), max(1, (w - bw) // 2)
+        buf = list(str(initial or ""))
+        pos = len(buf)
+        self.curses.curs_set(1)
+        try:
+            while True:
+                self.draw_box(y, x, bh, bw, f"Edit {label}", self.pair(C_BODY), self.pair(C_BODY, bold=True))
+                field_w = bw - 6
+                text = "".join(buf)
+                start = max(0, pos - field_w + 1)
+                self.put(y + 2, x + 3, text[start : start + field_w].ljust(field_w), self.pair(C_INPUT, bold=True), field_w)
+                if hint:
+                    self.put(y + 3, x + 3, hint, self.pair(C_MUTED), field_w)
+                self.put(y + bh - 2, x + 3, "[Enter] Accept   [Esc] Cancel", self.pair(C_HI), field_w)
+                self.scr.move(y + 2, x + 3 + min(field_w - 1, pos - start))
+                self.scr.refresh()
+                ch = self.scr.getch()
+                if ch == 27:
+                    return None
+                if ch in (10, 13):
+                    return "".join(buf)
+                if ch in (self.curses.KEY_BACKSPACE, 127, 8):
+                    if pos > 0:
+                        buf.pop(pos - 1)
+                        pos -= 1
+                elif ch == self.curses.KEY_DC:
+                    if pos < len(buf):
+                        buf.pop(pos)
+                elif ch == self.curses.KEY_LEFT:
+                    pos = max(0, pos - 1)
+                elif ch == self.curses.KEY_RIGHT:
+                    pos = min(len(buf), pos + 1)
+                elif ch == self.curses.KEY_HOME:
+                    pos = 0
+                elif ch == self.curses.KEY_END:
+                    pos = len(buf)
+                elif 32 <= ch <= 126:
+                    buf.insert(pos, chr(ch))
+                    pos += 1
+        finally:
+            self.curses.curs_set(0)
+
+    def run_external_tty(self, header: str, fn):
+        self.curses.def_prog_mode()
+        self.curses.endwin()
+        print("\033[2J\033[H", end="", flush=True)
+        print(f"=== {header} ===\n", flush=True)
+        try:
+            res = fn()
+            if isinstance(res, dict):
+                print("\nResult:", "OK" if res.get("ok", True) else f"FAILED: {res.get('error')}", flush=True)
+        except Exception as exc:
+            print(f"\nERROR: {exc}", flush=True)
+        try:
+            input("\nPress Enter to return to Matformer Configurator...")
+        except EOFError:
+            pass
+        self.curses.reset_prog_mode()
+        self.scr.clear()
+        self.scr.refresh()
+
+
+# ── Modular Tab Implementations ────────────────────────────────────────────────
+
+class _AssetsTab:
+    key = "assets"
+    label = "ASSETS"
+
+    def __init__(self, on_relocated=None):
+        self.idx = 0
+        self.on_relocated = on_relocated
+
+    def dirty(self) -> bool:
+        return False
+
+    def source_hint(self) -> str:
+        return matformer_assets.CONFIG_FILENAME
+
+    def help_keys(self) -> str:
+        return " [C] Change & Relocate  [P] Set Path Only  [B] Create Subfolders  [1-6/Tab] Switch  [Q] Quit "
+
+    def _rows(self):
+        root = matformer_assets.assets_root()
+        rows = []
+        for area in matformer_assets.AREAS:
+            sub = (root / matformer_assets.AREA_FOLDER[area]) if root else None
+            if sub and sub.is_dir():
+                try:
+                    n = sum(1 for _ in sub.iterdir())
+                except OSError:
+                    n = 0
+                status = f"OK ({n} items)"
+            elif sub:
+                status = "MISSING"
+            else:
+                status = "UNSET"
+            rows.append((area, str(sub) if sub else "(assets root unset)", status))
+        return root, rows
+
+    def draw(self, ui: _UI, top_y: int, body_h: int, w: int) -> str:
+        root, rows = self._rows()
+        src = matformer_assets.configured_source()
+        ui.put(top_y, 0, f" Assets Root : {root or '(not configured)'}".ljust(w), ui.pair(C_HI, bold=True))
+        ui.put(top_y + 1, 0, f" Config File : {matformer_assets.config_file()}   (active source: {src})".ljust(w), ui.pair(C_MUTED))
+        hdr = f" {'AREA':16s} {'STATUS':16s} PATH"
+        ui.put(top_y + 3, 0, hdr.ljust(w), ui.pair(C_BODY, underline=True))
+        self.idx = max(0, min(self.idx, max(0, len(rows) - 1)))
+        list_h = max(1, body_h - 4)
+        for r in range(min(list_h, len(rows))):
+            area, path_s, status = rows[r]
+            line = f" {area:16s} {status:16s} {path_s}".ljust(w)
+            if r == self.idx:
+                attr = ui.pair(C_SEL, bold=True)
+            elif status == "MISSING":
+                attr = ui.pair(C_DANGER, bold=True)
+            elif status.startswith("OK"):
+                attr = ui.pair(C_OK)
+            else:
+                attr = ui.pair(C_BODY)
+            ui.put(top_y + 4 + r, 0, line, attr)
+        return f"Preferences dir: {preferences.directory()}  |  Press [C] to relocate matformer_assets"
+
+    def handle_key(self, ui: _UI, ch: int, _body_h: int) -> tuple[str, bool]:
+        if ch in (ui.curses.KEY_UP, ord("k")):
+            self.idx = max(0, self.idx - 1)
+        elif ch in (ui.curses.KEY_DOWN, ord("j")):
+            self.idx = min(len(matformer_assets.AREAS) - 1, self.idx + 1)
+        elif ch in (ord("c"), ord("C"), ord("p"), ord("P"), 10, 13):
+            cur = str(matformer_assets.assets_root() or (Path.home() / "matformer_assets"))
+            entered = ui.prompt_text("matformer_assets path", cur, hint="Absolute path (e.g. /data/matformer_assets)")
+            if not entered or not entered.strip():
+                return "", False
+            move_files = False
+            if ch in (ord("c"), ord("C"), 10, 13) and matformer_assets.assets_root() is not None:
+                old = matformer_assets.assets_root()
+                if old and old.is_dir() and Path(entered).expanduser().resolve() != old.resolve():
+                    move_files = ui.confirm(
+                        "Relocate Files",
+                        f"Move existing files from:\n  {old}\nto:\n  {Path(entered).expanduser()}\nand update {matformer_assets.CONFIG_FILENAME}?",
+                        danger=False,
+                    )
+            try:
+                res = matformer_assets.relocate(entered.strip(), move_files=move_files)
+                if callable(self.on_relocated):
+                    self.on_relocated()
+                moved = res.get("moved", 0)
+                extra = f" (moved {moved} entries)" if move_files else ""
+                return f"Assets root set to {res['new_root']}{extra} -> updated {matformer_assets.CONFIG_FILENAME}", False
+            except Exception as exc:
+                return f"Assets update failed: {exc}", True
+        elif ch in (ord("b"), ord("B")):
+            created = matformer_assets.ensure_layout()
+            return (f"Created {len(created)} missing subfolder(s)." if created else "All asset subfolders exist."), False
+        return "", False
+
+
+class _RegistryTab:
+    key = "registry"
+    label = "REGISTRY"
+
+    def __init__(self, reg_path: Path | None, show_all: bool):
+        self.reg_path = reg_path
+        self.show_all = show_all
+        self.loaded = False
+        self.reg_obj = None
+        self.eff_path: Path | None = reg_path
+        self.overrides: dict = {}
+        self.items: list = []
+        self.idx = 0
+        self.top = 0
+        self.is_dirty = False
+
+    def reset_cache(self):
+        self.loaded = False
+
+    def _ensure(self):
+        if self.loaded:
+            return
+        self.reg_obj = _get_registry()
+        self.eff_path = self.reg_path or self.reg_obj.ini_path
+        self.overrides = dict(self.reg_obj.load_ini(self.eff_path))
+        self.items = _registry_entries(self.show_all)
+        self.loaded = True
+
+    def dirty(self) -> bool:
+        return self.is_dirty
+
+    def source_hint(self) -> str:
+        return self.eff_path.name if self.eff_path else "registry.ini"
+
+    def help_keys(self) -> str:
+        return " [Enter/Lt/Rt] Cycle  [R] Auto  [A] Show All  [C] Clear  [S] Save  [1-6/Tab] Switch  [Q] Quit "
+
+    def draw(self, ui: _UI, top_y: int, body_h: int, w: int) -> str:
+        self._ensure()
+        self.idx = max(0, min(self.idx, max(0, len(self.items) - 1)))
+        list_h = max(1, body_h - 1)
+        if self.idx < self.top:
+            self.top = self.idx
+        elif self.idx >= self.top + list_h:
+            self.top = self.idx - list_h + 1
+        ui.put(top_y, 0, f" {'CATEGORY.VARIANT':34s} {'SELECTED':24s} IMPLEMENTATIONS".ljust(w),
+               ui.pair(C_BODY, underline=True))
+        for row in range(list_h):
+            pos = self.top + row
+            if pos >= len(self.items):
+                break
+            cat, var, impls = self.items[pos]
+            cur = self.overrides.get((cat, var))
+            sel = f"[{cur}]" if cur else f"auto ({impls[0].implementation_name})"
+            opts = " ".join(i.implementation_name for i in impls)
+            line = f" {cat + '.' + var:34s} {sel:24s} {opts}".ljust(w)
+            attr = ui.pair(C_SEL, bold=True) if pos == self.idx else (
+                ui.pair(C_HI, bold=True) if cur else ui.pair(C_BODY)
+            )
+            ui.put(top_y + 1 + row, 0, line, attr)
+        if self.items:
+            cat, var, _ = self.items[self.idx]
+            return f"Env override: MATFORMER_{cat.upper()}_{var.upper()}  |  File: {self.eff_path}"
+        return "No registry entries"
+
+    def handle_key(self, ui: _UI, ch: int, body_h: int) -> tuple[str, bool]:
+        self._ensure()
+        if ch in (ui.curses.KEY_UP, ord("k")):
+            self.idx -= 1
+        elif ch in (ui.curses.KEY_DOWN, ord("j")):
+            self.idx += 1
+        elif ch == ui.curses.KEY_PPAGE:
+            self.idx -= body_h
+        elif ch == ui.curses.KEY_NPAGE:
+            self.idx += body_h
+        elif ch in (10, 13, ord(" "), ui.curses.KEY_RIGHT, ui.curses.KEY_LEFT) and self.items:
+            cat, var, impls = self.items[self.idx]
+            cycle = [None] + [i.implementation_name for i in impls]
+            cur = self.overrides.get((cat, var))
+            step = -1 if ch == ui.curses.KEY_LEFT else 1
+            nxt = cycle[(cycle.index(cur) + step) % len(cycle)] if cur in cycle else cycle[1]
+            if nxt is None:
+                self.overrides.pop((cat, var), None)
+            else:
+                self.overrides[(cat, var)] = nxt
+            self.is_dirty = True
+        elif ch in (ord("r"), ord("R")) and self.items:
+            cat, var, _ = self.items[self.idx]
+            if self.overrides.pop((cat, var), None) is not None:
+                self.is_dirty = True
+        elif ch in (ord("c"), ord("C")):
+            if self.overrides and ui.confirm("Clear Overrides", "Clear all registry.ini overrides?", danger=True):
+                self.overrides.clear()
+                self.is_dirty = True
+        elif ch in (ord("a"), ord("A")):
+            self.show_all = not self.show_all
+            self.items = _registry_entries(self.show_all)
+        elif ch in (ord("s"), ord("S")):
+            self.reg_obj.save_ini(self.overrides, self.eff_path)
+            self.is_dirty = False
+            return f"Saved {len(self.overrides)} override(s) to {self.eff_path}", False
+        return "", False
+
+
+class _EnvVarsTab:
+    key = "env"
+    label = "ENV VARS"
+
+    def __init__(self):
+        self.idx = 0
+        self.top = 0
+        self._docs = env_variables.documented_vars()
+
+    def dirty(self) -> bool:
+        return False
+
+    def source_hint(self) -> str:
+        return "default_env_vars.ini"
+
+    def help_keys(self) -> str:
+        return " [Enter] Set Default  [N] Add Custom Var  [R] Unset  [C] Clear All  [1-6/Tab] Switch  [Q] Quit "
+
+    def _rows(self) -> list[dict]:
+        saved = dict((preferences.read("default_env_vars") or {}).get("env") or {})
+        rows = []
+        seen = set()
+        for entry in self._docs:
+            name = entry["name"]
+            seen.add(name)
+            rows.append({
+                "name": name,
+                "saved": saved.get(name),
+                "default": entry.get("default", ""),
+                "desc": entry.get("description", ""),
+            })
+        for name, val in sorted(saved.items()):
+            if name not in seen:
+                rows.append({"name": name, "saved": val, "default": "", "desc": "(custom override)"})
+        return rows
+
+    def draw(self, ui: _UI, top_y: int, body_h: int, w: int) -> str:
+        rows = self._rows()
+        self.idx = max(0, min(self.idx, max(0, len(rows) - 1)))
+        list_h = max(1, body_h - 1)
+        if self.idx < self.top:
+            self.top = self.idx
+        elif self.idx >= self.top + list_h:
+            self.top = self.idx - list_h + 1
+        ui.put(top_y, 0, f" {'VARIABLE':36s} {'VALUE':20s} DESCRIPTION".ljust(w), ui.pair(C_BODY, underline=True))
+        for r in range(list_h):
+            pos = self.top + r
+            if pos >= len(rows):
+                break
+            item = rows[pos]
+            val_s = f"[{item['saved']}]" if item["saved"] is not None else (f"def:{item['default']}" if item["default"] else "(unset)")
+            line = f" {item['name']:36s} {val_s:20s} {item['desc']}".ljust(w)
+            attr = ui.pair(C_SEL, bold=True) if pos == self.idx else (
+                ui.pair(C_HI, bold=True) if item["saved"] is not None else ui.pair(C_BODY)
+            )
+            ui.put(top_y + 1 + r, 0, line, attr)
+        return f"File: {preferences.path('default_env_vars')}  (applied via os.environ.setdefault on import)"
+
+    def handle_key(self, ui: _UI, ch: int, body_h: int) -> tuple[str, bool]:
+        rows = self._rows()
+        if ch in (ui.curses.KEY_UP, ord("k")):
+            self.idx -= 1
+        elif ch in (ui.curses.KEY_DOWN, ord("j")):
+            self.idx += 1
+        elif ch == ui.curses.KEY_PPAGE:
+            self.idx -= body_h
+        elif ch == ui.curses.KEY_NPAGE:
+            self.idx += body_h
+        elif ch in (10, 13, ord("e"), ord("E")) and rows:
+            item = rows[self.idx]
+            cur = item["saved"] if item["saved"] is not None else item["default"]
+            val = ui.prompt_text(item["name"], cur, hint=item["desc"][:70])
+            if val is not None:
+                val = val.strip()
+                if val == "":
+                    preferences.unset("default_env_vars", f"env.{item['name']}")
+                    return f"Unset default for {item['name']}", False
+                preferences.set("default_env_vars", f"env.{item['name']}", val)
+                return f"Saved {item['name']} = {val}", False
+        elif ch in (ord("n"), ord("N")):
+            name = ui.prompt_text("Variable Name", "", hint="e.g. HF_HOME or CUDA_VISIBLE_DEVICES")
+            if name and name.strip():
+                vname = name.strip()
+                val = ui.prompt_text(f"Default value for {vname}", "")
+                if val is not None and val.strip() != "":
+                    preferences.set("default_env_vars", f"env.{vname}", val.strip())
+                    return f"Saved {vname} = {val.strip()}", False
+        elif ch in (ord("r"), ord("R"), ord("d"), ord("D")) and rows:
+            item = rows[self.idx]
+            if preferences.unset("default_env_vars", f"env.{item['name']}"):
+                return f"Reset {item['name']} to built-in default", False
+            return f"{item['name']} has no override set", False
+        elif ch in (ord("c"), ord("C")):
+            if ui.confirm("Clear Env Defaults", "Remove all overrides from default_env_vars.ini?", danger=True):
+                preferences.write("default_env_vars", {})
+                return "Cleared default_env_vars.ini", False
+        return "", False
+
+
+class _TomlPrefsTab:
+    """Reusable tab for TOML preference files (`server.ini` and `slurm.ini`)."""
+
+    def __init__(self, pref_name: str, label: str):
+        self.key = pref_name
+        self.pref_name = pref_name
+        self.label = label
+        self.idx = 0
+        self.top = 0
+
+    def dirty(self) -> bool:
+        return False
+
+    def source_hint(self) -> str:
+        return f"{self.pref_name}.ini"
+
+    def help_keys(self) -> str:
+        return " [Enter] Edit  [N] Add Key  [R] Reset Override  [1-6/Tab] Switch  [Q] Quit "
+
+    def _rows(self) -> list[tuple[str, Any, bool]]:
+        layered = dict(_flat_dict(preferences.layered(self.pref_name)))
+        local_over = dict(_flat_dict(preferences.read(self.pref_name)))
+        return [(k, layered[k], k in local_over) for k in layered]
+
+    def draw(self, ui: _UI, top_y: int, body_h: int, w: int) -> str:
+        rows = self._rows()
+        self.idx = max(0, min(self.idx, max(0, len(rows) - 1)))
+        list_h = max(1, body_h - 1)
+        if self.idx < self.top:
+            self.top = self.idx
+        elif self.idx >= self.top + list_h:
+            self.top = self.idx - list_h + 1
+        ui.put(top_y, 0, f" {'KEY':34s} {'SOURCE':12s} VALUE".ljust(w), ui.pair(C_BODY, underline=True))
+        for r in range(list_h):
+            pos = self.top + r
+            if pos >= len(rows):
+                break
+            k, v, is_over = rows[pos]
+            src = "override" if is_over else "default"
+            val_s = json.dumps(v) if not isinstance(v, str) else v
+            line = f" {k:34s} {src:12s} {val_s}".ljust(w)
+            attr = ui.pair(C_SEL, bold=True) if pos == self.idx else (
+                ui.pair(C_HI, bold=True) if is_over else ui.pair(C_BODY)
+            )
+            ui.put(top_y + 1 + r, 0, line, attr)
+        return f"Override file: {preferences.path(self.pref_name)}  (layered over shipped defaults)"
+
+    def handle_key(self, ui: _UI, ch: int, body_h: int) -> tuple[str, bool]:
+        rows = self._rows()
+        if ch in (ui.curses.KEY_UP, ord("k")):
+            self.idx -= 1
+        elif ch in (ui.curses.KEY_DOWN, ord("j")):
+            self.idx += 1
+        elif ch == ui.curses.KEY_PPAGE:
+            self.idx -= body_h
+        elif ch == ui.curses.KEY_NPAGE:
+            self.idx += body_h
+        elif ch in (10, 13, ord("e"), ord("E")) and rows:
+            k, v, _ = rows[self.idx]
+            cur = json.dumps(v) if not isinstance(v, str) else v
+            entered = ui.prompt_text(k, cur, hint="TOML value (strings, numbers, true/false, [lists])")
+            if entered is not None:
+                preferences.set(self.pref_name, k, entered.strip())
+                return f"Saved {self.pref_name}: {k} = {entered.strip()}", False
+        elif ch in (ord("n"), ord("N")):
+            k = ui.prompt_text("Dotted Key", "", hint="e.g. jobs.max_cpu_jobs or submit.time")
+            if k and k.strip():
+                val = ui.prompt_text(f"Value for {k.strip()}", "")
+                if val is not None:
+                    preferences.set(self.pref_name, k.strip(), val.strip())
+                    return f"Saved {self.pref_name}: {k.strip()} = {val.strip()}", False
+        elif ch in (ord("r"), ord("R"), ord("d"), ord("D")) and rows:
+            k, _, is_over = rows[self.idx]
+            if is_over and preferences.unset(self.pref_name, k):
+                return f"Reset {k} to shipped default", False
+            return f"{k} is already using shipped default", False
+        return "", False
+
+
+class _ServersTab:
+    key = "servers"
+    label = "SERVERS"
+
+    def __init__(self):
+        self.idx = 0
+        self.top = 0
+        self.states: dict[str, dict] = {}
+        self._probed_local = False
+
+    def dirty(self) -> bool:
+        return False
+
+    def source_hint(self) -> str:
+        return servers_mod.servers_file().name
+
+    def help_keys(self) -> str:
+        return " [N] New [E] Edit [D] Del [P] Probe [L] Spawn [K] Kill [X] Kill-9 [F] Respawn [I] Install [U] Sync [Q] Quit "
+
+    def _rows(self) -> list[dict]:
+        specs = servers_mod.list_servers()
+        if any(s.get("name") == "local" for s in specs):
+            return specs
+        return [dict(servers_mod.default_local_server(), _builtin=True), *specs]
+
+    def _ensure_local_probed(self):
+        if self._probed_local:
+            return
+        self._probed_local = True
+        local_row = next((r for r in self._rows() if r.get("name") == "local" and not r.get("ssh")), None)
+        if local_row is not None:
+            try:
+                self.states["local"] = servers_mod.server_status(local_row, timeout=0.5)
+            except Exception:
+                pass
+
+    def _server_form(self, ui: _UI, current: dict | None = None) -> dict | None:
+        spec = dict(current or {})
+        ssh = dict(spec.get("ssh") or {})
+        if ssh:
+            auth_mode = ssh.get("auth_mode") or ("ssh_key" if ssh.get("key") else "ssh_default")
+            address, rport = ssh.get("host", ""), str(ssh.get("remote_port", 8765))
+        elif spec:
+            auth_mode = "direct"
+            _, address, port = servers_mod.parse_address(spec.get("url", "127.0.0.1:8765"), 8765)
+            rport = str(port)
+        else:
+            auth_mode, address, rport = "ssh_default", "", "8765"
+
+        state = {
+            "name": spec.get("name", ""),
+            "address": address,
+            "remote_port": rport,
+            "auth_mode": auth_mode,
+            "ssh_port": str(ssh.get("port", 22)),
+            "key_path": ssh.get("key", ""),
+            "ssh_command": ssh.get("ssh_command", ""),
+            "root": ssh.get("root") or "~/matformer",
+            "python": ssh.get("python") or "python3",
+            "assets": ssh.get("assets") or spec.get("assets") or servers_mod.DEFAULT_ASSETS_PATH,
+            "role": spec.get("role") or ("cluster" if spec.get("cluster") else "standard"),
+            "install_method": ssh.get("install_method") or "rsync",
+            "git_url": ssh.get("git_url") or servers_mod.DEFAULT_REPO_URL,
+            "extras": ",".join(servers_mod.normalize_install_extras(ssh.get("extras"))),
+            "start": "yes" if ssh.get("start", True) else "no",
+            "api_key": spec.get("key", ""),
+        }
+        fields = [
+            ("name", "Name", None),
+            ("address", "Address (user@host)", None),
+            ("remote_port", "RPC Port", None),
+            ("auth_mode", "Auth Mode", ["ssh_default", "ssh_key", "password", "advanced", "direct"]),
+            ("ssh_port", "SSH Port", None),
+            ("key_path", "SSH Key Path", None),
+            ("ssh_command", "Custom SSH Cmd", None),
+            ("root", "Matformer Root", None),
+            ("python", "Remote Python/Venv", None),
+            ("assets", "Assets Folder", None),
+            ("role", "Server Role", ["standard", "cluster"]),
+            ("install_method", "Install Method", ["rsync", "git"]),
+            ("git_url", "Git URL", None),
+            ("extras", "Install Groups", "extras"),
+            ("start", "Auto-Start Remote", ["yes", "no"]),
+            ("api_key", "API Key (optional)", None),
+        ]
+        sel, top, err = 0, 0, ""
+        title = f"Edit Server: {spec['name']}" if spec.get("name") else "New Server"
+        while True:
+            h, w = ui.scr.getmaxyx()
+            bw, bh = min(w - 4, 78), min(h - 3, len(fields) + 6)
+            y, x = max(1, (h - bh) // 2), max(1, (w - bw) // 2)
+            vis = max(1, bh - 5)
+            if sel < top:
+                top = sel
+            elif sel >= top + vis:
+                top = sel - vis + 1
+            ui.draw_box(y, x, bh, bw, title, ui.pair(C_BODY), ui.pair(C_BODY, bold=True))
+            for r in range(vis):
+                idx = top + r
+                if idx >= len(fields):
+                    break
+                key, lbl, choices = fields[idx]
+                val = state[key]
+                shown = f"<{val}>" if isinstance(choices, list) else (f"[{val or 'base'}]" if choices == "extras" else (val or "(empty)"))
+                attr = ui.pair(C_SEL, bold=True) if idx == sel else (
+                    ui.pair(C_HI) if choices else ui.pair(C_BODY)
+                )
+                ui.put(y + 2 + r, x + 2, f" {lbl:20s}: {shown}".ljust(bw - 4), attr, bw - 4)
+            if err:
+                ui.put(y + bh - 3, x + 2, f" {err} ".ljust(bw - 4), ui.pair(C_DANGER, bold=True), bw - 4)
+            ui.put(y + bh - 2, x + 2, " [Enter] Edit/Cycle  [S/F2] Save  [Esc] Cancel ".ljust(bw - 4),
+                   ui.pair(C_BAR), bw - 4)
+            ui.scr.refresh()
+            err = ""
+            ch = ui.scr.getch()
+            if ch == 27:
+                return None
+            if ch in (ui.curses.KEY_UP, ord("k")):
+                sel = (sel - 1) % len(fields)
+            elif ch in (ui.curses.KEY_DOWN, ord("j")):
+                sel = (sel + 1) % len(fields)
+            elif ch in (10, 13, ord(" "), ui.curses.KEY_RIGHT, ui.curses.KEY_LEFT):
+                key, lbl, choices = fields[sel]
+                if isinstance(choices, list):
+                    step = -1 if ch == ui.curses.KEY_LEFT else 1
+                    cur = state[key]
+                    state[key] = choices[(choices.index(cur) + step) % len(choices)] if cur in choices else choices[0]
+                elif choices == "extras" and ch in (10, 13, ord(" ")):
+                    picked = self._pick_extras(ui, state["extras"])
+                    if picked is not None:
+                        state["extras"] = ",".join(picked)
+                elif ch in (10, 13):
+                    edited = ui.prompt_text(lbl, state[key])
+                    if edited is not None:
+                        state[key] = edited.strip()
+            elif ch in (ord("s"), ord("S"), ui.curses.KEY_F2):
+                try:
+                    return servers_mod.build_server_spec(
+                        name=state["name"], address=state["address"],
+                        remote_port=int(state["remote_port"] or 8765),
+                        auth_mode=state["auth_mode"], ssh_port=int(state["ssh_port"] or 22),
+                        key_path=state["key_path"], ssh_command=state["ssh_command"],
+                        root=state["root"], python=state["python"], assets=state["assets"],
+                        role=state["role"], install_method=state["install_method"],
+                        git_url=state["git_url"], extras=state["extras"],
+                        start=(state["start"] == "yes"), api_key=state["api_key"],
+                        existing_url=spec.get("url", "") if spec.get("ssh") else "",
+                    )
+                except Exception as exc:
+                    err = str(exc)
+
+    def _pick_extras(self, ui: _UI, current: Any) -> list[str] | None:
+        groups = servers_mod.optional_dependency_groups()
+        members = servers_mod.full_group_members()
+        items = [(g["name"], g["description"][:54]) for g in groups]
+        initial = set(servers_mod.normalize_install_extras(current))
+        return ui.checklist(
+            "Select Install Component Groups (pyproject.toml)",
+            items, initial, all_key="full", all_members=members,
+        )
+
+    def draw(self, ui: _UI, top_y: int, body_h: int, w: int) -> str:
+        self._ensure_local_probed()
+        rows = self._rows()
+        self.idx = max(0, min(self.idx, max(0, len(rows) - 1)))
+        list_h = max(1, body_h - 1)
+        if self.idx < self.top:
+            self.top = self.idx
+        elif self.idx >= self.top + list_h:
+            self.top = self.idx - list_h + 1
+        ui.put(top_y, 0, f" {'NAME':18s} {'KIND':7s} {'TARGET':34s} {'ROLE':9s} STATE".ljust(w),
+               ui.pair(C_BODY, underline=True))
+        for r in range(list_h):
+            pos = self.top + r
+            if pos >= len(rows):
+                break
+            s = rows[pos]
+            ssh = s.get("ssh") or {}
+            _, d_host, _ = servers_mod.parse_address(s.get("url") or "", 8765)
+            kind = "ssh" if ssh else ("local" if (s.get("_builtin") or d_host in servers_mod._LOCAL_HOSTS) else "direct")
+            target = f"{ssh['host']}:{ssh.get('remote_port', 8765)}" if ssh else (s.get("url") or "")
+            role = s.get("role") or ("cluster" if s.get("cluster") else "standard")
+            st = self.states.get(s["name"])
+            if st and st.get("port") and st.get("state") in ("running", "blocked"):
+                disp_host = ssh["host"] if ssh else (st.get("host") or "127.0.0.1")
+                target = f"{disp_host}:{st['port']}"
+            st_label = st["state"].upper() if st else "unknown"
+            if st and st.get("pid"):
+                st_label += f" (pid {st['pid']})"
+            line = f" {s['name']:18s} {kind:7s} {target:34s} {role:9s} {st_label}".ljust(w)
+            is_bad = bool(st and st.get("state") in ("blocked", "port_busy"))
+            if pos == self.idx:
+                attr = ui.pair(C_SEL, bold=True)
+            elif is_bad:
+                attr = ui.pair(C_DANGER, bold=True)
+            elif st and st.get("running"):
+                attr = ui.pair(C_OK, bold=True)
+            else:
+                attr = ui.pair(C_BODY)
+            ui.put(top_y + 1 + r, 0, line, attr)
+            if pos == self.idx and is_bad:
+                ui.put(top_y + 1 + r, 72, f" {st_label} ", ui.pair(C_DANGER, bold=True))
+
+        cur_s = rows[self.idx] if rows else None
+        info = f"File: {servers_mod.servers_file()}"
+        if cur_s and cur_s.get("ssh"):
+            info += f"  |  root={cur_s['ssh'].get('root', '.')}  py={cur_s['ssh'].get('python', 'python3')}"
+        elif cur_s and cur_s.get("_builtin"):
+            info += "  |  built-in local server ([L] Spawn, [P] Probe, [K] Kill, [F] Respawn)"
+        return info
+
+    def handle_key(self, ui: _UI, ch: int, body_h: int) -> tuple[str, bool]:
+        rows = self._rows()
+        cur_s = rows[self.idx] if rows else None
+        is_real = bool(cur_s and not cur_s.get("_builtin"))
+        h, w = ui.scr.getmaxyx()
+
+        def _busy(text: str, danger: bool = False):
+            ui.put(h - 2, 0, f" {text}".ljust(w), ui.pair(C_DANGER if danger else C_HI, bold=True))
+            ui.scr.refresh()
+
+        if ch in (ui.curses.KEY_UP, ord("k")):
+            self.idx -= 1
+        elif ch in (ui.curses.KEY_DOWN, ord("j")):
+            self.idx += 1
+        elif ch == ui.curses.KEY_PPAGE:
+            self.idx -= body_h
+        elif ch == ui.curses.KEY_NPAGE:
+            self.idx += body_h
+        elif ch in (ord("n"), ord("N")):
+            new_spec = self._server_form(ui, None)
+            if new_spec:
+                servers_mod.upsert_server(new_spec)
+                return f"Added server '{new_spec['name']}'.", False
+        elif ch in (ord("e"), ord("E"), 10, 13) and cur_s:
+            old_name = cur_s["name"] if is_real else None
+            edited = self._server_form(ui, cur_s)
+            if edited:
+                servers_mod.upsert_server(edited, old_name=old_name)
+                self.states.pop(old_name, None)
+                return f"Saved server '{edited['name']}'.", False
+        elif ch in (ord("d"), ord("D")) and cur_s:
+            if not is_real:
+                return "'local' is built-in (use [E] to customize or [K] to stop it).", False
+            if ui.confirm("Delete Server", f"Delete configured server '{cur_s['name']}'?", danger=True):
+                servers_mod.delete_server(cur_s["name"])
+                self.states.pop(cur_s["name"], None)
+                return f"Deleted server '{cur_s['name']}'.", False
+        elif ch in (ord("p"), ord("P")) and cur_s:
+            _busy(f"Probing '{cur_s['name']}'…")
+            try:
+                st = servers_mod.server_status(cur_s)
+                self.states[cur_s["name"]] = st
+                msg = f"{cur_s['name']}: {st['state']}" + (f" (pid {st['pid']})" if st.get("pid") else "")
+                return msg, st["state"] in ("blocked", "port_busy")
+            except Exception as exc:
+                return f"Probe failed: {exc}", True
+        elif ch in (ord("l"), ord("L")) and cur_s:
+            _busy(f"Checking/spawning '{cur_s['name']}'…")
+            try:
+                res = servers_mod.spawn_server(cur_s, force_respawn=False, on_status=_busy)
+                self.states[cur_s["name"]] = res
+                if res.get("already_running") or res.get("blocked"):
+                    h_disp = res.get("host") or res.get("ssh_host") or cur_s["name"]
+                    p_disp = res.get("port") or res.get("remote_port") or "?"
+                    pid_disp = res.get("pid") or "?"
+                    title = "Blocked Server Detected" if res.get("blocked") else "Server Already Running"
+                    body = (
+                        f"A{'n unresponsive' if res.get('blocked') else ' running'} Matformer server is on "
+                        f"{h_disp}:{p_disp} (PID {pid_disp}).\nTerminate it and relaunch a fresh server?"
+                    )
+                    if ui.confirm(title, body, danger=True):
+                        _busy(f"Respawning '{cur_s['name']}'…", danger=True)
+                        res2 = servers_mod.respawn_server(cur_s, force=True, on_status=_busy)
+                        self.states[cur_s["name"]] = res2
+                        return f"Respawned '{cur_s['name']}' on port {res2.get('port')} (pid {res2.get('pid')}).", False
+                    return f"Kept existing '{cur_s['name']}' on port {p_disp} (pid {pid_disp}).", bool(res.get("blocked"))
+                return f"Spawned '{cur_s['name']}' on port {res.get('port')} (pid {res.get('pid')}).", False
+            except Exception as exc:
+                return f"Spawn failed: {exc}", True
+        elif ch in (ord("k"), ord("K")) and cur_s:
+            if ui.confirm("Kill Server", f"Stop Matformer server on '{cur_s['name']}'?", danger=True):
+                try:
+                    res = servers_mod.kill_server(cur_s, force=False)
+                    self.states[cur_s["name"]] = servers_mod.server_status(cur_s)
+                    return f"Stopped '{cur_s['name']}' (method={res.get('method')}).", False
+                except Exception as exc:
+                    return f"Kill failed: {exc}", True
+        elif ch in (ord("x"), ord("X")) and cur_s:
+            if ui.confirm("Force Kill (-9)", f"Send SIGKILL (kill -9) to '{cur_s['name']}' immediately?", danger=True):
+                _busy(f"Sending SIGKILL to '{cur_s['name']}'…", danger=True)
+                try:
+                    res = servers_mod.kill_server(cur_s, force=True)
+                    self.states.pop(cur_s["name"], None)
+                    return f"SIGKILL sent to '{cur_s['name']}' (pids={res.get('killed_pids')}).", False
+                except Exception as exc:
+                    return f"SIGKILL failed: {exc}", True
+        elif ch in (ord("f"), ord("F")) and cur_s:
+            if ui.confirm("Force Kill & Respawn", f"Force-kill and respawn '{cur_s['name']}'?", danger=True):
+                _busy(f"Respawning '{cur_s['name']}'…", danger=True)
+                try:
+                    res = servers_mod.respawn_server(cur_s, force=True, on_status=_busy)
+                    self.states[cur_s["name"]] = res
+                    return f"Respawned '{cur_s['name']}' on port {res.get('port')} (pid {res.get('pid')}).", False
+                except Exception as exc:
+                    return f"Respawn failed: {exc}", True
+        elif ch in (ord("i"), ord("I")) and cur_s:
+            if not cur_s.get("ssh"):
+                return f"'{cur_s['name']}' is not an SSH server.", True
+            choice = ui.choose(f"Install Matformer on {cur_s['name']}", [
+                ("rsync_venv", "Copy local repo via rsync + create .venv"),
+                ("git_venv", "Clone/pull from GitHub + create .venv"),
+                ("rsync_existing", "Copy local repo via rsync + install into configured Python"),
+                ("git_existing", "Clone/pull from GitHub + install into configured Python"),
+            ])
+            if choice:
+                extras = self._pick_extras(ui, cur_s["ssh"].get("extras"))
+                if extras is not None:
+                    method = "git" if choice.startswith("git") else "rsync"
+                    create_venv = choice.endswith("_venv")
+                    suffix = servers_mod.format_install_extras(extras)
+                    ui.run_external_tty(
+                        f"Install matformer{suffix} -> {cur_s['name']} ({method})",
+                        lambda: servers_mod.install_remote(
+                            cur_s, method=method, create_venv=create_venv, extras=extras,
+                            on_step=lambda i, t, lbl, _c: print(f"\n[{i}/{t}] {lbl}", flush=True),
+                            on_line=lambda ln: (sys.stdout.write(ln), sys.stdout.flush()),
+                        ),
+                    )
+                    return f"Finished install of matformer{suffix} on '{cur_s['name']}'.", False
+        elif ch in (ord("u"), ord("U")) and cur_s:
+            if not cur_s.get("ssh"):
+                return f"'{cur_s['name']}' is not an SSH server.", True
+            method = ui.choose(f"Sync Matformer -> {cur_s['name']}", [
+                ("rsync", "Sync local checkout via rsync (keeps remote venv)"),
+                ("git", "Update remote checkout via git pull (keeps remote venv)"),
+            ])
+            if method:
+                ui.run_external_tty(
+                    f"Sync Matformer -> {cur_s['name']} ({method})",
+                    lambda: servers_mod.sync_remote(
+                        cur_s, method=method,
+                        on_step=lambda i, t, lbl, _c: print(f"\n[{i}/{t}] {lbl}", flush=True),
+                        on_line=lambda ln: (sys.stdout.write(ln), sys.stdout.flush()),
+                    ),
+                )
+                return f"Finished sync workflow for '{cur_s['name']}'.", False
+        return "", False
+
+
+def _tui_main(reg_path: Path | None, show_all: bool, initial_tab: str = "assets") -> int:
+    import curses
+
+    def run(scr):
+        ui = _UI(scr)
+        reg_tab = _RegistryTab(reg_path, show_all)
+        tabs = [
+            _AssetsTab(on_relocated=reg_tab.reset_cache),
+            reg_tab,
+            _EnvVarsTab(),
+            _TomlPrefsTab("server", "SERVER"),
+            _TomlPrefsTab("slurm", "SLURM"),
+            _ServersTab(),
+        ]
+        tab_keys = [t.key for t in tabs]
+        cur_idx = tab_keys.index(initial_tab) if initial_tab in tab_keys else 0
+        msg, msg_err, warned_quit = "", False, False
+
+        while True:
+            h, w = scr.getmaxyx()
+            body_h = max(1, h - 4)
+            scr.erase()
+            active = tabs[cur_idx]
+
+            # Top chrome bar + tabs
+            ui.put(0, 0, " " * w, ui.pair(C_BAR))
+            ui.put(0, 1, "MATFORMER", ui.pair(C_BAR, bold=True))
+            tx = 12
+            for i, t in enumerate(tabs):
+                star = "*" if t.dirty() else ""
+                lbl = f" [{i + 1}] {t.label}{star} "
+                attr = ui.pair(C_SEL if i == cur_idx else C_BAR, bold=True)
+                ui.put(0, tx, lbl, attr)
+                if star:
+                    ui.put(0, tx + len(lbl) - 2, "*", ui.pair(C_ALERT, bold=True))
+                tx += len(lbl)
+            hint = f"[{active.source_hint()}]"
+            if tx + len(hint) + 2 < w:
+                ui.put(0, w - len(hint) - 2, hint, ui.pair(C_BAR))
+
+            default_info = active.draw(ui, 1, body_h, w)
+            info = msg or default_info
+            info_attr = ui.pair(C_DANGER, bold=True) if msg_err else ui.pair(C_MUTED)
+            ui.put(h - 2, 0, f" {info}".ljust(w), info_attr)
+            ui.put(h - 1, 0, active.help_keys().ljust(w), ui.pair(C_BAR))
+            scr.refresh()
+            msg, msg_err = "", False
+
+            ch = scr.getch()
+            if ch == 9:  # Tab
+                cur_idx = (cur_idx + 1) % len(tabs)
+                continue
+            if ch == curses.KEY_BTAB:
+                cur_idx = (cur_idx - 1) % len(tabs)
+                continue
+            if ord("1") <= ch <= ord(str(len(tabs))):
+                cur_idx = ch - ord("1")
+                continue
+            if ch in (ord("q"), ord("Q"), 27):
+                if any(t.dirty() for t in tabs) and not warned_quit:
+                    msg, msg_err, warned_quit = "Unsaved changes! Press S to save or Q again to discard.", True, True
+                    continue
+                return 0
+            warned_quit = False
+            msg, msg_err = active.handle_key(ui, ch, body_h)
+
+    return curses.wrapper(run)
+
+
+def _registry_cli(args) -> int:
+    reg = _get_registry()
+    path = Path(args.file) if args.file else reg.ini_path
+    overrides = dict(reg.load_ini(path))
+    if args.reset:
+        overrides.clear()
+        reg.save_ini(overrides, path)
+        print(f"Cleared overrides in {path}")
+        return 0
+    if args.set:
+        for item in args.set:
+            key, _, val = item.partition("=")
+            cat, _, var = key.partition(".")
+            if not (cat and var and val):
+                sys.exit(f"Invalid --set '{item}', expected category.variant=implementation (or auto)")
+            if val.lower() == "auto":
+                overrides.pop((cat, var), None)
+            else:
+                vobj = reg.registry.get(cat) and reg.registry[cat].variants.get(var)
+                if not vobj or val not in vobj.implementations:
+                    avail = sorted(vobj.implementations) if vobj else []
+                    sys.exit(f"Unknown implementation '{val}' for {cat}.{var}. Available: {avail}")
+                overrides[(cat, var)] = val
+        reg.save_ini(overrides, path)
+        print(f"Saved {len(overrides)} override(s) to {path}")
+        return 0
+    if args.list or not sys.stdin.isatty():
+        for cat, var, impls in _registry_entries(args.all):
+            cur = overrides.get((cat, var))
+            default = impls[0].implementation_name
+            choices = ", ".join(f"{i.implementation_name}({i.priority})" for i in impls)
+            mark = f"*{cur}*" if cur else f"auto ({default})"
+            print(f"{cat}.{var:28s} = {mark:24s} [{choices}]")
+        return 0
+    return _tui_main(path, args.all, initial_tab=args.tab or "assets")
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw and raw[0] == "servers":
+        return _servers_cli(raw[1:])
+    if raw and raw[0] == "assets":
+        return _assets_cli(raw[1:])
+
+    p = argparse.ArgumentParser(
+        prog="configure",
+        description="MS-DOS style configurator for Matformer assets, preferences, registry, and servers.",
+    )
+    p.add_argument("--file", help="Path to registry.ini")
+    p.add_argument("--list", action="store_true", help="Print registry variants and active overrides")
+    p.add_argument("--all", action="store_true", help="Include single-implementation variants")
+    p.add_argument("--set", action="append", help="Set override category.variant=impl (or auto)")
+    p.add_argument("--reset", action="store_true", help="Clear all overrides in registry.ini")
+    p.add_argument("--servers", action="store_true", help="Open TUI directly on the Servers tab (or list if non-TTY)")
+    p.add_argument("--tab", choices=["assets", "registry", "env", "server", "slurm", "servers"],
+                   default=None, help="Initial TUI tab (default: assets)")
+    args = p.parse_args(raw)
+
+    if args.servers:
+        if args.list or not sys.stdin.isatty():
+            return _servers_cli(["list"])
+        return _tui_main(Path(args.file) if args.file else None, args.all, initial_tab="servers")
+    return _registry_cli(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

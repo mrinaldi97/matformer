@@ -1,0 +1,22 @@
+# This machine: the connections this console holds and the run catalog it remembers.
+# Mirrors local.py. Nothing here is a server operation, which is why it is not on the Server page.
+
+[page]
+id = "local"
+title = "Local"
+on_open = ["servers", "catalog"]
+
+[source.servers]
+local = "servers"
+
+[source.catalog]
+local = "catalog"
+
+[[view]]
+type = "paned"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "box", weight = 2, children = [ { type = "row", layout = { stretch = "x" }, children = [ { type = "head", text = "Servers" }, { type = "button", text = "Preferences…", variant = "ghost", right = true, do = [{ call = "do_settings" }] }, ] }, { type = "table", id = "servers_table", source = "servers", columns = ["name", "url", "state"], height = 6, pending = "Nothing to show.", empty = "no server configured", layout = { stretch = "x", pad = [0, 4] }, on_double = [{ handler = "toggle_server" }], menu = [ { label = "Connect or disconnect", do = [{ handler = "toggle_server" }] }, { label = "Make this the current server", do = [{ handler = "make_current" }] }, { label = "Server page", do = [{ nav = "server" }] }, { label = "Copy url", do = [{ copy = "{row.url}" }] } ] }, { type = "row", layout = { stretch = "x", pad = [0, 2] }, children = [ { type = "button", text = "Connect", from_table = "servers_table", do = [{ handler = "connect_server" }] }, { type = "button", text = "Disconnect", layout = { pad = [4, 0] }, from_table = "servers_table", do = [{ handler = "disconnect_server" }] }, { type = "button", text = "Make current", variant = "ghost", from_table = "servers_table", do = [{ handler = "make_current" }] }, ] }, { type = "labelframe", text = " Console ", layout = { stretch = "x", pad = [0, 8] }, children = [ { type = "check", text = "record every command and answer", layout = { pad = [6, 2], align = "start" }, do = [{ handler = "toggle_record" }] }, { type = "button", text = "Open the Console tab", variant = "ghost", layout = { pad = [6, [0, 6]], align = "start" }, do = [{ call = "do_console" }] }, ] }, ] },
+
+  { type = "box", weight = 3, children = [ { type = "row", layout = { stretch = "x" }, children = [ { type = "head", text = "Run catalog" }, { type = "label", id = "count", source = "catalog", tone = "muted", text = "{count.catalog} runs", layout = { side = "left", pad = [8, 0] } }, { type = "button", text = "Sync from servers", right = true, do = [{ call = "do_sync_catalog" }] }, { type = "button", text = "Export CSV…", variant = "ghost", right = true, layout = { pad = [4, 0] }, do = [{ export = true, from = "catalog_table", title = "Export the run catalog", filename = "runs.csv", heading = "Run catalog" }] }, ] }, { type = "entry", id = "catalog_filter", layout = { stretch = "x", pad = [0, 4] }, filter_on = "catalog_table" }, { type = "table", id = "catalog_table", source = "catalog", columns = ["server", "project", "run", "version", "started", "steps", "host"], height = 14, empty = "empty catalog: use Sync from servers", filter_by = "{value.catalog_filter}", layout = { stretch = "both", grow = true }, on_double = [{ open = "run", path = "{row.id}" }], menu = [ { label = "Open in Runs", do = [{ open = "run", path = "{row.id}" }] }, { label = "Copy directory", do = [{ copy = "{row.dir}" }] }, { label = "Forget this run", do = [{ handler = "forget_run" }] } ] }, ] },
+]

@@ -5,6 +5,7 @@ from dataclasses import replace
 from matformer.dataclasses.tensors_dataclasses import TensorDC, NormalTensor, PaddedTensor, UnpaddedTensor,UnpaddedTensor,PaddedTensor
 from matformer.transformer_blocks import MultiHeadAttention
 from matformer.matformer_registry import registry
+from matformer.utils.matformer_cache import AdditionalLoss
 
 
 @registry.register(
@@ -207,9 +208,8 @@ class GatedBridgeInjector(nn.Module):
             curr_x_obj = replace(x, tensor=current_x)
             if self.additional_loss:
                 aux_loss = F.mse_loss(memory_bridged, current_x)
-                if 'aux_losses' not in self.cache:
-                    self.cache['aux_losses'] = []
-                self.cache['aux_losses'].append(aux_loss)
+                self.full_cache.additional_losses.append(
+                    AdditionalLoss(f"layer_{self.layer_idx}_memory_bridge_loss", aux_loss))
                 
             mem_obj = replace(previous_state, tensor=memory_bridged)
             attn_out = self.xattn(query_input=curr_x_obj, key_input=mem_obj, value_input=mem_obj)

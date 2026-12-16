@@ -1,0 +1,166 @@
+id = "train_sae"
+title = "Train a Sparse Autoencoder (SAE)"
+description = "Mount and train an SAE plugin on a live model or a collected activation store."
+category = "Interpretability"
+order = 20
+includes = ["_fragments/presets.toml", "_fragments/training_rules.toml"]
+
+[[steps]]
+include = "_fragments/live_or_virtual_source.toml"
+description = "Train on live model forwards or replay activations from a collected store via VirtualModel."
+
+[[steps]]
+id = "sae"
+title = "SAE architecture"
+description = "Target socket, sparsity architecture, and width."
+[[steps.fields]]
+name = "sae_target"
+kind = "choice"
+label = "Target socket"
+source = "model.sockets"
+editable = true
+default = "*layer_output"
+required = true
+doc = "Socket address or glob pattern, for example *.layers.8.layer_output."
+[[steps.fields]]
+name = "sae_variant"
+kind = "radio"
+label = "SAE variant"
+default = "topk"
+required = true
+options = [
+  { value = "standard", label = "Standard (ReLU + L1)", doc = "L1 sparsity penalty on ReLU latents." },
+  { value = "topk", label = "TopK", doc = "Keep top-k latents per token." },
+  { value = "batch_topk", label = "BatchTopK", doc = "Keep top-k average latents across each batch." },
+  { value = "jumprelu", label = "JumpReLU", doc = "Learnable threshold with L0 penalty." },
+]
+[[steps.fields]]
+name = "expansion_factor"
+kind = "int"
+label = "Expansion factor"
+default = 16
+doc = "Latent width multiplier (ignored if Latent dim is set)."
+[[steps.fields]]
+name = "latent_dim"
+kind = "int"
+label = "Latent dim (optional)"
+default = ""
+optional = true
+doc = "Explicit d_sae width. Leave empty to use Expansion factor."
+[[steps.fields]]
+name = "k"
+kind = "int"
+label = "Active latents (k)"
+default = 32
+when = { field = "sae_variant", in = ["topk", "batch_topk"] }
+[[steps.fields]]
+name = "l1_coeff"
+kind = "float"
+label = "L1 coefficient"
+default = 0.001
+when = { field = "sae_variant", is = "standard" }
+[[steps.fields]]
+name = "l0_coeff"
+kind = "float"
+label = "L0 coefficient"
+default = 1.0
+when = { field = "sae_variant", is = "jumprelu" }
+[[steps.fields]]
+name = "sae_dtype"
+kind = "choice"
+label = "Compute dtype"
+default = "float32"
+options = ["float32", "bfloat16", "float16"]
+advanced = true
+[[steps.fields]]
+name = "sae_name"
+kind = "text"
+label = "Plugin name"
+default = "sae"
+advanced = true
+[[steps.fields]]
+name = "dead_feature_window"
+kind = "int"
+label = "Dead feature window"
+default = 1000
+advanced = true
+[[steps.fields]]
+name = "log_every_n_steps"
+kind = "int"
+label = "Log metrics every N steps"
+default = 100
+advanced = true
+
+[[steps]]
+id = "data"
+title = "Dataset"
+description = "Dataset feeding forward passes for SAE training."
+when = { field = "source_mode", is = "live" }
+include_fields = ["_fragments/data_source.toml"]
+preset = "sae_train"
+sections = ["data"]
+variant_by = { data = { field = "data_kind", map = { lazy = "lazy", mdat = "mdat", generative = "generative" } } }
+
+[[steps]]
+id = "training"
+title = "Training"
+description = "Optimizer, budget, and run identity."
+generator = "config"
+preset = "sae_train"
+sections = ["training"]
+
+[[steps]]
+include = { path = "_fragments/launch.toml", defaults = { save_model = false, save_plugins = true }, labels = { save_plugins = "Save trained SAE plugins", save_model = "Save full model" } }
+
+# -- SAE plugin & training assembly --
+[[config_rules]]
+when = { field = "sae_variant", truthy = true }
+append = { path = "plugin", item = { type = "${sae_variant | map(standard=standard_sae, topk=topk_sae, batch_topk=batchtopk_sae, jumprelu=jumprelu_sae)}", name = "${sae_name ?? 'sae'}", targets = "${sae_target ?? '*layer_output'}", dtype = "${sae_dtype ?? 'float32'}", d_sae = "${latent_dim | positive}", dead_feature_window = "${dead_feature_window | int}", log_every_n_steps = "${log_every_n_steps | int}" } }
+set = { "training.learning_signals" = ["sae_training"], "training.freeze_config" = { freeze = ["backbone"] } }
+
+[[config_rules]]
+when = { all = [{ field = "sae_variant", truthy = true }, { not = { field = "latent_dim", gt = 0 } }] }
+merge = { "plugin.-1" = { expansion_factor = "${expansion_factor ?? 16 | int}" } }
+
+[[config_rules]]
+when = { field = "sae_variant", is = "topk" }
+merge = { "plugin.-1" = { k = "${k ?? 32 | int}" } }
+
+[[config_rules]]
+when = { field = "sae_variant", is = "batch_topk" }
+merge = { "plugin.-1" = { k = "${k ?? 32 | float}" } }
+
+[[config_rules]]
+when = { field = "sae_variant", is = "standard" }
+merge = { "plugin.-1" = { l1_coefficient = "${l1_coeff ?? 0.001 | float}" } }
+
+[[config_rules]]
+when = { field = "sae_variant", is = "jumprelu" }
+merge = { "plugin.-1" = { l0_coefficient = "${l0_coeff ?? 1.0 | float}" } }
+
+[[config_rules]]
+when = { not = { field = "training.save_what", exists = true } }
+set = { "training.save_what" = "plugins" }
+
+[action]
+kind = "train"
+name = "${training.run_name}"
+project = "${training.project_name}"
+options = { device = "${device}", gpus = "${gpus}", save_model = "${save_model}", save_plugins = "${save_plugins}" }
+
+[presets.sae_train]
+extends = "training_base"
+focus = ["training.batch_size"]
+[presets.sae_train.values]
+"data.batch_size" = 16
+"data.max_seq_len" = 512
+"training.learning_signals" = ["sae_training"]
+"training.lr" = 0.001
+"training.max_steps" = 10000
+"training.max_epochs" = 1
+"training.batch_size" = 16
+"training.save_what" = "plugins"
+"training.run_name" = "sae-run"
+"training.project_name" = "interpretability"
+"training.checkpoint_name" = "sae-run"
+"training.save_dir" = "./checkpoints/sae-run"

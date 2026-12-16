@@ -6,7 +6,7 @@
 # NOTE: LayerNorm eps is hardcoded to 1e-12 in HF (no config field).
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: false
     bias: true
     training_objective: masked
@@ -59,10 +59,10 @@ weight_mapping:
   encoder.blocks.layers.N.mlp_norm.bias:             distilbert.transformer.layer.N.output_layer_norm.bias
   encoder.blocks.layers.N.attn.o_proj.weight:        distilbert.transformer.layer.N.attention.out_lin.weight
   encoder.blocks.layers.N.attn.o_proj.bias:          distilbert.transformer.layer.N.attention.out_lin.bias
-  encoder.blocks.layers.N.mlp.up_proj.weight:        distilbert.transformer.layer.N.lin1.weight
-  encoder.blocks.layers.N.mlp.up_proj.bias:          distilbert.transformer.layer.N.lin1.bias
-  encoder.blocks.layers.N.mlp.down_proj.weight:      distilbert.transformer.layer.N.lin2.weight
-  encoder.blocks.layers.N.mlp.down_proj.bias:        distilbert.transformer.layer.N.lin2.bias
+  encoder.blocks.layers.N.mlp.up_proj.weight:        distilbert.transformer.layer.N.ffn.lin1.weight
+  encoder.blocks.layers.N.mlp.up_proj.bias:          distilbert.transformer.layer.N.ffn.lin1.bias
+  encoder.blocks.layers.N.mlp.down_proj.weight:      distilbert.transformer.layer.N.ffn.lin2.weight
+  encoder.blocks.layers.N.mlp.down_proj.bias:        distilbert.transformer.layer.N.ffn.lin2.bias
 
 weight_transforms:
   - sources:

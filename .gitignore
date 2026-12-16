@@ -1,7 +1,9 @@
 .gitignore
+.gemini
 .aid
 .crush
 .crush_backup
+.crush_backups
 .matformer_server
 .ipynb_checkpoints
 .pytest_cache
@@ -26,3 +28,7 @@ temp_grid_configs
 dataset
 experiments
 tests
+agents
+.agents
+agents_refactor
+agents_new.md

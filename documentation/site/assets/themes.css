@@ -1,0 +1,312 @@
+/* Optional stylesheet variations switchable from the footer dropdown.
+ * Each variation intentionally explores a different documentation archetype:
+ * typography, scale, header/sidebar framing, table treatment, and color palette.
+ */
+
+/* ==================================================================
+ * 1. CLASSIC MANUAL — dark navy top bar, tinted sidebar, serif headings, crisp grid
+ * ================================================================== */
+[data-style="manual"] {
+  --font-size: 15px;
+  --line-height: 1.58;
+  --sidebar-w: 248px;
+  --content-max: 880px;
+  --radius: 2px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: Georgia, "Liberation Serif", "Times New Roman", serif;
+  --bg: #ffffff;
+  --paper: #ffffff;
+  --surface: #edf1f6;
+  --ink: #1a2028;
+  --ink-soft: #354150;
+  --muted: #5b6978;
+  --line: #d4dce6;
+  --line-strong: #aebbc9;
+  --accent: #1d5894;
+  --accent-hover: #143f6b;
+  --accent-soft: #e6f0fa;
+  --accent-border: #aac7e5;
+  --code-bg: #f1f4f8;
+  --code-ink: #182534;
+  --pre-bg: #f7f9fc;
+}
+[data-style="manual"] .site-header {
+  background: #1b3453;
+  border-bottom: 3px solid #2c5b8f;
+}
+[data-style="manual"] .brand {
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+[data-style="manual"] .brand:hover { color: #d5e6f8; }
+[data-style="manual"] .top-nav .nav-tab { color: #c7d6e8; }
+[data-style="manual"] .top-nav .nav-tab:hover { color: #ffffff; background: rgba(255, 255, 255, 0.12); }
+[data-style="manual"] .top-nav .nav-tab.current { color: #ffffff; background: rgba(255, 255, 255, 0.22); }
+[data-style="manual"] .util-link { color: #c7d6e8; }
+[data-style="manual"] .util-link:hover { color: #ffffff; }
+[data-style="manual"] .theme-toggle {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #eef4fb;
+}
+[data-style="manual"] .theme-toggle:hover { background: rgba(255, 255, 255, 0.22); color: #ffffff; border-color: #ffffff; }
+[data-style="manual"] .sidebar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.7rem;
+}
+[data-style="manual"] h1,
+[data-style="manual"] h2 { font-weight: 700; }
+[data-style="manual"] h2 { border-bottom: 2px solid var(--line); }
+
+[data-theme="dark"][data-style="manual"] {
+  --bg: #1c222a;
+  --paper: #222933;
+  --surface: #27303c;
+  --ink: #dde4ec;
+  --ink-soft: #bcc7d4;
+  --muted: #8f9eae;
+  --line: #364252;
+  --line-strong: #4d5d72;
+  --accent: #74b2f0;
+  --accent-hover: #99c9f7;
+  --accent-soft: #23384f;
+  --accent-border: #3a5d82;
+  --code-bg: #293340;
+  --code-ink: #d7e2ee;
+  --pre-bg: #181e26;
+}
+[data-theme="dark"][data-style="manual"] .site-header {
+  background: #142235;
+  border-bottom-color: #366599;
+}
+
+/* ==================================================================
+ * 2. ACADEMIC PAPER — warm ivory book typography, serif prose, booktabs tables
+ * ================================================================== */
+[data-style="paper"] {
+  --font-size: 18px;
+  --line-height: 1.74;
+  --sidebar-w: 244px;
+  --content-max: 740px;
+  --radius: 2px;
+  --font-sans: "Charter", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --font-heading: "Charter", "Palatino Linotype", Georgia, serif;
+  --bg: #f7f3ea;
+  --paper: #fbf8f1;
+  --surface: #efe9dc;
+  --ink: #231e19;
+  --ink-soft: #41382f;
+  --muted: #6f6457;
+  --line: #ddd4c3;
+  --line-strong: #bfb29b;
+  --accent: #8c2d23;
+  --accent-hover: #691f17;
+  --accent-soft: #f4e6e3;
+  --accent-border: #d9b2ab;
+  --code-bg: #f0eadc;
+  --code-ink: #2b231c;
+  --pre-bg: #f5f0e4;
+}
+[data-style="paper"] .site-header {
+  background: var(--bg);
+  border-bottom: 3px double var(--line-strong);
+}
+[data-style="paper"] .brand {
+  font-style: italic;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+[data-style="paper"] .sidebar {
+  border-right: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+[data-style="paper"] h1 { font-weight: 600; font-size: 2rem; }
+[data-style="paper"] h2 { font-weight: 600; border-bottom: 1px solid var(--line-strong); }
+[data-style="paper"] .page-eyebrow { font-style: italic; text-transform: none; letter-spacing: 0.02em; font-size: 0.84rem; }
+/* Booktabs-style tables: horizontal rules only, no vertical grid lines */
+[data-style="paper"] table {
+  border-left: 0;
+  border-right: 0;
+  border-top: 2px solid var(--ink-soft);
+  border-bottom: 2px solid var(--ink-soft);
+  background: transparent;
+}
+[data-style="paper"] th,
+[data-style="paper"] td { border-right: 0; }
+[data-style="paper"] th {
+  background: transparent;
+  border-bottom: 1px solid var(--ink-soft);
+  color: var(--ink);
+}
+[data-style="paper"] .md-section,
+[data-style="paper"] .cmd-group,
+[data-style="paper"] .env-group {
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+[data-theme="dark"][data-style="paper"] {
+  --bg: #23201c;
+  --paper: #2a2621;
+  --surface: #342f28;
+  --ink: #e8e0d4;
+  --ink-soft: #cabfa9;
+  --muted: #9f9484;
+  --line: #403a31;
+  --line-strong: #5c5346;
+  --accent: #db8272;
+  --accent-hover: #ea9e90;
+  --accent-soft: #3b2a26;
+  --accent-border: #66433c;
+  --code-bg: #312c25;
+  --code-ink: #e2d8c9;
+  --pre-bg: #1e1b17;
+}
+
+/* ==================================================================
+ * 3. DENSE REFERENCE — compact API docs, wide measure, sharp utility styling
+ * ================================================================== */
+[data-style="reference"] {
+  --font-size: 14px;
+  --line-height: 1.5;
+  --sidebar-w: 226px;
+  --toc-w: 192px;
+  --content-max: 1020px;
+  --header-h: 44px;
+  --radius: 0px;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-heading: var(--font-sans);
+  --bg: #ffffff;
+  --paper: #ffffff;
+  --surface: #f4f5f7;
+  --ink: #111317;
+  --ink-soft: #2e3440;
+  --muted: #586069;
+  --line: #dcdde2;
+  --line-strong: #b4b8c2;
+  --accent: #1948c7;
+  --accent-hover: #103294;
+  --accent-soft: #ebf0fc;
+  --accent-border: #b5c6f5;
+  --code-bg: #f2f4f8;
+  --code-ink: #141926;
+  --pre-bg: #f8f9fb;
+}
+[data-style="reference"] .site-header {
+  border-bottom: 2px solid var(--ink);
+}
+[data-style="reference"] .brand {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+[data-style="reference"] .layout {
+  padding-top: 1.1rem;
+  gap: 1.6rem;
+}
+[data-style="reference"] .sidebar {
+  font-size: 0.82rem;
+  background: var(--surface);
+  padding: 0.6rem 0.6rem 0.8rem;
+  border-right: 1px solid var(--line-strong);
+}
+[data-style="reference"] h1 { font-size: 1.55rem; margin-top: 0; }
+[data-style="reference"] h2 { font-size: 1.15rem; margin-top: 1.4rem; }
+[data-style="reference"] th,
+[data-style="reference"] td { padding: 0.34rem 0.52rem; font-size: 0.84rem; }
+[data-style="reference"] th {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+}
+[data-style="reference"] pre { padding: 0.65rem 0.8rem; }
+[data-style="reference"] .md-section,
+[data-style="reference"] .cmd-group,
+[data-style="reference"] .env-group { padding: 0.38rem 0.7rem; margin: 0.38rem 0; }
+
+[data-theme="dark"][data-style="reference"] {
+  --bg: #191c21;
+  --paper: #1f2329;
+  --surface: #262b33;
+  --ink: #e2e6ec;
+  --ink-soft: #c0c8d2;
+  --muted: #8b95a3;
+  --line: #323842;
+  --line-strong: #4b5463;
+  --accent: #7aa2f7;
+  --accent-hover: #a0befa;
+  --accent-soft: #222e48;
+  --accent-border: #3a4f7d;
+  --code-bg: #262c36;
+  --code-ink: #dae2ee;
+  --pre-bg: #15181d;
+}
+[data-theme="dark"][data-style="reference"] .site-header {
+  border-bottom-color: var(--accent);
+}
+
+/* ==================================================================
+ * 4. WARM STONE — relaxed rounded cards, stone canvas, ochre/amber accent
+ * ================================================================== */
+[data-style="stone"] {
+  --font-size: 16.5px;
+  --line-height: 1.68;
+  --sidebar-w: 266px;
+  --content-max: 840px;
+  --header-h: 58px;
+  --radius: 10px;
+  --bg: #f1eee9;
+  --paper: #fcfbf9;
+  --surface: #e8e3da;
+  --ink: #211d18;
+  --ink-soft: #423a31;
+  --muted: #6e6459;
+  --line: #ded7cc;
+  --line-strong: #c4b9a8;
+  --accent: #a6520e;
+  --accent-hover: #813d08;
+  --accent-soft: #f7ebdf;
+  --accent-border: #e3c1a2;
+  --code-bg: #ede8df;
+  --code-ink: #29221a;
+  --pre-bg: #f8f5ef;
+}
+[data-style="stone"] .site-header {
+  background: var(--paper);
+  box-shadow: 0 1px 4px rgba(33, 29, 24, 0.05);
+}
+[data-style="stone"] .sidebar {
+  border-right: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.85rem;
+}
+[data-style="stone"] .content {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.6rem 2rem 2rem;
+}
+[data-style="stone"] .toc-card { border-left: 2px solid var(--line); }
+
+[data-theme="dark"][data-style="stone"] {
+  --bg: #1d1b18;
+  --paper: #26231f;
+  --surface: #312d27;
+  --ink: #e7e1d7;
+  --ink-soft: #c9c0b3;
+  --muted: #9c9284;
+  --line: #3b362e;
+  --line-strong: #544d42;
+  --accent: #e59f56;
+  --accent-hover: #f0b77a;
+  --accent-soft: #3a2d1f;
+  --accent-border: #63492e;
+  --code-bg: #2f2b25;
+  --code-ink: #e4dcd0;
+  --pre-bg: #1a1815;
+}

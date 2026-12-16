@@ -1,0 +1,145 @@
+id = "mdat_pretokenize_lazy"
+title = "Pretokenize a lazy dataset"
+description = "Tokenize a JSONL, CSV, CoNLL, HuggingFace or MDAT dataset directly into a pretokenized JSONL or MDAT."
+category = "MDAT"
+order = 55
+includes = ["_fragments/mdat_plan.toml"]
+
+[[steps]]
+id = "source"
+title = "Input dataset"
+description = "Select the source file, folder, MDAT path or HuggingFace dataset."
+[[steps.fields]]
+name = "file_format"
+kind = "choice"
+label = "Input format"
+default = "jsonl"
+options = ["jsonl", "csv", "hf", "mdat", "conll", "conllu"]
+required = true
+[[steps.fields]]
+name = "source"
+kind = "path"
+label = "Source"
+default = ""
+required = true
+doc = "Input file, folder, MDAT path, or HuggingFace dataset name."
+[[steps.fields]]
+name = "text_column"
+kind = "choice"
+label = "Text column"
+default = "text"
+editable = true
+lookup = { rpc = "wizard.dataset_columns", args = { path = "source", data_type = "lazy" }, label = "Load columns" }
+[[steps.fields]]
+name = "prompt_prefix"
+kind = "text"
+label = "Prompt prefix"
+default = ""
+advanced = true
+doc = "Optional prefix prepended to each document before tokenizing."
+
+[[steps]]
+id = "tokenizer"
+title = "Tokenizer and packing"
+description = "Choose the tokenizer and optional sequence truncation or fixed-length packing."
+[[steps.fields]]
+name = "tokenizer"
+kind = "text"
+label = "Tokenizer"
+default = ""
+required = true
+doc = "HuggingFace tokenizer repo or local folder."
+[[steps.fields]]
+name = "max_seq_len"
+kind = "int"
+label = "Max sequence length"
+default = ""
+optional = true
+doc = "Leave empty for no truncation."
+[[steps.fields]]
+name = "pack_seq_len"
+kind = "int"
+label = "Pack sequence length"
+default = ""
+optional = true
+doc = "Concatenate and slice documents into fixed-length blocks. Leave empty to disable."
+[[steps.fields]]
+name = "pack_separator_id"
+kind = "int"
+label = "Pack separator token id"
+default = ""
+optional = true
+advanced = true
+doc = "Token id inserted between packed documents. Empty uses tokenizer EOS."
+[[steps.fields]]
+name = "add_bos"
+kind = "bool"
+label = "Add BOS token"
+default = false
+advanced = true
+[[steps.fields]]
+name = "add_eos"
+kind = "bool"
+label = "Add EOS token"
+default = false
+advanced = true
+
+[[steps]]
+id = "output"
+title = "Output"
+description = "Destination format, path, and optional row slicing."
+[[steps.fields]]
+name = "output_format"
+kind = "radio"
+label = "Output format"
+default = "jsonl"
+required = true
+options = [
+  { value = "jsonl", label = "JSONL", doc = "Line-delimited JSON with input_ids per row." },
+  { value = "mdat", label = "MDAT", doc = "Standalone MDAT dataset folder." },
+]
+[[steps.fields]]
+name = "output"
+kind = "path"
+label = "Output path"
+default = ""
+required = true
+doc = "Destination JSONL file or MDAT folder."
+[[steps.fields]]
+name = "keep_text"
+kind = "bool"
+label = "Keep raw text"
+default = false
+doc = "Retain the original text column alongside input_ids."
+[[steps.fields]]
+name = "limit"
+kind = "int"
+label = "Row limit"
+default = ""
+optional = true
+doc = "Maximum rows to process. Leave empty for all rows."
+[[steps.fields]]
+name = "partition_start"
+kind = "int"
+label = "Partition start"
+default = ""
+optional = true
+advanced = true
+doc = "First row index to process (inclusive). Leave empty for entire dataset."
+[[steps.fields]]
+name = "partition_end"
+kind = "int"
+label = "Partition end"
+default = ""
+optional = true
+advanced = true
+doc = "Last row index to process (exclusive). Leave empty for entire dataset."
+
+[action]
+kind = "mdat"
+name = "pretokenize_lazy"
+container = "${output}"
+open = false
+[[action.commands]]
+cmd = "pretokenize_lazy"
+args = { source = "${source}", output = "${output}", tokenizer = "${tokenizer}", file_format = "${file_format}", output_format = "${output_format}", text_column = "${text_column}", max_seq_len = "${max_seq_len | positive}", pack_seq_len = "${pack_seq_len | positive}", pack_separator_id = "${pack_separator_id | int}", limit = "${limit | positive}", partition_start = "${partition_start | positive}", partition_end = "${partition_end | positive}", keep_text = "${keep_text}", add_bos = "${add_bos}", add_eos = "${add_eos}", prompt_prefix = "${prompt_prefix | nonempty}" }

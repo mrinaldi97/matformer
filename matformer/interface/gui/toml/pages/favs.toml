@@ -1,0 +1,66 @@
+# Favourites: models and datasets kept at hand (fav.list, server-side JSON).
+# Adding opens a path dialog (supports hf:// URIs directly, with a Browse button for local files).
+
+[page]
+id = "favs"
+title = "Favourites"
+on_open = ["favs"]
+
+[source.favs]
+rpc = "fav.list"
+
+[[view]]
+type = "paned"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "box", weight = 1, children = [
+    { type = "head", text = "Favourite models", layout = { stretch = "x" } },
+    { type = "table", id = "models", source = "favs", at = "models", transform = "items", column = "item", columns = ["item"], height = 12, empty = "No favourite models yet.", layout = { stretch = "both", grow = true }, on_double = [{ open = "model", path = "{row.item}" }], menu = [
+      { label = "Load model", do = [{ open = "model", path = "{row.item}" }] },
+      { label = "Copy path", do = [{ copy = "{row.item}" }] },
+      { sep = true },
+      { label = "Remove", do = [{ rpc = "fav.delete", params = { kind = "models", item = "{row.item}" }, refresh = ["favs"] }] },
+    ] },
+    { type = "row", layout = { stretch = "x", pad = [0, 4] }, children = [
+      { type = "button", text = "Add…", variant = "primary", do = [{ dialog = "add_model" }] },
+      { type = "button", text = "Remove", variant = "ghost", layout = { pad = [4, 0] }, from_table = "models", enable_if = "{row.item}", do = [{ rpc = "fav.delete", params = { kind = "models", item = "{row.item}" }, refresh = ["favs"] }] },
+      { type = "button", text = "Load model", from_table = "models", enable_if = "{row.item}", do = [{ open = "model", path = "{row.item}" }] },
+    ] },
+  ] },
+  { type = "box", weight = 1, children = [
+    { type = "head", text = "Favourite datasets", layout = { stretch = "x" } },
+    { type = "table", id = "datasets", source = "favs", at = "datasets", transform = "items", column = "item", columns = ["item"], height = 12, empty = "No favourite datasets yet.", layout = { stretch = "both", grow = true }, on_double = [{ open = "dataset", path = "{row.item}", when = { field = "row.item", not_contains = "://" } }], menu = [
+      { label = "Open in Data & MDAT", do = [{ open = "dataset", path = "{row.item}", when = { field = "row.item", not_contains = "://" } }] },
+      { label = "Copy path", do = [{ copy = "{row.item}" }] },
+      { sep = true },
+      { label = "Remove", do = [{ rpc = "fav.delete", params = { kind = "datasets", item = "{row.item}" }, refresh = ["favs"] }] },
+    ] },
+    { type = "row", layout = { stretch = "x", pad = [0, 4] }, children = [
+      { type = "button", text = "Add…", variant = "primary", do = [{ dialog = "add_dataset" }] },
+      { type = "button", text = "Remove", variant = "ghost", layout = { pad = [4, 0] }, from_table = "datasets", enable_if = "{row.item}", do = [{ rpc = "fav.delete", params = { kind = "datasets", item = "{row.item}" }, refresh = ["favs"] }] },
+      { type = "button", text = "Open in Data & MDAT", from_table = "datasets", enable_if = "{row.item}", do = [{ open = "dataset", path = "{row.item}", when = { field = "row.item", not_contains = "://" } }] },
+    ] },
+  ] },
+]
+
+[dialog.add_model]
+title = "Add favourite model"
+accept = "Add"
+min_width = 560
+explicit = true
+fields = [
+  { name = "item", label = "Model path or hf:// URI", kind = "path", hint = "hf://org/model or /path/to/checkpoint.ckpt" },
+]
+require = ["item"]
+do = [{ rpc = "fav.add", params = { kind = "models", item = "{answers.item}" }, refresh = ["favs"] }]
+
+[dialog.add_dataset]
+title = "Add favourite dataset"
+accept = "Add"
+min_width = 560
+explicit = true
+fields = [
+  { name = "item", label = "Dataset path or hf:// URI", kind = "path", hint = "hf://org/dataset or /path/to/mdat" },
+]
+require = ["item"]
+do = [{ rpc = "fav.add", params = { kind = "datasets", item = "{answers.item}" }, refresh = ["favs"] }]

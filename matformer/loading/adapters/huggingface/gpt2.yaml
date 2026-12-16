@@ -9,7 +9,7 @@
 # direct mapping (gpt2 checkpoints do not ship a separate lm_head tensor, which is fine).
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: true
     bias: true
     training_objective: clm

@@ -4,31 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Model and activation analysis · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section" open><summary>Training</summary><ul><li><a href="wrapper.html">MatformerWrapper</a></li><li><a href="trainer.html">MatformerTrainer</a></li><li><a href="learning-signals.html">Learning signals</a></li><li><a href="logger.html">Logging</a></li><li><a href="control.html">Control</a></li><li><a class="current" href="analysis.html">Model and activation analysis</a></li><li><a href="checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="logger.html">Logging</a></li><li><a class="nav-link" href="control.html">Live training control</a></li><li><a class="nav-link current" href="analysis.html" aria-current="page">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Training <span class="sep">/</span> Model and activation analysis</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/tasks/analysis.py.html"><code>matformer/tasks/analysis.py</code></a> <a href="../file/matformer/utils/tensor_stats.py.html"><code>matformer/utils/tensor_stats.py</code></a> <a href="../file/matformer/utils/profiling.py.html"><code>matformer/utils/profiling.py</code></a></div>
-<h1 id="model-and-activation-analysis">Model and activation analysis<a class="headerlink" href="#model-and-activation-analysis" title="Permanent link"></a></h1>
-<p>Two analysis tasks describe a model without changing the training loop. They are ordinary
-<a href="../tasks/index.html">tasks</a>: their summaries go to the run database, their scalar values become
-metrics, and they can run standalone, inside <code>validation</code>, or on demand through the
-<a href="control.html">control channel</a>.</p>
-<h2 id="one-definition-of-tensor-statistics">One definition of tensor statistics<a class="headerlink" href="#one-definition-of-tensor-statistics" title="Permanent link"></a></h2>
-<p><code>matformer.utils.tensor_stats.compute_tensor_stats(tensor)</code> is the single implementation. The
-same dictionary is returned by <code>TensorDC.stats()</code>, by <code>ParameterEditor.stats(name)</code>, and by both
-analysis tasks.</p>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Training</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Model and activation analysis</span></nav>
+    <div class="sync-warning" role="note"><strong>Out of sync with repository:</strong> listed source file(s) no longer exist: <code>matformer/utils/profiling.py</code>.</div>
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/tasks/analysis.py.html"><code>matformer/tasks/analysis.py</code></a> <a href="../file/matformer/utils/tensor_stats.py.html"><code>matformer/utils/tensor_stats.py</code></a> <code>matformer/utils/profiling.py</code></div>
+    
+<a id="top"></a><h1 id="model-and-activation-analysis">Model and activation analysis<a class="headerlink" href="#model-and-activation-analysis" title="Permanent link"></a></h1>
+<p>When a training run diverges, stalls, or starts producing NaNs, a scalar loss curve rarely tells you <em>where</em> inside the network things went wrong. Matformer includes two built-in <a href="../tasks/index.html">analysis tasks</a>, [[registry:task.static_model_analysis | <code>static_model_analysis</code>]] and [[registry:task.activation_analysis | <code>activation_analysis</code>]], that can be run standalone on a checkpoint, scheduled periodically as <code>validation:</code> entries, or triggered on demand in the middle of a training run without altering the training loop.</p>
+<h2 id="shared-tensor-statistics"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Shared tensor statistics<a class="headerlink" href="#shared-tensor-statistics" title="Permanent link"></a></h2>
+<p>Both analysis tasks, <code>TensorDC.stats()</code>, and <code>ParameterEditor.stats(name)</code> share a single implementation: <a href="../file/matformer/utils/tensor_stats.py.html#L75">compute_tensor_stats(tensor)</a>. Across multiple batches or parameter groups, <a href="../file/matformer/utils/tensor_stats.py.html#L202">RunningStats</a> combines per-tensor dictionaries using weighted means, combined standard deviations, and exact min/max tracking while safely skipping non-finite values so one corrupted tensor does not poison the aggregate.</p>
+<p>The statistics cover seven groups:</p>
 <table>
 <thead>
 <tr>
@@ -38,136 +66,96 @@ analysis tasks.</p>
 </thead>
 <tbody>
 <tr>
-<td>distribution</td>
-<td><code>mean</code>, <code>var</code>, <code>std</code>, <code>skewness</code>, <code>kurtosis</code>, <code>min</code>, <code>max</code>, quantiles</td>
+<td>Distribution</td>
+<td><code>mean</code>, <code>var</code>, <code>std</code>, <code>skewness</code>, <code>kurtosis</code>, <code>min</code>, <code>max</code>, quantiles (<code>1%</code>, <code>50%</code>, <code>99%</code>, sampled safely on huge tensors)</td>
 </tr>
 <tr>
-<td>magnitude</td>
+<td>Magnitude</td>
 <td><code>abs_mean</code>, <code>abs_max</code>, <code>rms</code>, <code>l1_norm</code>, <code>l2_norm</code></td>
 </tr>
 <tr>
-<td>sparsity</td>
+<td>Sparsity</td>
 <td><code>zero_fraction</code>, <code>sparsity_1e-6</code>, <code>sparsity_1e-3</code></td>
 </tr>
 <tr>
-<td>outliers</td>
-<td><code>outlier_threshold</code>, <code>outlier_fraction</code>, <code>max_abs_z</code>, <code>outlier_vectors</code></td>
+<td>Outliers</td>
+<td><code>outlier_threshold</code>, <code>outlier_fraction</code>, <code>max_abs_z</code>, <code>outlier_vectors</code> (controlled by <code>outlier_sigma</code>, default <code>6.0</code>)</td>
 </tr>
 <tr>
-<td>per-token geometry</td>
+<td>Per-token geometry</td>
 <td><code>vector_norm_mean/std/min/max</code>, <code>vector_norm_p50/p90/p99</code>, <code>vector_max_abs_mean/max</code>, <code>top1/top2/top5/top10_share</code></td>
 </tr>
 <tr>
-<td>spectrum (2-D)</td>
+<td>Spectrum (2-D)</td>
 <td><code>frobenius</code>, <code>nuclear_norm</code>, <code>spectral_norm</code>, <code>stable_rank</code>, <code>effective_rank</code>, <code>effective_rank_centered</code>, <code>condition_number</code></td>
 </tr>
 <tr>
-<td>health</td>
+<td>Health</td>
 <td><code>shape</code>, <code>numel</code>, <code>nonfinite</code>, <code>nonfinite_fraction</code></td>
 </tr>
 </tbody>
 </table>
-<p>Spectral statistics run only when asked: <code>spectral="auto"</code> allows them below four million
-elements, <code>"always"</code> and <code>"never"</code> are explicit. Activations and gradients normally pass
-<code>spectral="never"</code>.</p>
-<p><code>TensorDC.stats()</code> excludes padding by default, because a pad token is not a measurement of the
-model. Pass <code>include_padding=True</code> when the padding path itself is the suspect.</p>
-<p><code>RunningStats</code> combines per-batch dictionaries into a dataset summary: weighted means, combined
-standard deviations, exact minima/maxima, and no memory of the batches.</p>
-<h2 id="static_model_analysis">static_model_analysis<a class="headerlink" href="#static_model_analysis" title="Permanent link"></a></h2>
+<p>Computing singular values on gigantic embedding tables or every activation batch can be expensive, so the <code>spectral</code> option accepts <code>"auto"</code> (compute SVD only below the configured element threshold, the default for weights), <code>"always"</code>, or <code>"never"</code> (the default for activations).</p>
+<h2 id="static_model_analysis"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a><code>static_model_analysis</code><a class="headerlink" href="#static_model_analysis" title="Permanent link"></a></h2>
+<p>[[registry:task.static_model_analysis | <code>static_model_analysis</code>]] inspects the model's weights directly without running a forward pass (<code>requires_data = False</code>), making it very cheap to schedule as a periodic weight-health check during training:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">task</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">weights</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">static_model_analysis</span>
 <span class="w">    </span><span class="nt">per_parameter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">    </span><span class="nt">gradients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">       </span><span class="c1"># include parameter.grad when it exists</span>
+<span class="w">    </span><span class="nt">gradients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">       </span><span class="c1"># also summarize parameter.grad when present</span>
 <span class="w">    </span><span class="nt">spectral</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">auto</span>
+<span class="w">    </span><span class="nt">include</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">           </span><span class="c1"># optional fnmatch globs on stable parameter names</span>
+<span class="w">    </span><span class="nt">exclude</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<span class="w">    </span><span class="nt">families</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span><span class="w">          </span><span class="c1"># optional filter: attention, mlp, norm, embedding, head, other</span>
 </code></pre></div>
 
-<p>For every stable parameter it logs the full statistics, its layer, family (<code>attention</code>, <code>mlp</code>,
-<code>norm</code>, <code>embedding</code>, <code>head</code>, <code>other</code>), dtype, shape and whether it is trainable. The summary also
-contains model, family and layer totals in elements and bytes, trainable/frozen counts, plus
-aggregate statistics per family, per layer and for the whole model. <code>gradients: true</code> adds the same description of the gradients currently
-attached to the parameters, which is how a validation step can see gradient flow without keeping
-a gradient history.</p>
-<p>The task needs no dataset (<code>requires_data = False</code>), so it can be the first entry of a validation
-group even when the model has no test set.</p>
-<h2 id="activation_analysis">activation_analysis<a class="headerlink" href="#activation_analysis" title="Permanent link"></a></h2>
+<p>Every parameter is addressed by its <a href="../components/matformer-module.html#parameterrenamer">stable name</a> and tagged with its layer index and architectural family (<code>attention</code>, <code>mlp</code>, <code>norm</code>, <code>embedding</code>, <code>head</code>, <code>other</code>). The summary reports model-, family-, and layer-level parameter/byte totals (trainable vs. frozen) alongside aggregated and optional per-parameter <code>weights/*</code> and <code>gradients/*</code> statistics.</p>
+<h2 id="activation_analysis"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a><code>activation_analysis</code><a class="headerlink" href="#activation_analysis" title="Permanent link"></a></h2>
+<p>[[registry:task.activation_analysis | <code>activation_analysis</code>]] runs a dataset (or interactive prompts) through the model and traces the output of every socket-holding module, automatically excluding padding tokens:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">task</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activations</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activation_analysis</span>
 <span class="w">    </span><span class="nt">ref_data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">test</span>
-<span class="w">    </span><span class="nt">learning_signal</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span><span class="w">     </span><span class="c1"># null mirrors the model&#39;s own selector</span>
+<span class="w">    </span><span class="nt">learning_signal</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span><span class="w">     </span><span class="c1"># null mirrors the model&#39;s own learning_signal_selector</span>
 <span class="w">    </span><span class="nt">gradients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">    </span><span class="nt">outlier_sigma</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6.0</span>
+<span class="w">    </span><span class="nt">record_outliers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">     </span><span class="c1"># log individual outlier tokens (with decoded text)</span>
 <span class="w">    </span><span class="nt">spectral</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">never</span>
 <span class="w">    </span><span class="nt">module_logs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">    </span><span class="nt">profile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">             </span><span class="c1"># component timing</span>
+<span class="w">    </span><span class="nt">profile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">             </span><span class="c1"># component-level timing and CUDA memory</span>
 </code></pre></div>
 
-<p>For every module that emits a <code>TensorDC</code> (the embedding head, every transformer block, and any
-specialised socket-bearing module) the task records the same statistics of the output, padding
-excluded. Per-token geometry is therefore present without storing a row per token: vector norms,
-their quantiles, outlier counts and energy concentration.</p>
-<p><code>record_outliers: true</code> adds the most extreme tokens (per module) to the summary under
-<code>outliers</code>, with the flat token index, the decoded text, the vector norm and the maximum absolute
-activation. This is the quickest RPC answer to "which token in this dataset blows up?", and it
-works without a logger because the list is part of the returned summary.</p>
-<p>When <code>gradients</code> is true the task builds the learning-signal loss on its own batch and calls
-<code>torch.autograd.grad</code>, which returns gradients <em>without touching the training gradients</em>. A
-mid-training trigger can therefore never corrupt an accumulation window. Aggregate and
-per-parameter gradient statistics are logged under <code>gradients/...</code>.</p>
-<p>On a <code>VirtualModel</code> the task consumes the replayed activations directly: no hooks and no
-gradients are needed, and every databank address becomes an activation name.</p>
-<h3 id="module-specific-diagnostics">Module-specific diagnostics<a class="headerlink" href="#module-specific-diagnostics" title="Permanent link"></a></h3>
-<p>A module can implement <code>_log()</code> and return the numbers that only make sense for its
-architecture. <code>MultiHeadAttention</code> reports head geometry, sliding window, ALiBi/RoPE choice,
-QKV/clamp saturation and gate statistics; the FLA mixers report their recurrent architecture and
-input/output magnitudes. <code>MatformerModelWrapper</code> remembers every such module once
-(<code>refresh_diagnostics</code>) and <code>collect_module_diagnostics()</code> asks them all, so the task never loops
-over the module tree and a new mixer only has to add <code>_log()</code>.</p>
+<p>Three features make it especially useful during live training:</p>
+<ul>
+<li><strong>Non-destructive gradient inspection</strong>: when <code>gradients: true</code>, it differentiates the learning-signal loss via <code>torch.autograd.grad</code>, computing global and per-parameter gradient norms and statistics without touching the trainer's live <code>.grad</code> buffers.</li>
+<li><strong>Outlier token tracking</strong>: with <code>record_outliers: true</code> (or in interactive mode), any token whose activation norm exceeds <code>mean + outlier_sigma * std</code> is recorded with its module name, token index, norm, max-abs value, and decoded text.</li>
+<li><strong>Module-specific diagnostics (<code>_log()</code>)</strong>: any module, for example, a recurrent sequence mixer tracking gate saturation or decay rates, can implement a <code>_log()</code> method. With <code>module_logs: true</code>, the wrapper turns on <code>module._diagnostics</code> for the duration of the task and aggregates the returned metrics under <code>diagnostics/*</code>.</li>
+</ul>
 <h3 id="component-profiling">Component profiling<a class="headerlink" href="#component-profiling" title="Permanent link"></a></h3>
-<p>With <code>profile: true</code>, <code>ComponentProfiler</code> attaches forward hooks for the duration of the task and
-groups calls by component: embedding, attention, MLP, norm, head, block. The summary reports
-calls, seconds, fraction of the run, mean/max milliseconds and, on CUDA, allocator deltas.
-The summary also contains the task-level allocator start/end/peak and the peak growth, which is
-the quick check for "is anything eating memory during this task?". No <code>timeit</code> is placed in model
-code, and an ordinary training pass pays nothing because the hooks exist only while a profiler is
-running.</p>
-<h2 id="batch-size-probe-from-rpc">Batch-size probe from RPC<a class="headerlink" href="#batch-size-probe-from-rpc" title="Permanent link"></a></h2>
-<p>The trainer's memory probe is reachable without opening a shell:</p>
-<div class="highlight"><pre><span></span><code>train.probeOptions                                  # the knobs and their defaults
-train.probe {&quot;config&quot;: [&quot;run.yaml&quot;], &quot;probe&quot;: {&quot;fill&quot;: 0.9, &quot;steps&quot;: 3}}
-memory.reports {&quot;root&quot;: &quot;/tmp/my_run&quot;}              # all reports under one folder
-memory.report {&quot;path&quot;: &quot;/tmp/my_run/logs/run_v1/memory_probe.json&quot;}
-</code></pre></div>
-
-<p><code>train.probe</code> queues the same job <code>train.start</code> would, but with <code>probe</code> set and no training.
-The report contains every attempted row count and its peak, the safe batch size and the measured
-tokens/s/MFU. <code>apply: true</code> trains at the measured size in the same job.</p>
-<h2 id="reading-the-result">Reading the result<a class="headerlink" href="#reading-the-result" title="Permanent link"></a></h2>
-<p>The summary is stored in <code>task_summaries</code> and every scalar is also a row in <code>metrics</code>, so the
-same numbers are available as a table, as a plot, and through RPC:</p>
-<div class="highlight"><pre><span></span><code>runs.tasks    {&quot;run&quot;: &quot;project/run&quot;}                  # executions and their summaries
-runs.metrics  {&quot;run&quot;: &quot;project/run&quot;, &quot;keys&quot;: [&quot;activation_analysis/activations/.../mean&quot;]}
-
-For a run whose database is outside the server&#39;s configured roots (for example a test in /tmp),
-pass the file explicitly: `runs.list {&quot;db&quot;: &quot;/tmp/run.db&quot;}`, `runs.get {&quot;run&quot;: &quot;p/r&quot;,
-&quot;db&quot;: &quot;/tmp/run.db&quot;}`. `memory.reports {&quot;root&quot;: &quot;/tmp/run&quot;}` works the same way for probes.
-</code></pre></div>
-
-<h2 id="triggering-an-analysis-mid-training">Triggering an analysis mid-training<a class="headerlink" href="#triggering-an-analysis-mid-training" title="Permanent link"></a></h2>
-<p>No restart is needed. The control channel accepts a task that was never declared:</p>
+<p>When <code>profile: true</code>, <span class="broken-link" title="missing target: file:matformer/utils/profiling.py:ComponentProfiler">ComponentProfiler</span> attaches lightweight forward hooks for the duration of the task only (zero overhead during normal training), groups calls by architectural component (<code>embedding</code>, <code>attention</code>, <code>mlp</code>, <code>norm</code>, <code>head</code>, <code>block</code>), and reports wall time / CUDA event time (<code>seconds</code>, <code>fraction</code>, <code>mean_ms</code>, <code>max_ms</code>) and CUDA allocator deltas under <code>profile/*</code>. Set <code>profile_per_module: true</code> if you need per-layer granularity.</p>
+<h2 id="running-an-analysis-mid-training"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Running an analysis mid-training<a class="headerlink" href="#running-an-analysis-mid-training" title="Permanent link"></a></h2>
+<p>Both tasks write their results through the standard <a href="logger.html">MatformerLogger</a> into the same <code>RunDB</code> <code>task_runs</code> / <code>task_summaries</code> tables as any validation task. Even if you did not declare them in your training YAML, <a href="control.html">Control</a> lets you trigger either one on a live training job without interrupting or restarting it:</p>
 <div class="highlight"><pre><span></span><code>train.task  {&quot;id&quot;: &quot;&lt;job&gt;&quot;, &quot;type&quot;: &quot;activation_analysis&quot;, &quot;name&quot;: &quot;extra&quot;,
              &quot;fields&quot;: {&quot;ref_data&quot;: &quot;test&quot;, &quot;profile&quot;: true}}
-</code></pre></div>
-
-<p>The task opens its own <code>task_runs</code> row at the current step, writes into the same database, and
-the training continues. If the ad-hoc task raises, the trainer logs the failure in
-<code>control_result.json</code> and keeps training.</p>  </main>
+</code></pre></div>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#shared-tensor-statistics">Shared tensor statistics</a></li><li><a href="#static_model_analysis">static_model_analysis</a></li><li><a href="#activation_analysis">activation_analysis</a></li><li><a href="#running-an-analysis-mid-training">Running an analysis mid-training</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

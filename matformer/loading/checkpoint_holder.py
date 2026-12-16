@@ -12,6 +12,7 @@ from safetensors.torch import load_file
 
 from matformer.matformer_registry import registry
 from matformer.loading.utils import  _get_path, _axis_size, _ShardedWeights, StableWeights, StateHolder
+from matformer.utils.key_templates import collapse_template, expand_template, sub_n
 
 
 class CheckpointHolder:
@@ -26,14 +27,15 @@ class CheckpointHolder:
 
     Adapter / definition schema (same for YAML adapters and user overrides):
         alias: <model_type>             # optional: load <model_type>.yaml instead (dummy
-                                        # yaml for architectures identical to a supported family)
+                                        # yaml for architectures identical to an already supported family)
         num_layers: int                 # optional, overrides the holder's own
         source_config: {...}            # optional, overrides the holder's own (for axis sizes)
         weight_mapping:  [ {stable_key: source_key}, ... ]      # 'N' = layer index
         weight_transforms:
           - sources: [source_key, ...]  # fetched and passed positionally to the einx op
             outputs: [stable_key, ...]
-            op: rearrange               # any public einx function; default rearrange
+            op: rearrange               # any public einx function; default rearrange. Without a
+                                        # pattern, any torch function instead (exp, sqrt, ...)
             pattern: "(q + k + v) c -> q c, k c, v c"
             axes: {q: <int | dotted.path | a * b>, ...}
         If the op returns one tensor and there are several outputs, it is unbound along axis 0.
@@ -44,6 +46,7 @@ class CheckpointHolder:
         self.path = Path(path)
         self.map_location = map_location
         self.source_config, self.definition, self.num_layers = {}, None, None
+        self.state_dict = None
         self.unresolved = []   # source keys that could not be placed; filled while weights stream
 
     # --- public API
@@ -73,6 +76,21 @@ class CheckpointHolder:
     def get_states(self):
         """Optimizer/scheduler/datamodule/step/epoch, if the source has them."""
         return None
+
+    def get_plugins(self):
+        return []
+
+    def list_plugins(self):
+        return []
+
+    def get_parametrizations(self):
+        return []
+
+    def list_parametrizations(self):
+        return []
+
+    def has_model_weights(self) -> bool:
+        return True
 
     def get_weights(self, definition=None, wanted=None, discard=None):
         """Lazy stable-weights view. `wanted`/`discard` (mutually exclusive) are stable key
@@ -154,28 +172,10 @@ class CheckpointHolder:
                 return candidate
         return None
 
-    # --- N-template machinery
-    @staticmethod
-    def _sub_n(item: str, i) -> str:
-        """Replace only the exact 'N' dot-token with the layer index (other 'N' characters,
-        e.g. inside 'LayerNorm', are untouched)."""
-        return ".".join(str(i) if p == "N" else p for p in item.split("."))
-
-    @staticmethod
-    def expand_template(items, N):
-        """['a.N.b', 'c'] -> ['a.0.b', ..., 'a.N-1.b', 'c']"""
-        out = []
-        for item in items:
-            if "N" in item.split("."):
-                out.extend(CheckpointHolder._sub_n(item, i) for i in range(N))
-            else:
-                out.append(item)
-        return out
-
-    @staticmethod
-    def collapse_template(items):
-        """Inverse of expand_template."""
-        return list({".".join(re.sub(r"\d+", "N", p) for p in item.split(".")) for item in items})
+    # --- N-template machinery (shared in matformer.utils.key_templates)
+    _sub_n = staticmethod(sub_n)
+    expand_template = staticmethod(expand_template)
+    collapse_template = staticmethod(collapse_template)
 
     @staticmethod
     def _expand_weight_mapping(raw, num_layers):
@@ -245,10 +245,12 @@ class CheckpointHolder:
 
     def _apply_weight_transform(self, rule, raw, cfg, resolved):
         """Run one weight_transforms rule through its einx op. Returns {stable_key: tensor}."""
-        op_name, pattern, outputs = rule.get("op", "rearrange"), rule["pattern"], rule["outputs"]
+        op_name, pattern, outputs = rule.get("op", "rearrange"), rule.get("pattern"), rule["outputs"]
         op = None if op_name.startswith("_") else getattr(einx, op_name, None)
+        if not callable(op) and pattern is None:
+            op = getattr(torch, op_name, None)   # no pattern: a plain torch function (exp, sqrt...)
         if not callable(op):
-            raise ValueError(f"Unknown einx operation '{op_name}' in weight_transform for {outputs}")
+            raise ValueError(f"Unknown operation '{op_name}' in weight_transform for {outputs}")
         try:
             axes = {name: _axis_size(spec, cfg) for name, spec in rule.get("axes", {}).items()}
             sources = [raw[resolved[s]] for s in rule["sources"]]
@@ -257,7 +259,7 @@ class CheckpointHolder:
                 # q/k/v projections into Matformer's packed qkv_proj. The pattern then
                 # operates on the stacked tensor (leading axis 's' by convention).
                 sources = [torch.stack(sources, dim=0)]
-            result = op(pattern, *sources, **axes)
+            result = op(pattern, *sources, **axes) if pattern is not None else op(*sources)
             parts = list(result) if isinstance(result, (tuple, list)) \
                 else [result] if len(outputs) == 1 else list(result.unbind(0))
             if len(parts) != len(outputs):

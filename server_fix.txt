@@ -1,0 +1,42 @@
+USER PROMPT
+
+Connecting to a remote server and spawning a matformer instance remotely works perfectly with the ./configure tool. However, the same command from the GUI fails. The code should be totally DRY, so this in principle should not happen. You are asked to 1. See which parts of the remote server management/connection is not DRY between GUI and ./configure tool 2. Why it fails from GUI, function with ./configure 3. If they are already DRY, check if they are called differently. First, find the problem and report it to me before applying edits. Ignore agents file (.md) because they are still incomplete. Start from command and from a generic tree view of the file
+
+
+ASSISTANT FINDINGS
+
+## Finding
+
+The remote server path is partly shared, but not fully DRY. Both interfaces use `matformer.remote.ssh` and the same remote start helper, but they enter through different lifecycle workflows:
+
+```text
+configure servers spawn
+  configure
+    └─ remote.servers.spawn_server
+         ├─ server_status / _remote_probe
+         ├─ ssh.start_remote
+         └─ _remote_probe until RPC responds
+
+GUI Connect
+  gui/tk/shell.py
+    └─ remote.connect
+         └─ ssh.ensure
+              ├─ optionally probe through a tunnel
+              ├─ optionally ssh.start_remote
+              └─ open tunnel
+                   └─ remote.net.Server connects and retries
+```
+
+The shared pieces are remote command construction and execution in `matformer/remote/ssh.py`, plus server probing and lifecycle operations in `matformer/remote/servers.py`. The configurator’s `spawn` command calls `spawn_server` directly (`configure:182`); GUI Connect calls `remote.connect` and then `ssh.ensure` (`matformer/gui/tk/shell.py:802`, `matformer/remote/__init__.py:5`).
+
+## Why GUI can fail differently
+
+There are two concrete behavioral differences:
+
+1. **The GUI honors the SSH `start` setting; `configure servers spawn` does not.** `ssh.ensure` skips remote startup when `ssh.start` is false (`matformer/remote/ssh.py:480`). The configurator’s `spawn_server` starts the remote process regardless of that flag (`matformer/remote/servers.py:1110`). So if the GUI’s saved server spec has `start: false`, Connect will not spawn the instance even though `configure servers spawn NAME` does.
+
+2. **The configurator verifies that RPC responds; GUI `ensure` verifies the tunnel.** `spawn_server` polls the remote service until `_remote_probe` gets a Matformer RPC response, then raises a useful timeout if it never does (`matformer/remote/servers.py:1111`). After starting, `ensure` waits for the tunnel to become ready and returns its local address (`matformer/remote/ssh.py:497`). The external tunnel considers its local listener sufficient for readiness (`matformer/remote/ssh.py:365`); it does not confirm that Matformer RPC answers. If the remote process exits or fails to start correctly, the GUI can sit reconnecting while `configure` reports the failure.
+
+There is also duplicated spec construction: the configurator uses `build_server_spec` (`configure:469`), while the GUI assembles the SSH spec itself (`matformer/gui/tk/server_setup.py:587`). Their fields and defaults largely match, so I can’t identify a specific malformed-field mismatch from the code alone.
+
+**Most likely code-level cause:** the GUI is using the connection workflow where the configurator uses the explicit spawn-and-verify workflow. The `start: false` case is a definite trigger; otherwise the missing RPC readiness check is the strongest explanation for a GUI that appears to fail or hang. I’d need the GUI’s displayed error or connection log to distinguish those cases. No files were edited during the investigation.

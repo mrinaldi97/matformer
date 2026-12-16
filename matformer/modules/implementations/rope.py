@@ -28,11 +28,20 @@ class FlashRotaryEmbedding(nn.Module):
     
     @staticmethod
     def _test():
-        """flash-attn's rotary kernels need CUDA and are installed only as a side effect of
-        flash-attn itself: try one real rotation on the smallest possible tensor."""
-        q = torch.randn(1, 2, 1, 16)
-        FlashRotaryEmbedding()(q=q, k=q.clone(), cos=torch.ones(2, 16), sin=torch.zeros(2, 16))
+        if not torch.cuda.is_available():
+            return False
+        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        q = torch.randn(1, 2, 1, 16, device="cuda", dtype=dtype)
+        FlashRotaryEmbedding()(
+            q=q, k=q.clone(),
+            cos=torch.ones(2, 16, device="cuda", dtype=dtype),
+            sin=torch.zeros(2, 16, device="cuda", dtype=dtype),
+        )
         return True
+
+    @staticmethod
+    def _test_config(device=None, **_):
+        return device is None or torch.device(device).type == "cuda"
     
     def __init__(self, interleaved: bool = False, **kwargs):
         """
@@ -217,8 +226,15 @@ class TorchRotaryEmbedding(nn.Module):
         seg = torch.searchsorted(cu_seqlens, ar, right=True) - 1
         return ar - cu_seqlens[seg]
 
+    def _prep_cos_sin(self, cos: Tensor, sin: Tensor) -> Tuple[Tensor, Tensor]:
+        if not self.interleaved:
+            return cos, sin
+        half = cos.shape[-1] // 2
+        return cos[..., :half].repeat_interleave(2, dim=-1), sin[..., :half].repeat_interleave(2, dim=-1)
+
     def _rotate_3d(self, x: Tensor, cos: Tensor, sin: Tensor) -> Tensor:
         """x: (T, H, D); cos/sin: (T, dim) already indexed per token."""
+        cos, sin = self._prep_cos_sin(cos, sin)
         rot_dim = cos.shape[-1]
         x_rot, x_pass = x[..., :rot_dim], x[..., rot_dim:]
         c, s = cos.unsqueeze(1), sin.unsqueeze(1)  # broadcast over heads
@@ -236,6 +252,7 @@ class TorchRotaryEmbedding(nn.Module):
         Returns:
             Rotated tensor of same shape as x
         """
+        cos, sin = self._prep_cos_sin(cos, sin)
         seq_len = x.shape[1]
         rot_dim = cos.shape[-1]
         x_rot, x_pass = x[..., :rot_dim], x[..., rot_dim:]

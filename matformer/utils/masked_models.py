@@ -1,7 +1,7 @@
 """
 matformer/masked_models.py
 """
-# TODO2: Supporto a roberta style
+# TODO2: Supporto a roberta style (not now!)
 import random
 from typing import Optional, Union, List, Tuple, Literal
 import torch

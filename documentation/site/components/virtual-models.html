@@ -3,72 +3,115 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Virtual models and activation stores · Matformer</title>
+<title>Virtual models · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section" open><summary>Core</summary><ul><li><a href="registry.html">The Matformer Registry</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="transformer.html">Transformer architecture</a></li><li><a href="sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="plugins.html">Plugins</a></li><li><a class="current" href="virtual-models.html">Virtual models and activation stores</a></li><li><a href="matformer-module.html">MatformerModule</a></li><li><a href="tensors.html">TensorsDC</a></li><li><a href="cache.html">The cache</a></li><li><a href="maskerator.html">The Maskerator</a></li><li><a href="tokenizers.html">Tokenizers</a></li><li><a href="source-layout.html">Source layout</a></li></ul></details><details class="nav-section"><summary>Training</summary><ul><li><a href="../training/wrapper.html">MatformerWrapper</a></li><li><a href="../training/trainer.html">MatformerTrainer</a></li><li><a href="../training/learning-signals.html">Learning signals</a></li><li><a href="../training/logger.html">Logging</a></li><li><a href="../training/control.html">Control</a></li><li><a href="../training/analysis.html">Model and activation analysis</a></li><li><a href="../training/checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="configuration.html">Configuration</a></li><li><a class="nav-link" href="transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="plugins.html">Plugins</a></li><li><a class="nav-link" href="parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link current" href="virtual-models.html" aria-current="page">Virtual models</a></li><li><a class="nav-link" href="stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="tensors.html">TensorsDC</a></li><li><a class="nav-link" href="cache.html">The cache</a></li><li><a class="nav-link" href="maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Core <span class="sep">/</span> Virtual models and activation stores</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/matformer_wrapper.py.html"><code>matformer/matformer_wrapper.py</code></a> <a href="../file/matformer/plugins/plugin_modules/save_activations.py.html"><code>matformer/plugins/plugin_modules/save_activations.py</code></a> <a href="../file/matformer/utils/matformer_cache.py.html"><code>matformer/utils/matformer_cache.py</code></a></div>
-<h1 id="virtual-models-and-activation-stores">Virtual models and activation stores<a class="headerlink" href="#virtual-models-and-activation-stores" title="Permanent link"></a></h1>
-<p>A virtual model reads stored activations instead of executing the backbone. Sockets, plugins and the wrapper forward still run. The transformer is replaced by a lookup in an activation store.</p>
-<p>This is useful in three situations:</p>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Core</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Virtual models</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/virtual_model.py.html"><code>matformer/virtual_model.py</code></a> <a href="../file/matformer/matformer_wrapper.py.html"><code>matformer/matformer_wrapper.py</code></a></div>
+    
+<a id="top"></a><h1 id="virtual-models">Virtual models<a class="headerlink" href="#virtual-models" title="Permanent link"></a></h1>
+<p>In many interpretability and adaptation workflows, the transformer backbone is completely frozen and only a lightweight component reading its hidden states is changing, for example, when sweeping hyperparameters for a <a href="../interpretability/probing.html">MultiProbe</a> or training several widths of a <a href="../interpretability/sae.html">Sparse Autoencoder</a>. </p>
+<p>A <strong><a href="../file/matformer/virtual_model.py.html#L21">VirtualModel</a></strong> avoids expensive recomputations by replacing the transformer backbone with a lookup into an <a href="stores.html">ActivationStore</a>. To the rest of Matformer, however, almost nothing changes: the virtual model recreates the exact same nested <a href="sockets-and-stream.html">socket</a> tree as the real model (one socket per stored address), mounts the same model default plugins and user <a href="plugins.html">plugins</a>, and runs inside <a href="wrapper.html">MatformerModelWrapper</a> through the exact same forward, training, and evaluation paths.</p>
+<h2 id="how-it-works"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>How it works<a class="headerlink" href="#how-it-works" title="Permanent link"></a></h2>
+<p>When you instantiate a <code>VirtualModel</code> on top of an activation store, it asks the store which socket addresses were recorded (<code>available_addresses()</code>) and builds matching sockets automatically. On each forward pass, it only fetches the addresses that actually have plugins mounted on them, feeds those cached tensors through each socket's plugin chain, and advances the store's position (resetting automatically at the start of every epoch).</p>
+<p>If you also recorded the input token IDs (at <code>input_address</code>, defaulting to <code>encoder.model_input</code>) and leave <code>check_input: true</code>, the virtual model checks on every batch that the sequence entering the forward pass matches the sequence stored at that position, warning immediately if your dataset and activation store ever drift out of sync. For generation-oriented studies, a virtual model can also replay a stored sequence step by step (<code>replay_generation</code>).</p>
+<h2 id="switching-between-live-and-virtual-modes"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Switching between live and virtual modes<a class="headerlink" href="#switching-between-live-and-virtual-modes" title="Permanent link"></a></h2>
+<p>Because <a href="wrapper.html">MatformerModelWrapper</a> can hold both a <code>"live"</code> model and a <code>"virtual"</code> model, it is possible to move between them.</p>
 <ul>
-<li><strong>Interpretability.</strong> You want to mount a probe on every layer of a model, but running the full model for every probe configuration is wasteful. Store the activations once, then replay them.</li>
-<li><strong>Distillation or linear probing.</strong> The backbone is frozen and only the head is trained.</li>
-<li><strong>Debugging.</strong> You want to know what a plugin sees without depending on the model's numerical behaviour.</li>
+<li><strong>Virtual-only training (<code>training.virtual_only: true</code>)</strong>: the most common setup for training probes or SAEs. <code>load_model</code> opens the <a href="stores.html">activation store</a>, reads the stored model configuration directly from it, and builds the wrapper in virtual mode from the start, the backbone weights are never even loaded into memory.</li>
+<li><strong>Live switching (<code>wrapper.set_runtime_mode("virtual")</code> / <code>"live"</code>)</strong>: if you started with a live model, switching modes unmounts every mounted plugin from the current model, re-indexes sockets on the target model, and remounts the exact same plugin instances (with their learned weights and state intact) onto the matching socket addresses. Any plugin whose address does not exist in the target model is dropped with a warning.</li>
 </ul>
-<h2 id="runtime-modes">Runtime modes<a class="headerlink" href="#runtime-modes" title="Permanent link"></a></h2>
-<p><code>MatformerModelWrapper</code> is constructed with a <code>runtime_mode</code>, either <code>"live"</code> or <code>"virtual"</code>, and keeps one model per mode in <code>self._models</code>. <code>set_runtime_mode(mode)</code> switches the active one:</p>
-<ol>
-<li>every mounted plugin is unmounted from the current model;</li>
-<li>the other model is built (a live model through the registry, a <code>VirtualModel</code> from the activation store);</li>
-<li>sockets are re-indexed;</li>
-<li>every plugin is mounted again on the socket with the same address. If the new model has no such socket, the plugin is dropped with a warning.</li>
-</ol>
-<p>The plugin objects are moved to the new model, so their parameters and state survive the switch.</p>
-<h2 id="the-activation-store">The activation store<a class="headerlink" href="#the-activation-store" title="Permanent link"></a></h2>
-<p>An activation store is a registered component in the <code>activation_store</code> category. It implements two things:</p>
-<ul>
-<li><code>available_addresses()</code>: the socket addresses for which activations were stored;</li>
-<li><code>fetch_all(indices, addresses)</code>: the tensors for a batch of item indices.</li>
-</ul>
-<p>It also exposes <code>switch_databank(name, rewind=True)</code>, which selects which stored dataset is being replayed and rewinds its position. The trainer calls it at the end of an epoch for a virtual model, and the task base class calls it at the start of every task run, so a task that is re-run on a cached instance still reads the right databank.</p>
-<p>The <code>VirtualModel</code> builds one nested socket per available address and, in <code>forward</code>, fetches the needed activations, applies the mounted plugins in address order and returns either <code>cache.storage['probe_outputs']</code> or the configured <code>default_return</code>. If <code>check_input</code> is on (the default), it compares the stored input activation with the ids it received and warns when they diverge.</p>
-<h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link"></a></h2>
-<div class="highlight"><pre><span></span><code><span class="nt">activation_store</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">duckdb</span><span class="w">          </span><span class="c1"># or lmdb</span>
+<p>That symmetry makes the typical workflow seamless: capture activations once into an <a href="stores.html">ActivationStore</a>, iterate on <a href="../interpretability/probing.html">probes</a> or <a href="../interpretability/sae.html">SAEs</a> in virtual mode, and then either switch the wrapper back to <code>"live"</code> or load the saved plugin <code>.pt</code> files onto the live model for interactive evaluation, steering, or early-exit classification.</p>
+<h2 id="minimal-configuration"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Minimal configuration<a class="headerlink" href="#minimal-configuration" title="Permanent link"></a></h2>
+<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">multiprobe</span>
+<span class="w">  </span><span class="nt">num_classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">  </span><span class="nt">pooling_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mean</span>
+<span class="w">  </span><span class="nt">probe_targets</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;*.layers.*.layer_output&quot;</span>
+
+<span class="nt">activation_store</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lmdb</span><span class="w">              </span><span class="c1"># or duckdb</span>
+<span class="w">  </span><span class="nt">filename</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;$STORE_ASSETS/activations.lmdb&quot;</span>
+<span class="w">  </span><span class="nt">databank</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">  </span><span class="nt">readonly</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+
 <span class="nt">virtual_model</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">check_input</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">input_address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encoder.model_input</span>
 <span class="w">  </span><span class="nt">return_multiprobe</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+
 <span class="nt">training</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">virtual_only</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">    </span><span class="c1"># use only the virtual model, no backbone weights are loaded</span>
+<span class="w">  </span><span class="nt">data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">  </span><span class="nt">learning_signals</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">multiprobe_ls</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">virtual_only</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">      </span><span class="c1"># backbone weights are never loaded</span>
+<span class="w">  </span><span class="nt">save_what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plugins</span>
+<span class="w">  </span><span class="nt">optimizer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adamw</span>
+<span class="w">  </span><span class="nt">lr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1e-3</span>
 </code></pre></div>
 
-<p>With <code>training.virtual_only</code>, <code>load_model</code> instantiates the store before the wrapper, asks it for the model config, and never loads the backbone weights. The wrapper is built in virtual mode from the start.</p>
-<p>Without <code>virtual_only</code>, the wrapper is built live, and <code>set_runtime_mode("virtual")</code> can switch at any time. This is the usual workflow: run a <code>forward</code> task with plugins attached to capture activations, then switch to virtual and replay them.</p>
-<h2 id="integration">Integration<a class="headerlink" href="#integration" title="Permanent link"></a></h2>
-<p>The virtual model is a <a href="matformer-module.html">MatformerModule</a> with sockets, so the <a href="plugins.html">plugin manager</a> mounts plugins in the same way as on a live model. Its <code>default_plugins()</code> asks the live model class which plugins it would mount, so a classification head or a set of probes is created automatically.</p>
-<p>The activation stores are registered under <a href="../registry/activation-store.html">activation_store</a>.</p>
-<p>An activation-analysis task runs on a virtual model in the same way: it consumes the replayed
-activations directly, so <code>activation_analysis</code> can profile or describe a cached databank without
-loading the backbone. The <code>default_return</code> must name an address the store actually contains; the
-<code>task.info</code> RPC prints the loaded runtime and <code>model.internals</code> lists the mounted plugins.</p>  </main>
+<p>When a validation task runs during virtual training, <a href="../training/trainer.html">MatformerTrainer</a> switches the store to the validation databank and then restores the training databank afterwards (resuming where it left off after a step-based validation, or rewinding to the start after an epoch-based validation). To see how activations are captured, organized into databanks, and turned into reusable vector collections, read <a href="stores.html">Activation and vector stores</a>.</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#how-it-works">How it works</a></li><li><a href="#switching-between-live-and-virtual-modes">Switching between live and virtual modes</a></li><li><a href="#minimal-configuration">Minimal configuration</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

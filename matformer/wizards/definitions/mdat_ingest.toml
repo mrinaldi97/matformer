@@ -1,27 +1,30 @@
 id = "mdat_ingest"
-title = "Import documents into a linked dataset"
-description = "Fill a linked dataset from JSONL, CSV, LMDB, HuggingFace or Atlas, or append new documents."
-category = "Data"
+title = "Import documents into MDAT"
+description = "Fill a linked dataset from JSONL, CSV, LMDB, HuggingFace or Atlas, append documents, or batch-import a folder into a container."
+category = "MDAT"
 order = 30
+includes = ["_fragments/mdat_plan.toml"]
 
 [[steps]]
 id = "dataset"
-title = "Dataset"
-description = "A linked dataset is a self-contained folder. Import writes to it directly; the container only keeps the link."
+title = "Target"
+description = "Choose a linked dataset for single-source import/append, or a container for batch folder import."
 [[steps.fields]]
 name = "dataset_path"
 kind = "path"
-label = "Dataset path"
+label = "Dataset or container path"
 default = ""
 required = true
+doc = "Linked dataset folder for import/append, or container folder for batch import."
 [[steps.fields]]
 name = "mode"
 kind = "radio"
 label = "Mode"
 default = "ingest"
 options = [
-  { value = "ingest", label = "Initial import", doc = "Convert the source into the dataset." },
+  { value = "ingest", label = "Initial import", doc = "Convert one source into the dataset." },
   { value = "append", label = "Append", doc = "Add rows after the last document. Pretokenizations become desynced until sync." },
+  { value = "batch_import", label = "Batch import folder", doc = "Import every matching JSONL file in a folder as one dataset per file." },
 ]
 
 [[steps]]
@@ -34,6 +37,7 @@ label = "Format"
 default = "jsonl"
 options = ["jsonl", "csv", "lmdb", "hf", "atlas"]
 required = true
+when = { field = "mode", in = ["ingest", "append"] }
 [[steps.fields]]
 name = "source"
 kind = "path"
@@ -41,22 +45,64 @@ label = "Source"
 default = ""
 required = true
 doc = "A file or folder on the server, or a HuggingFace repository when the format is hf."
+when = { field = "mode", in = ["ingest", "append"] }
+[[steps.fields]]
+name = "folder"
+kind = "path"
+label = "Source folder"
+default = ""
+required = true
+doc = "Folder containing JSONL files to import."
+when = { field = "mode", is = "batch_import" }
+[[steps.fields]]
+name = "pattern"
+kind = "text"
+label = "File pattern"
+default = "*.jsonl"
+doc = "Glob pattern for files inside the source folder."
+when = { field = "mode", is = "batch_import" }
+[[steps.fields]]
+name = "raw"
+kind = "bool"
+label = "Archive raw structured dicts"
+default = false
+when = { field = "mode", in = ["ingest", "append"] }
+doc = "Store original dicts unchanged (no text column extracted); render lazily with MDAT transforms."
 [[steps.fields]]
 name = "data_key"
-kind = "text"
+kind = "choice"
 label = "Text column"
 default = "text"
+editable = true
+when = { not = { field = "raw", truthy = true } }
+lookup = { rpc = "wizard.dataset_columns", args = { path = "source", data_type = "lazy" }, label = "Load columns" }
 doc = "The column that holds the raw document."
+[[steps.fields]]
+name = "recursive"
+kind = "bool"
+label = "Search subfolders recursively"
+default = false
+when = { field = "mode", is = "batch_import" }
+[[steps.fields]]
+name = "compression"
+kind = "int"
+label = "Compression level"
+default = 0
+advanced = true
+when = { field = "mode", is = "batch_import" }
 [[steps.fields]]
 name = "resume"
 kind = "bool"
 label = "Resume an interrupted import"
 default = false
+advanced = true
+when = { field = "mode", in = ["ingest", "append"] }
 
 [[steps]]
 id = "container"
 title = "Container repair"
-description = "After appending, views and the distributed layout must be rebuilt for the linked dataset."
+description = "After importing or appending, views and the distributed layout must be rebuilt for the linked dataset."
+when = { field = "mode", in = ["ingest", "append"] }
 [[steps.fields]]
 name = "repair_container"
 kind = "bool"
@@ -81,20 +127,24 @@ args = { path = "${dataset_path}" }
 [[action.commands]]
 cmd = "ingest"
 when = { field = "mode", is = "ingest" }
-args = { type = "${type}", source = "${source}", data_key = "${data_key}", resume = "${resume}" }
+args = { type = "${type}", source = "${source}", data_key = "${data_key}", resume = "${resume}", raw = "${raw}" }
 [[action.commands]]
 cmd = "append"
 when = { field = "mode", is = "append" }
-args = { type = "${type}", source = "${source}", data_key = "${data_key}", resume = "${resume}" }
+args = { type = "${type}", source = "${source}", data_key = "${data_key}", resume = "${resume}", raw = "${raw}" }
+[[action.commands]]
+cmd = "batch_import"
+when = { field = "mode", is = "batch_import" }
+args = { folder = "${folder}", data_key = "${data_key}", pattern = "${pattern}", recursive = "${recursive}", compression = "${compression}" }
 [[action.commands]]
 cmd = "close"
 [[action.commands]]
 cmd = "open"
-when = { field = "repair_container", truthy = true }
+when = { all = [{ field = "mode", in = ["ingest", "append"] }, { field = "repair_container", truthy = true }] }
 args = { path = "${container}" }
 [[action.commands]]
 cmd = "repair"
-when = { field = "repair_container", truthy = true }
+when = { all = [{ field = "mode", in = ["ingest", "append"] }, { field = "repair_container", truthy = true }] }
 [[action.commands]]
 cmd = "close"
-when = { field = "repair_container", truthy = true }
+when = { all = [{ field = "mode", in = ["ingest", "append"] }, { field = "repair_container", truthy = true }] }

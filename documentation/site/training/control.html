@@ -3,134 +3,103 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Control · Matformer</title>
+<title>Live training control · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section" open><summary>Training</summary><ul><li><a href="wrapper.html">MatformerWrapper</a></li><li><a href="trainer.html">MatformerTrainer</a></li><li><a href="learning-signals.html">Learning signals</a></li><li><a href="logger.html">Logging</a></li><li><a class="current" href="control.html">Control</a></li><li><a href="analysis.html">Model and activation analysis</a></li><li><a href="checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="logger.html">Logging</a></li><li><a class="nav-link current" href="control.html" aria-current="page">Live training control</a></li><li><a class="nav-link" href="analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Training <span class="sep">/</span> Control</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/training/control.py.html"><code>matformer/training/control.py</code></a> <a href="../file/matformer/slurm.py.html"><code>matformer/slurm.py</code></a></div>
-<h1 id="control">Control<a class="headerlink" href="#control" title="Permanent link"></a></h1>
-<p><code>Control</code> lets an external process send commands to a running training through the filesystem.</p>
-<h2 id="files">Files<a class="headerlink" href="#files" title="Permanent link"></a></h2>
-<p>The mailbox is a JSON file. A supervisor writes a command into it; every rank reads the command at its next optimizer step. Reading the same command on every rank keeps a distributed checkpoint consistent.</p>
-<p>The heartbeat is written by rank 0. It contains the step, the epoch, the host and the memory. A server can use it to describe a run on another machine.</p>
-<p>The paths are passed to <code>Control</code> or read from <code>MATFORMER_CONTROL</code> and <code>MATFORMER_STATUS</code>. Without a mailbox, the control channel is inactive.</p>
-<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link"></a></h2>
-<table>
-<thead>
-<tr>
-<th><code>cmd</code></th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>save</code></td>
-<td>save a checkpoint</td>
-</tr>
-<tr>
-<td><code>save_and_stop</code></td>
-<td>save a checkpoint, then stop after the step</td>
-</tr>
-<tr>
-<td><code>stop</code></td>
-<td>stop after the step</td>
-</tr>
-<tr>
-<td><code>pause</code> / <code>resume</code></td>
-<td>stop advancing at the next step boundary, then continue from the same point</td>
-</tr>
-<tr>
-<td><code>set</code></td>
-<td>change a live field (<code>{"cmd": "set", "field": "lr", "value": 1e-4}</code>)</td>
-</tr>
-<tr>
-<td><code>flush</code></td>
-<td>send the logger's buffered rows to the database now</td>
-</tr>
-<tr>
-<td><code>task</code></td>
-<td>run a configured or ad-hoc task (<code>{"cmd": "task", "type": "activation_analysis", "fields": {...}}</code>)</td>
-</tr>
-</tbody>
-</table>
-<p>Each command has an <code>at</code> timestamp. Each rank remembers the last timestamp it consumed, so one write is one command.</p>
-<h2 id="rpc">RPC<a class="headerlink" href="#rpc" title="Permanent link"></a></h2>
-<p>A training started by the server has a mailbox even when it is local, so every command above is
-one RPC call. The job keeps running; the command is consumed at its next optimizer step.</p>
-<table>
-<thead>
-<tr>
-<th>RPC</th>
-<th>Params</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>train.save</code></td>
-<td><code>{id}</code></td>
-<td>checkpoint now, keep training</td>
-</tr>
-<tr>
-<td><code>train.stop</code></td>
-<td><code>{id, save?}</code></td>
-<td>checkpoint (default), then stop</td>
-</tr>
-<tr>
-<td><code>train.pause</code></td>
-<td><code>{id}</code></td>
-<td>pause at a clean step boundary</td>
-</tr>
-<tr>
-<td><code>train.resume</code></td>
-<td><code>{id}</code></td>
-<td>continue a paused run</td>
-</tr>
-<tr>
-<td><code>train.set</code></td>
-<td><code>{id, field, value}</code></td>
-<td>lr, weight_decay, max_steps, save cadence, clip value</td>
-</tr>
-<tr>
-<td><code>train.task</code></td>
-<td><code>{id, type, name?, fields?}</code></td>
-<td>run an extra task immediately</td>
-</tr>
-<tr>
-<td><code>train.heartbeat</code></td>
-<td><code>{id}</code></td>
-<td>heartbeat, last saved checkpoint, last command result</td>
-</tr>
-</tbody>
-</table>
-<p><code>train.heartbeat</code> is read-only, so a monitoring loop can poll it without writing anything. Its
-<code>heartbeat</code> block carries step, epoch, loss, learning rate, throughput and memory; while paused it
-keeps beating, which makes "paused" distinguishable from "dead".</p>
-<p>The answer to the last command is written to <code>control_result.json</code> next to the heartbeat. A task
-summary is also in the run database, so both a quick RPC check and a later table/plot see the
-same numbers.</p>
-<h2 id="signals">Signals<a class="headerlink" href="#signals" title="Permanent link"></a></h2>
-<p><code>install_signals()</code> handles <code>SIGTERM</code>, <code>SIGINT</code> and <code>SIGUSR1</code>. The SLURM wrapper sends <code>SIGUSR1</code> before the time slot ends and <code>SIGTERM</code> when the job is stopped. Both requests save a checkpoint at the next optimizer step. The handler is installed after <code>Fabric.launch()</code>.</p>
-<h2 id="loop">Loop<a class="headerlink" href="#loop" title="Permanent link"></a></h2>
-<p>The trainer calls <code>control.poll(self)</code> once per optimizer step. The method executes one pending command and writes the heartbeat. <code>save</code> and <code>save_and_stop</code> call <code>trainer.save(...)</code>. After a save, a <code>saved.json</code> marker is written next to the heartbeat.</p>
-<h2 id="filesystem-transport">Filesystem transport<a class="headerlink" href="#filesystem-transport" title="Permanent link"></a></h2>
-<p>The mailbox and the heartbeat are plain files on the shared filesystem. No socket is opened inside the training, so the channel works with a local run, a SLURM job or a server on another machine.</p>  </main>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Training</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Live training control</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/training/control.py.html"><code>matformer/training/control.py</code></a></div>
+    
+<a id="top"></a><h1 id="live-training-control">Live training control<a class="headerlink" href="#live-training-control" title="Permanent link"></a></h1>
+<p>Long training runs, especially on shared GPU servers or time-bounded <a href="../tools/cluster.html">SLURM</a> allocations, often need intervention while they are in flight: lowering a learning rate that started spiking, grabbing an extra checkpoint before a wall-time cutoff, pausing briefly, or running an <a href="analysis.html">activation analysis</a> you forgot to put in the original YAML.</p>
+<p><a href="../file/matformer/training/control.py.html#L155">Control</a> attaches a lightweight, filesystem-based supervision channel directly to <a href="trainer.html">MatformerTrainer</a>. Because it works through atomic JSON files in the run's directory rather than open sockets or heavy IPC, it works identically on a local workstation, behind the <a href="../tools/server.html">Matformer server</a>, or on an isolated compute node inside a cluster job.</p>
+<h2 id="mailbox-and-heartbeat"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Mailbox and heartbeat<a class="headerlink" href="#mailbox-and-heartbeat" title="Permanent link"></a></h2>
+<p>When the trainer starts, <code>Control</code> attaches to the run's log folder (or explicit paths set via <code>MATFORMER_CONTROL</code> and <code>MATFORMER_STATUS</code>) and manages four small JSON files, all written atomically via temp-file + <code>os.replace</code>:</p>
+<ul>
+<li><strong><code>control.json</code></strong> (the mailbox): external callers (CLI, GUI, RPC <code>train.*</code> / <code>jobs.*</code>, or <code>send_command(...)</code>) drop a JSON command with a unique <code>id</code>. At every optimizer step boundary, rank 0 checks the file's <code>(mtime, size)</code> with a single <code>stat()</code> call, virtually zero overhead when idle, reads any new command, and broadcasts it across all DDP ranks so every GPU stays synchronized.</li>
+<li><strong><code>status.json</code></strong> (the heartbeat): written on rank 0 at most every 5 seconds (and immediately after any command), recording step, total steps, progress percentage, ETA, epoch, current loss, throughput, learning rate, GPU memory usage, and paused/stopped state.</li>
+<li><strong><code>control_result.json</code></strong> and <strong><code>saved.json</code></strong>: written on rank 0 after executing a command or completing a requested save, so callers can see the exact checkpoint path or task summary.</li>
+</ul>
+<p><code>Control</code> also installs handlers for <code>SIGTERM</code>, <code>SIGINT</code>, and <code>SIGUSR1</code>. When a cluster scheduler warns that an allocation is about to end (or you interrupt a run cleanly), the signal is queued as a <code>save_and_stop</code> command, letting the trainer finish the current step, write a complete resumable checkpoint, and exit cleanly instead of dying mid-step.</p>
+<h2 id="supported-live-commands"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Supported live commands<a class="headerlink" href="#supported-live-commands" title="Permanent link"></a></h2>
+<p>Commands are executed safely at optimizer step boundaries:</p>
+<ul>
+<li><strong><code>save</code> / <code>save_and_stop</code> / <code>stop</code></strong>: write a checkpoint immediately (respecting <code>training.save_what</code>), save and exit cleanly, or stop without saving.</li>
+<li><strong><code>pause</code> / <code>resume</code></strong>: hold the training loop in a low-CPU polling wait at the next step boundary until resumed (or stopped).</li>
+<li><strong><code>flush</code></strong>: drain buffered metrics from the <a href="logger.html">logger</a> immediately (useful when inspecting fresh metrics in <code>RunDB</code>).</li>
+<li><strong><code>set</code></strong>: retune training settings on the fly. Changing <code>lr</code> updates every optimizer param group <em>and</em> rescales each scheduler's <code>base_lrs</code> proportionally so the active decay curve continues smoothly from the new rate instead of jumping back on the next step. <code>weight_decay</code>, <code>max_steps</code> / <code>total_steps</code>, <code>gradient_clip_val</code>, <code>save_every_n_steps</code>, <code>accumulate_grad_batches</code>, <code>validate_every_n_steps</code>, <code>save_what</code>, and general dotted config paths are all supported.</li>
+<li><strong><code>task</code></strong> (aliases <code>run_task</code>, <code>eval</code>, <code>evaluate</code>): run either a task already declared in the config (with optional field overrides) or a brand-new ad-hoc <a href="../tasks/index.html">MatformerTask</a>, for example, firing an on-demand <code>static_model_analysis</code> or <code>activation_analysis</code> to inspect a sudden loss spike, using the same runner and logger as scheduled validations.</li>
+</ul>
+<h2 id="example"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Example<a class="headerlink" href="#example" title="Permanent link"></a></h2>
+<p>From Python, sending a command to a running job is a single call (and the GUI, CLI, and <a href="../intro/agents_mcp.html">MCP</a> expose the same actions through the job/training commands):</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.training.control</span><span class="w"> </span><span class="kn">import</span> <span class="n">send_command</span>
+
+<span class="n">run_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">&quot;logs/my_run_v1&quot;</span><span class="p">)</span>
+<span class="n">send_command</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">&quot;set&quot;</span><span class="p">,</span> <span class="n">field</span><span class="o">=</span><span class="s2">&quot;training.lr&quot;</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">)</span>
+<span class="n">send_command</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">&quot;task&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s2">&quot;static_model_analysis&quot;</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;mid_check&quot;</span><span class="p">)</span>
+<span class="n">send_command</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="s2">&quot;save_and_stop&quot;</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">&quot;manual checkpoint&quot;</span><span class="p">)</span>
+</code></pre></div>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#mailbox-and-heartbeat">Mailbox and heartbeat</a></li><li><a href="#supported-live-commands">Supported live commands</a></li><li><a href="#example">Example</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

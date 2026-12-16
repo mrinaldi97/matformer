@@ -1,8 +1,9 @@
 id = "mdat_pretokenize"
 title = "Pretokenize an MDAT"
 description = "Register a pretokenization strategy and cache tokens and chunks for one dataset or every dataset."
-category = "Data"
+category = "MDAT"
 order = 50
+includes = ["_fragments/mdat_plan.toml"]
 
 [[steps]]
 id = "container"
@@ -33,10 +34,12 @@ name = "strategy"
 kind = "choice"
 label = "Registered strategy"
 default = ""
+editable = true
 source = "mdat.strategies"
 depends_on = ["container"]
 required = true
 when = { field = "strategy_mode", is = "existing" }
+lookup = { rpc = "wizard.mdat_strategies", args = { path = "container" }, label = "Load strategies" }
 [[steps.fields]]
 name = "strategy_name"
 kind = "text"
@@ -64,11 +67,10 @@ when = { field = "strategy_mode", is = "new" }
 name = "splitter_class"
 kind = "choice"
 label = "Splitter"
-default = "split_and_tokenize_by_nltk_sentences_aligned"
+default = "split_and_tokenize_by_nltk_sentences"
+advanced = true
 options = [
-  { value = "split_and_tokenize_by_nltk_sentences_aligned", label = "NLTK sentences, aligned" },
   { value = "split_and_tokenize_by_nltk_sentences", label = "NLTK sentences" },
-  { value = "SmallSplitter", label = "Small splitter" },
 ]
 when = { field = "strategy_mode", is = "new" }
 [[steps.fields]]
@@ -76,31 +78,45 @@ name = "language"
 kind = "text"
 label = "Language"
 default = "italian"
-when = { all = [{ field = "strategy_mode", is = "new" }, { field = "splitter_class", not_in = ["SmallSplitter"] }] }
+when = { field = "strategy_mode", is = "new" }
 [[steps.fields]]
 name = "bos_token_id"
 kind = "int"
 label = "BOS token id"
 default = 1
+advanced = true
 when = { field = "strategy_mode", is = "new" }
 [[steps.fields]]
 name = "eos_token_id"
 kind = "int"
 label = "EOS token id"
 default = 2
+advanced = true
 when = { field = "strategy_mode", is = "new" }
 [[steps.fields]]
 name = "pad_token_id"
 kind = "int"
 label = "PAD token id"
 default = 0
+advanced = true
 when = { field = "strategy_mode", is = "new" }
 [[steps.fields]]
 name = "mask_token_id"
 kind = "int"
 label = "MASK token id"
 default = 0
+advanced = true
 when = { field = "strategy_mode", is = "new" }
+[[steps.fields]]
+name = "transform_fn"
+kind = "choice"
+label = "Transform function (optional)"
+default = ""
+editable = true
+source = "mdat.transforms"
+depends_on = ["container"]
+lookup = { rpc = "wizard.mdat_transforms", args = { path = "container" }, label = "Load transforms" }
+doc = "Optional registered Jinja2/Python transform for raw datasets (empty uses dataset default)."
 
 [[steps]]
 id = "scope"
@@ -134,32 +150,37 @@ name = "processes"
 kind = "int"
 label = "Worker processes"
 default = 4
-doc = "Zero lets the strategy choose."
+optional = true
+doc = "Leave empty to let the strategy choose."
 [[steps.fields]]
 name = "batch"
 kind = "int"
 label = "Batch size"
 default = 256
+advanced = true
 [[steps.fields]]
 name = "compression"
 kind = "int"
 label = "Compression level"
 default = 0
+advanced = true
 [[steps.fields]]
 name = "resume"
 kind = "bool"
 label = "Resume an interrupted run"
 default = true
+advanced = true
 
 [action]
 kind = "mdat"
 name = "pretokenize"
 container = "${container}"
+open = false
 [[action.files]]
 id = "strategy"
 suffix = "json"
 when = { field = "strategy_mode", is = "new" }
-content = { strategy_name = "${strategy_name}", tokenizer_type = "huggingface", tokenizer_name = "${tokenizer_name}", splitter_class = "${splitter_class}", splitter_init = { language = "${language}" }, modality = "text", chunk_size = "${chunk_size}", bos_token_id = "${bos_token_id}", eos_token_id = "${eos_token_id}", pad_token_id = "${pad_token_id}", mask_token_id = "${mask_token_id}", wants_from_db = ["data"], wants_raw = true, returns = ["tokens", "chunks"], required_databases = ["tokens", "chunks"] }
+content = { strategy_name = "${strategy_name}", tokenizer_type = "huggingface", tokenizer_name = "${tokenizer_name}", splitter_class = "${splitter_class}", splitter_init = { language = "${language}" }, modality = "text", chunk_size = "${chunk_size}", bos_token_id = "${bos_token_id}", eos_token_id = "${eos_token_id}", pad_token_id = "${pad_token_id}", mask_token_id = "${mask_token_id}", transform_fn = "${transform_fn}", wants_from_db = ["data"], wants_raw = true, returns = ["tokens", "chunks"], required_databases = ["tokens", "chunks"] }
 [[action.commands]]
 cmd = "open"
 args = { path = "${container}" }
@@ -170,18 +191,18 @@ args = { name = "${strategy_name}", json_path = "${files.strategy}" }
 [[action.commands]]
 cmd = "pretok_all"
 when = { all = [{ field = "target", is = "all" }, { field = "strategy_mode", is = "existing" }] }
-args = { strategy = "${strategy}", parallel = "${parallel}", processes = "${processes}", batch = "${batch}", compression = "${compression}", resume = "${resume}" }
+args = { strategy = "${strategy}", parallel = "${parallel}", processes = "${processes | positive}", batch = "${batch}", compression = "${compression}", resume = "${resume}", transform_fn = "${transform_fn | nonempty}" }
 [[action.commands]]
 cmd = "pretok_all"
 when = { all = [{ field = "target", is = "all" }, { field = "strategy_mode", is = "new" }] }
-args = { strategy = "${strategy_name}", parallel = "${parallel}", processes = "${processes}", batch = "${batch}", compression = "${compression}", resume = "${resume}" }
+args = { strategy = "${strategy_name}", parallel = "${parallel}", processes = "${processes | positive}", batch = "${batch}", compression = "${compression}", resume = "${resume}", transform_fn = "${transform_fn | nonempty}" }
 [[action.commands]]
 cmd = "pretok"
 when = { all = [{ field = "target", is = "one" }, { field = "strategy_mode", is = "existing" }] }
-args = { dataset = "${dataset}", strategy = "${strategy}", parallel = "${parallel}", processes = "${processes}", batch = "${batch}", compression = "${compression}", resume = "${resume}" }
+args = { dataset = "${dataset}", strategy = "${strategy}", parallel = "${parallel}", processes = "${processes | positive}", batch = "${batch}", compression = "${compression}", resume = "${resume}", transform_fn = "${transform_fn | nonempty}" }
 [[action.commands]]
 cmd = "pretok"
 when = { all = [{ field = "target", is = "one" }, { field = "strategy_mode", is = "new" }] }
-args = { dataset = "${dataset}", strategy = "${strategy_name}", parallel = "${parallel}", processes = "${processes}", batch = "${batch}", compression = "${compression}", resume = "${resume}" }
+args = { dataset = "${dataset}", strategy = "${strategy_name}", parallel = "${parallel}", processes = "${processes | positive}", batch = "${batch}", compression = "${compression}", resume = "${resume}", transform_fn = "${transform_fn | nonempty}" }
 [[action.commands]]
 cmd = "close"

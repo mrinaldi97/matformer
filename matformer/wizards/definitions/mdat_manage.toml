@@ -1,0 +1,143 @@
+id = "mdat_manage"
+title = "Manage an MDAT container"
+description = "Inspect container state, find desynced pretokenizations, sync a strategy, repair views, or unlink a dataset."
+category = "MDAT"
+order = 80
+includes = ["_fragments/mdat_plan.toml"]
+
+[[steps]]
+id = "container"
+title = "Container and operation"
+description = "Choose a container and the maintenance action to run."
+[[steps.fields]]
+name = "container"
+kind = "path"
+label = "Container"
+default = ""
+required = true
+[[steps.fields]]
+name = "operation"
+kind = "radio"
+label = "Operation"
+default = "inspect"
+required = true
+options = [
+  { value = "inspect", label = "Inspect container", doc = "Report status, datasets, strategy stats, views and linked checks." },
+  { value = "desync", label = "Check desynced strategies", doc = "List pretokenization gaps left after appending documents." },
+  { value = "sync", label = "Sync a strategy", doc = "Pretokenize only the missing rows appended since the last run." },
+  { value = "repair", label = "Repair views", doc = "Resync linked datasets and rebuild stale view shuffle files." },
+  { value = "unlink", label = "Unlink a dataset", doc = "Detach a linked dataset from this container without deleting its folder." },
+]
+
+[[steps]]
+id = "details"
+title = "Operation options"
+when = { field = "operation", in = ["desync", "sync", "unlink"] }
+[[steps.fields]]
+name = "dataset"
+kind = "choice"
+label = "Dataset (optional)"
+default = ""
+source = "mdat.datasets"
+depends_on = ["container"]
+doc = "Leave empty to run across all datasets."
+when = { field = "operation", in = ["desync", "sync"] }
+[[steps.fields]]
+name = "strategy"
+kind = "choice"
+label = "Strategy"
+default = ""
+editable = true
+source = "mdat.strategies"
+depends_on = ["container"]
+required = true
+when = { field = "operation", is = "sync" }
+lookup = { rpc = "wizard.mdat_strategies", args = { path = "container" }, label = "Load strategies" }
+[[steps.fields]]
+name = "parallel"
+kind = "bool"
+label = "Parallel workers"
+default = true
+when = { field = "operation", is = "sync" }
+[[steps.fields]]
+name = "processes"
+kind = "int"
+label = "Worker processes"
+default = ""
+optional = true
+doc = "Leave empty to let the strategy choose."
+advanced = true
+when = { field = "operation", is = "sync" }
+[[steps.fields]]
+name = "batch"
+kind = "int"
+label = "Batch size"
+default = 256
+advanced = true
+when = { field = "operation", is = "sync" }
+[[steps.fields]]
+name = "compression"
+kind = "int"
+label = "Compression level"
+default = 0
+advanced = true
+when = { field = "operation", is = "sync" }
+[[steps.fields]]
+name = "alias"
+kind = "choice"
+label = "Dataset alias"
+default = ""
+source = "mdat.datasets"
+depends_on = ["container"]
+required = true
+when = { field = "operation", is = "unlink" }
+[[steps.fields]]
+name = "repair_after"
+kind = "bool"
+label = "Repair views after unlinking"
+default = true
+when = { field = "operation", is = "unlink" }
+
+[action]
+kind = "mdat"
+name = "manage-${operation}"
+container = "${container}"
+open = false
+[[action.commands]]
+cmd = "open"
+args = { path = "${container}", readonly = "${operation | map(inspect=true, desync=true, sync=false, repair=false, unlink=false)}" }
+[[action.commands]]
+cmd = "status"
+when = { field = "operation", is = "inspect" }
+[[action.commands]]
+cmd = "ls_datasets"
+when = { field = "operation", is = "inspect" }
+[[action.commands]]
+cmd = "stats"
+when = { field = "operation", is = "inspect" }
+[[action.commands]]
+cmd = "views"
+when = { field = "operation", is = "inspect" }
+[[action.commands]]
+cmd = "check"
+when = { field = "operation", is = "inspect" }
+[[action.commands]]
+cmd = "desync"
+when = { field = "operation", is = "desync" }
+args = { dataset = "${dataset | nonempty}" }
+[[action.commands]]
+cmd = "sync"
+when = { field = "operation", is = "sync" }
+args = { dataset = "${dataset | nonempty}", strategy = "${strategy}", parallel = "${parallel}", processes = "${processes | positive}", batch = "${batch}", compression = "${compression}" }
+[[action.commands]]
+cmd = "repair"
+when = { field = "operation", is = "repair" }
+[[action.commands]]
+cmd = "unlink"
+when = { field = "operation", is = "unlink" }
+args = { alias = "${alias}" }
+[[action.commands]]
+cmd = "repair"
+when = { all = [{ field = "operation", is = "unlink" }, { field = "repair_after", truthy = true }] }
+[[action.commands]]
+cmd = "close"

@@ -1,0 +1,126 @@
+# Jobs: the queue of long work, tailed per selection.
+# "All servers" fans the same question out to every connection that is up.
+
+[page]
+id = "jobs"
+title = "Jobs"
+subtitle_of = "{count.jobs#job#jobs}"
+on_open = ["watch", "jobs", "folders"]
+poll = 1.2
+poll_sources = ["log"]
+var = { all_servers = false }
+
+[source.watch]
+rpc = "jobs.watch"
+
+[source.jobs]
+rpc = "jobs.list"
+params = { folder = "{value.folder_filter}" }
+every_server = "{var.all_servers}"
+server_col = "server"
+hint = "where"
+reading = "reading every server…"
+
+[source.folders]
+rpc = "jobs.folders"
+
+[source.log]
+rpc = "jobs.log"
+params = { id = "{row.id}" }
+server = "{row.server}"
+when = { field = "row.id", truthy = true }
+keep_on_skip = true
+
+[[page.actions]]
+type = "button"
+text = "Refresh"
+variant = "primary"
+layout = { side = "left", pad = [3, 0] }
+do = [{ refresh = ["jobs"] }]
+
+[[page.actions]]
+type = "menubutton"
+text = "Queue"
+variant = "ghost"
+layout = { side = "left", pad = [3, 0] }
+from_table = "jobs_table"
+items = [
+  { label = "Retry selected", do = [{ rpc = "jobs.retry", params = { id = "{row.id}" }, server = "{row.server}", toast = "retried {row.id}", refresh = ["jobs"] }] },
+  { label = "Move up (run sooner)", do = [{ rpc = "jobs.move", params = { id = "{row.id}", offset = -1 }, server = "{row.server}", refresh = ["jobs"] }] },
+  { label = "Move down", do = [{ rpc = "jobs.move", params = { id = "{row.id}", offset = 1 }, server = "{row.server}", refresh = ["jobs"] }] },
+  { sep = true },
+  { label = "Inspect job details", do = [{ rpc = "jobs.get", params = { id = "{row.id}" }, server = "{row.server}", window = "Job — {row.id}" }] },
+  { label = "Archive to folder…", do = [{ dialog = { title = "Archive job", accept = "Move", min_width = 360, fields = [ { name = "folder", label = "Folder / Project", kind = "text", default = "archive" } ], do = [{ rpc = "jobs.archive", params = { id = "{row.id}" }, server = "{row.server}", toast = true, refresh = ["jobs", "folders"] }] } }] },
+  { label = "Remove from history", do = [{ confirm = "Remove job '{row.id}' from saved history?" }, { rpc = "jobs.remove", params = { id = "{row.id}" }, server = "{row.server}", toast = true, refresh = ["jobs", "folders"] }] },
+  { sep = true },
+  { label = "Machine & GPU usage", do = [{ rpc = "jobs.usage", window = "Queue & machine usage" }] },
+]
+
+[[page.actions]]
+type = "menubutton"
+text = "Control"
+variant = "ghost"
+layout = { side = "left", pad = [3, 0] }
+from_table = "jobs_table"
+enable_if = "{row.id}"
+items = [
+  { label = "Save checkpoint", do = [{ rpc = "train.command", params = { id = "{row.id}", cmd = "save" }, server = "{row.server}", toast = "save: {row.id}" }] },
+  { label = "Pause", do = [{ rpc = "train.command", params = { id = "{row.id}", cmd = "pause" }, server = "{row.server}", toast = "pause: {row.id}" }] },
+  { label = "Resume", do = [{ rpc = "train.command", params = { id = "{row.id}", cmd = "resume" }, server = "{row.server}", toast = "resume: {row.id}" }] },
+  { label = "Stop after checkpoint", do = [{ rpc = "train.command", params = { id = "{row.id}", cmd = "stop" }, server = "{row.server}", toast = "stop: {row.id}" }] },
+  { sep = true },
+  { label = "Set a field…", do = [{ dialog = { title = "Set a live training field", accept = "Set", min_width = 380, fields = [ { name = "field", label = "Field", kind = "choice", default = "lr", options = ["lr", "weight_decay", "max_steps", "save_every_n_steps", "gradient_clip_val"] }, { name = "value", label = "Value", kind = "text" } ], do = [{ rpc = "train.set", params = { id = "{row.id}" }, server = "{row.server}" }] } }] },
+  { label = "Run a task now…", do = [{ dialog = { title = "Run a task inside the training", accept = "Run task", min_width = 560, fetch = [ { rpc = "task.types", into_field = "type" } ], fields = [ { name = "yaml_path", label = "Task YAML file (optional)", kind = "path", exts = [".yaml", ".yml"], doc = "Load a saved task configuration YAML (or compose in Config Editor)." }, { name = "type", label = "Task type", kind = "choice", default = "evaluation" }, { name = "name", label = "Task name", kind = "text" }, { name = "overrides", label = "Overrides (key=value per line)", kind = "textarea", rows = 4, doc = "e.g. max_new_tokens=64 or batch_size=8" }, { name = "fields", label = "Extra fields (JSON, optional)", kind = "json", default = "{}" } ], do = [{ rpc = "train.task", params = { id = "{row.id}" }, server = "{row.server}", toast = true }] } }] },
+  { label = "Heartbeat", do = [{ rpc = "train.heartbeat", params = { id = "{row.id}" }, server = "{row.server}", into = "log", line = "heartbeat {result}" }] },
+]
+
+[[page.actions]]
+type = "button"
+text = "Re-open in Wizard…"
+variant = "ghost"
+layout = { side = "left", pad = [3, 0] }
+from_table = "jobs_table"
+enable_if = "{row.wizard_id}"
+do = [{ handler = "reopen_job_wizard" }]
+
+[[page.actions]]
+type = "button"
+text = "Export log…"
+variant = "ghost"
+layout = { side = "left", pad = [3, 0] }
+from_table = "jobs_table"
+enable_if = "{row.id}"
+do = [{ export_text = true, from = "log", title = "Export the job log", filename = "{row.id}.txt", heading = "Job {row.id} log" }]
+
+[[page.actions]]
+type = "button"
+text = "Abort"
+variant = "danger"
+layout = { side = "left", pad = [3, 0] }
+from_table = "jobs_table"
+enable_if = "{row.id}"
+do = [{ confirm = "Abort job '{row.id}'?" }, { rpc = "train.abort", params = { id = "{row.id}" }, server = "{row.server}", toast = "aborted {row.id}", refresh = ["jobs"] }]
+
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "check", var = "all_servers", text = "All servers", do = [{ refresh = ["jobs"] }] },
+  { type = "label", text = "Folder:", tone = "muted", layout = { side = "left", pad = [[12, 4], 0] } },
+  { type = "combo", id = "folder_filter", values_source = "folders", value_column = "folder", readonly = false, width = 14, default = "", layout = { side = "left" }, do = [{ refresh = ["jobs"] }] },
+  { type = "button", text = "All", variant = "ghost", layout = { side = "left", pad = [4, 0] }, do = [{ set = { folder_filter = "" } }, { refresh = ["jobs"] }] },
+  { type = "label", id = "where", tone = "faint", text = "server: {server}", layout = { side = "left", pad = [10, 0] } },
+]
+
+[[view]]
+type = "paned"
+orient = "vertical"
+sash_ratio = 0.42
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "table", id = "jobs_table", weight = 2, source = "jobs", columns = ["id", "server", "kind", "name", "folder", "status", "progress", "elapsed", "eta", "eta_at", "started", "ended", "failure_reason"], status_col = "status", height = 8, empty = "no jobs on this server", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ refresh = ["log"] }], on_double = [{ handler = "open_job_target" }], menu = [ { label = "Open target (Plots / Details)", do = [{ handler = "open_job_target" }] }, { label = "Open in Plots", when = { field = "kind", in = ["train", "training"] }, do = [{ open = "run", path = "{row.id}" }] }, { label = "Inspect details", do = [{ rpc = "jobs.get", params = { id = "{row.id}" }, server = "{row.server}", window = "Job — {row.id}" }] }, { label = "Re-open in Wizard…", when = { field = "wizard_id", truthy = true }, do = [{ handler = "reopen_job_wizard" }] }, { sep = true }, { label = "Retry", do = [{ rpc = "jobs.retry", params = { id = "{row.id}" }, server = "{row.server}", toast = "retried {row.id}", refresh = ["jobs"] }] }, { label = "Move up", do = [{ rpc = "jobs.move", params = { id = "{row.id}", offset = -1 }, server = "{row.server}", refresh = ["jobs"] }] }, { label = "Move down", do = [{ rpc = "jobs.move", params = { id = "{row.id}", offset = 1 }, server = "{row.server}", refresh = ["jobs"] }] }, { sep = true }, { label = "Archive to folder…", do = [{ dialog = { title = "Archive job", accept = "Move", min_width = 360, fields = [ { name = "folder", label = "Folder / Project", kind = "text", default = "archive" } ], do = [{ rpc = "jobs.archive", params = { id = "{row.id}" }, server = "{row.server}", toast = true, refresh = ["jobs", "folders"] }] } }] }, { label = "Remove from history", do = [{ confirm = "Remove job '{row.id}' from saved history?" }, { rpc = "jobs.remove", params = { id = "{row.id}" }, server = "{row.server}", toast = true, refresh = ["jobs", "folders"] }] }, { sep = true }, { label = "Export log…", do = [{ export_text = true, from = "log", title = "Export the job log", filename = "{row.id}.txt", heading = "Job {row.id} log" }] }, { label = "Copy id", do = [{ copy = "{row.id}" }] }, { sep = true }, { label = "Abort", do = [{ confirm = "Abort job '{row.id}'?" }, { rpc = "train.abort", params = { id = "{row.id}" }, server = "{row.server}", toast = "aborted {row.id}", refresh = ["jobs"] }] }, ] },
+  { type = "box", weight = 3, children = [ { type = "row", layout = { stretch = "x" }, children = [ { type = "head", text = "Log" }, { type = "button", text = "Clear", variant = "ghost", width = 6, right = true, do = [{ clear = "log", value = "Select a job to follow its log.\n", tag = "meta" }] }, ] }, { type = "console", id = "log", source = "log", at = "text", empty_line = "(no log yet for this job)", value = "Select a job to follow its log.\n", value_tag = "meta", height = 8, layout = { stretch = "both", grow = true, pad = [0, [2, 0]] } }, ] },
+]
+
+[on.event.job]
+upsert = { into = "jobs_table", key = "id", server_col = "server" }

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parametrizations (LoRA) · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="configuration.html">Configuration</a></li><li><a class="nav-link" href="transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="plugins.html">Plugins</a></li><li><a class="nav-link current" href="parametrizations.html" aria-current="page">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="tensors.html">TensorsDC</a></li><li><a class="nav-link" href="cache.html">The cache</a></li><li><a class="nav-link" href="maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Core</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Parametrizations (LoRA)</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/plugins/attachment_base.py.html"><code>matformer/plugins/attachment_base.py</code></a> <a href="../file/matformer/plugins/parametrization_classes.py.html"><code>matformer/plugins/parametrization_classes.py</code></a> <a href="../file/matformer/plugins/parametrization_manager.py.html"><code>matformer/plugins/parametrization_manager.py</code></a> <a href="../file/matformer/plugins/parametrization_modules/lora.py.html"><code>matformer/plugins/parametrization_modules/lora.py</code></a> <a href="../file/matformer/interface/commands/parametrizations.py.html"><code>matformer/interface/commands/parametrizations.py</code></a></div>
+    
+<a id="top"></a><h1 id="parametrizations">Parametrizations<a class="headerlink" href="#parametrizations" title="Permanent link"></a></h1>
+<p>Parametrizations are the weight-space counterpart to <a href="plugins.html">plugins</a>. While plugins intercept activations at <a href="sockets-and-stream.html">sockets</a>, parametrizations wrap PyTorch <code>nn.utils.parametrize</code> directly on leaf parameters (<code>W -&gt; g(W)</code>) without touching fused attention or MLP kernels. Examples of this are <code>lora</code> and <code>dora</code>.</p>
+<p>Base weights keep the standard stable keys (e.g. <code>layers.0.attn.q_proj.weight</code>), while adapter weights are children of the "weight" key (<code>layers.0.attn.q_proj.weight.lora_math.A/B</code>). Registered parametrizations inherit from <a href="../file/matformer/plugins/parametrization_classes.py.html#L37">Parametrization</a> and declare <code>target_types</code> using registry <code>(category, variant)</code> pairs (for example <code>(("linear", "linear"), ("embedding", "*"))</code>), so they automatically support every registered backend (PyTorch, TransformerEngine, etc.).</p>
+<h2 id="lora-from-yaml"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>LoRA from YAML<a class="headerlink" href="#lora-from-yaml" title="Permanent link"></a></h2>
+<p>Configure parametrizations under the <code>parametrization:</code> multi-config section (same syntax as <code>plugin:</code>):</p>
+<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">base_model</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;hf://Qwen/Qwen3-0.6B&quot;</span>
+
+<span class="nt">parametrization</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lora</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lora_math</span>
+<span class="w">    </span><span class="nt">targets</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;*.q_proj&quot;</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">&quot;*.v_proj&quot;</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">rank</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8</span>
+<span class="w">    </span><span class="nt">lora_alpha</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16.0</span>
+
+<span class="nt">training</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">freeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;backbone&quot;</span><span class="p p-Indicator">]</span><span class="w">            </span><span class="c1"># omit to fine-tune base model + LoRA jointly</span>
+<span class="w">  </span><span class="nt">save_what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">parametrizations</span><span class="w">     </span><span class="c1"># saves only the small .pt bundle (or &quot;model&quot; / &quot;both&quot;)</span>
+</code></pre></div>
+
+<p>To reload a saved bundle from YAML, set <code>path:</code> instead of <code>targets:</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">parametrization</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;$CHECKPOINT_ASSETS/.../lora_math_e1_s500.pt&quot;</span>
+</code></pre></div>
+
+<h2 id="runtime-merging-and-interpretability"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Runtime, Merging, and Interpretability<a class="headerlink" href="#runtime-merging-and-interpretability" title="Permanent link"></a></h2>
+<p><code>MatformerModelWrapper</code> inherits <a href="../file/matformer/plugins/parametrization_manager.py.html#L29">ParametrizationManager</a> and exposes both Python methods and the <code>parametrization.*</code> RPC commands:</p>
+<div class="highlight"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">parametrize</span><span class="p">(</span><span class="s2">&quot;*.q_proj&quot;</span><span class="p">,</span> <span class="s2">&quot;lora&quot;</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">LoRAConfig</span><span class="p">(</span><span class="n">rank</span><span class="o">=</span><span class="mi">8</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;lora_math&quot;</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">save_parametrization</span><span class="p">(</span><span class="s2">&quot;lora_math&quot;</span><span class="p">,</span> <span class="s2">&quot;lora_math.pt&quot;</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">load_parametrization</span><span class="p">(</span><span class="s2">&quot;lora_math.pt&quot;</span><span class="p">)</span>
+
+<span class="c1"># Toggle or compare against base weights</span>
+<span class="k">with</span> <span class="n">model</span><span class="o">.</span><span class="n">without_parametrizations</span><span class="p">():</span>
+    <span class="n">base_out</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+<span class="c1"># Weight-space inspection (ParameterEditor + fast low-rank SVD report)</span>
+<span class="n">delta</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">weight_delta</span><span class="p">(</span><span class="s2">&quot;encoder.blocks.layers.0.attn.q_proj.weight&quot;</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">stats</span><span class="p">(</span><span class="s2">&quot;encoder.blocks.layers.0.attn.q_proj.weight&quot;</span><span class="p">,</span> <span class="n">effective</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">parametrization_report</span><span class="p">(</span><span class="s2">&quot;lora_math&quot;</span><span class="p">))</span>
+
+<span class="c1"># Reversible weight-space hook (non-destructive)</span>
+<span class="k">with</span> <span class="n">model</span><span class="o">.</span><span class="n">weight_hook</span><span class="p">(</span><span class="s2">&quot;*.q_proj&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">W</span><span class="p">:</span> <span class="n">W</span> <span class="o">*</span> <span class="mf">0.5</span><span class="p">):</span>
+    <span class="n">scaled_out</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+<span class="c1"># Bake adapter permanently into base weights and save a plain checkpoint</span>
+<span class="n">model</span><span class="o">.</span><span class="n">merge_parametrization</span><span class="p">(</span><span class="s2">&quot;lora_math&quot;</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">save_checkpoint</span><span class="p">(</span><span class="s2">&quot;merged_model.ckpt&quot;</span><span class="p">)</span>
+</code></pre></div>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#lora-from-yaml">LoRA from YAML</a></li><li><a href="#runtime-merging-and-interpretability">Runtime, Merging, and Interpretability</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

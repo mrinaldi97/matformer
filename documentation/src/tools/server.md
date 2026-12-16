@@ -1,18 +1,27 @@
 ---
 title: Server
+short_description: The Matformer RPC server, remote connections, and unified job queue.
 sources:
-  - matformer/server/__init__.py
-  - matformer/server/core.py
-  - matformer/server/server.toml
+  - matformer/interface/server/__init__.py
+  - matformer/interface/server/core.py
+  - matformer/interface/server/jobs/__init__.py
 ---
 # Server
 
-Matformer starts a small server when the package is imported. It speaks line-delimited JSON over TCP: one object per line, with a request id, a method, and a parameters object. The server answers with a result or an error, and can push events on the same connection.
+Matformer is designed so that the same operations work identically whether you sit at a Python prompt, run the CLI, click through the GUI, or drive experiments from an agent through the [[intro/agents_mcp | MCP server]]. The piece that ties all of those frontends together is the **Matformer server**.
 
-The default address is `127.0.0.1:8765`. The server is meant for a local GUI or for an SSH tunnel; it is not a public service. It is disabled with `MATFORMER_SERVER=0` and the port is overridden with `MATFORMER_SERVER_PORT`.
+## Protocol and command namespaces
 
-The configuration is in `matformer/server/server.toml`: host, port, name, API key, browsable roots, run database roots and the favourites file. A missing value keeps its default. When `MATFORMER_ASSETS` is configured, its root is added as the first browsable root and its `checkpoints` and `experiments` folders are added to the run roots.
+The server is a lightweight asynchronous TCP server speaking line-delimited JSON (NDJSON-RPC). Every action it exposes comes from the [[components/registry#commands-and-gui-panel-registries | commands registry]]: any `MatformerCommands` class decorated with `@registry.register_commands(namespace)` is automatically discovered and published as dotted `<namespace>.<method>` endpoints (see [[tools/commands | Commands]] for the full auto-generated reference). Heavy calls run on worker threads so the event loop stays responsive and can push streaming progress events, tokens, tables, and plots back to connected clients.
 
-Authentication is optional. If `api_key` is set, the first line from a client must be `{"auth": "<key>"}`; other messages are rejected until the key is accepted.
+On localhost, the server needs no configuration; when exposed beyond loopback or over a tunnel, per-connection API key authentication gates the connection on the first message with zero per-call overhead. From Python inside the same process, the same command surface can also be called directly without opening a socket.
 
-The server RPC commands are listed in [[tools/commands | Commands]]. The [[tools/gui | GUI]] and the [[tools/remote | remote client]] use the same protocol.
+## Local and remote workflows
+
+A common research setup is running your editor, GUI, or MCP client on a laptop while the GPUs live on a lab workstation or an HPC cluster. Matformer's remote layer manages server profiles, automatic SSH tunneling, reconnection, and remote synchronization so a client with no PyTorch or GPU installed can control a remote Matformer server transparently, inspecting datasets, launching trainings, monitoring `RunDB` metrics, and even rendering remote [[components/plugins#commands-and-gui-panels | plugin GUI panels]].
+
+## The unified job queue
+
+Long-running work, training runs (with [[components/configuration#sweeps | sweeps]] expanding into one queued job per point), offline tasks, activation collection, and heavy data preprocessing, is managed through a single **job queue** abstraction.
+
+Every job declares its required resources (such as GPU count or specific devices), owns an isolated process, log, and [[training/control | Control]] mailbox, and streams status updates to clients without caring *where* it will run. Depending on the machine configuration or request options, the same job is dispatched either to the local standalone GPU queue or to a [[tools/cluster | SLURM cluster]]. Interactive model sessions loaded on the server also register a resource reservation on the queue so background jobs do not collide with a GPU currently held by an interactive session.

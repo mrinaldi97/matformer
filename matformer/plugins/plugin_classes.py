@@ -1,51 +1,49 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional, Union
-from matformer.matformer_module import MatformerModule
-from matformer.dataclasses.matformer_config import MatformerConfig, MatformerMultiConfig
-from matformer.matformer_registry import registry
-import torch
-class Plugin(MatformerModule):
+from matformer.plugins.attachment_base import AttachmentConfig, AttachmentModule, json_safe_value
+
+
+class Plugin(AttachmentModule):
     def __init__(self, config, model_config, cache):
-        super().__init__()
-        self.config = config
-        self.model_config = model_config
-        self.cache = cache
-        self.socket = None # Assigned by PluginManager at mount time
-        self.id = None # Same as above                                  
-        self.kind = None # Same as above
+        super().__init__(config=config, model_config=model_config, cache=cache)
+        self.socket = None  # Assigned by PluginManager at mount time
+
     @property
-    def address(self):   return self.socket.address
+    def address(self):
+        return self.socket.address if self.socket is not None else getattr(self, "_last_socket_address", None)
+
     @property
-    def visit(self):     return self.socket.visits
+    def visit(self):
+        return self.socket.visits if self.socket is not None else 0
+
     @property
-    def layer_idx(self): return getattr(self.socket.owner, "layer_idx", None)
+    def layer_idx(self):
+        return getattr(self.socket.owner, "layer_idx", None) if self.socket is not None else None
+
     @property
     def index(self):
-        #Sporca per ora
+        if self.socket is None:
+            return getattr(self, "_last_index", None)
         for i, plug in enumerate(self.socket.components):
-            if plug==self:
+            if plug is self:
                 return i
+
     def save(self, path):
         import torch
         torch.save(
             {
-                "plugin_kind":self.kind,
-                "address":self.socket.address,
-                "id":self.id,
-                "state_dict":self.stable_state_dict(),
-                "index":0, #Come prenderlo?
-                "plugin_config":self.config.asdict()
-            }, path)
-    def load(self, path=None, sd=None):
-        if sd is not None:
-            assert path is None,"Either restore from state dict or from path!"
-            self.load_stable_state_dict(sd)
-        elif path is not None:
-            ckpt=torch.load(path,weights_only=False)
-            self.load(sd=ckpt['state_dict'])
+                "plugin_kind": self.config._matformer_variant or getattr(type(self), "name", None),
+                "name": self.name,
+                "address": self.address,
+                "id": self.id,
+                "state_dict": self.stable_state_dict(),
+                "index": self.index or 0,
+                "plugin_config": self.config.asdict(),
+            },
+            path,
+        )
+
 
 @dataclass
-class PluginConfig(MatformerMultiConfig):
-    targets: Optional[Union[list,str]] = None
-    only_first: bool = False      # a pattern that matches several sockets mounts one instance only
-    name: str = None
+class PluginConfig(AttachmentConfig):
+    only_first: bool = False  # a pattern that matches several sockets mounts one instance only

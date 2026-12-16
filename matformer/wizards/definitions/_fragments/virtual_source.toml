@@ -1,0 +1,47 @@
+# Shared VirtualModel activation store fields and config assembly rules.
+# Included via include_fields = [{ path = "_fragments/virtual_source.toml", when = ... }].
+
+[[fields]]
+name = "store_file"
+kind = "path"
+label = "Activation store"
+default = "$STORE_ASSETS/activations.lmdb"
+required = true
+doc = "LMDB or DuckDB activation store file."
+
+[[fields]]
+name = "store_backend"
+kind = "choice"
+label = "Store backend"
+default = "lmdb"
+options = ["lmdb", "duckdb"]
+
+[[fields]]
+name = "store_databank"
+kind = "text"
+label = "Databank"
+default = "activations"
+
+[[fields]]
+name = "store_preload"
+kind = "bool"
+label = "Preload activations into RAM"
+default = false
+advanced = true
+
+[[fields]]
+name = "virtual_check_input"
+kind = "bool"
+label = "Verify input tokens against store"
+default = false
+advanced = true
+
+[[config_rules]]
+priority = 10
+set = { "training.virtual_only" = true, "activation_store" = [{ name = "store", type = "${store_backend ?? 'lmdb'}", filename = "${store_file ?? ''}", databank = "${store_databank ?? 'activations'}", readonly = true, preload = "${store_preload | bool}" }], "virtual_model" = { check_input = "${virtual_check_input | bool}", return_multiprobe = "${virtual_return_multiprobe | bool}" } }
+unset = ["checkpoint"]
+
+[[config_rules]]
+priority = 10
+when = { all = [{ not = { field = "virtual_return_multiprobe", exists = true } }, { field = "model.type", is = "multiprobe" }] }
+set = { "virtual_model.return_multiprobe" = true }

@@ -1,0 +1,37 @@
+# Shared base presets for data and training sections.
+
+[presets.data_base]
+sections = ["data"]
+focus = [
+  "data.data_root", "data.file_format", "data.text_column",
+  "data.mdat_strategy", "data.mdat_view", "data.batch_size",
+]
+required = ["data.data_root"]
+[presets.data_base.variants]
+data = "lazy"
+[presets.data_base.values]
+"data.data_root" = ""
+"data.batch_size" = 8
+"data.num_workers" = 2
+"data.max_seq_len" = 1024
+"data.file_format" = "jsonl"
+"data.text_column" = "text"
+"data.task" = "lm"
+"data.mdat_view" = "default"
+
+[presets.training_base]
+extends = "data_base"
+sections = ["data", "training"]
+focus = [
+  "data.max_seq_len",
+  "training.run_name", "training.project_name", "training.lr",
+  "training.max_epochs", "training.max_steps",
+]
+required = ["training.run_name", "training.project_name"]
+positive = ["training.max_steps"]
+[presets.training_base.variants]
+training = "default"
+[presets.training_base.values]
+"training.optimizer" = "adamw"
+"training.precision" = "bf16-mixed"
+"training.logger" = ["sqlite", "tqdm"]

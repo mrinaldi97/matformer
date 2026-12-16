@@ -7,11 +7,16 @@ from pathlib import Path
 import einx
 import torch
 import yaml
+from safetensors import safe_open
 from safetensors.torch import load_file
 from matformer.matformer_registry import registry
 StateHolder = namedtuple('StateHolder', ['optimizer', 'lr_scheduler', 'datamodule', 'step', 'epoch'])
 
 def make_holder(path, **kwargs):
+    if isinstance(path, str) and path.startswith(("latest://", "ckpt://")):
+        from matformer.training.ckpt_manager import CheckpointDirectoryManager
+        resolved = CheckpointDirectoryManager.resolve_uri(path)
+        return registry.create("checkpoint_holder", "matformer", path=str(resolved), **kwargs)
     parts=path.split('://')
     if len(parts)==1:
         holder_type='matformer'
@@ -52,12 +57,13 @@ def _axis_size(spec, cfg):
 class _ShardedWeights:
     """
     Lazy, dict-like (keys / in / []) view over one or more weight shard files. Only the
-    current shard is resident; keys() groups same-shard entries so sequential iteration
-    touches each shard once. Format-agnostic: any holder with a {source_key: filename} map can use it.
+    current shard is resident; safetensors shards stream one tensor at a time via safe_open
+    directly to `device` without materializing the full shard in CPU RAM.
     """
-    def __init__(self, folder, shard_map):
+    def __init__(self, folder, shard_map, device="cpu"):
         self.folder, self.shard_map = Path(folder), shard_map
-        self._cur_file, self._cur_tensors = None, {}
+        self.device = str(device or "cpu")
+        self._cur_file, self._cur_tensors, self._cur_keys = None, None, None
 
     def keys(self):
         return sorted(self.shard_map, key=self.shard_map.get)
@@ -73,13 +79,18 @@ class _ShardedWeights:
         if fname != self._cur_file:
             path = self.folder / fname
             if path.suffix == ".safetensors":
-                self._cur_tensors = load_file(path, device="cpu")
+                handle = safe_open(path, framework="pt", device=self.device)
+                self._cur_tensors = handle
+                self._cur_keys = frozenset(handle.keys())
             else:
                 try:
                     self._cur_tensors = torch.load(path, map_location="cpu", weights_only=False, mmap=True)
                 except RuntimeError:
                     self._cur_tensors = torch.load(path, map_location="cpu", weights_only=False) #For older checkpoints
+                self._cur_keys = None
             self._cur_file = fname
+        if self._cur_keys is not None:
+            return self._cur_tensors.get_tensor(key) if key in self._cur_keys else None
         return self._cur_tensors.get(key)
 
 
@@ -94,6 +105,12 @@ class StableWeights:
 
     def items(self):
         return self._stream_fn()
+
+    def keys(self):
+        return (k for k, _ in self._stream_fn())
+
+    def __iter__(self):
+        return self.keys()
 
     def materialize(self):
         return dict(self.items())

@@ -10,7 +10,7 @@
 # NOTE: effective swiglu width = round-to-8(2/3 * intermediate_size) -> derived ffn_factor.
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: false
     bias: false
     training_objective: masked

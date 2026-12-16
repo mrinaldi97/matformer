@@ -4,43 +4,81 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MatformerModule · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section" open><summary>Core</summary><ul><li><a href="registry.html">The Matformer Registry</a></li><li><a href="configuration.html">Configuration</a></li><li><a href="transformer.html">Transformer architecture</a></li><li><a href="sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="plugins.html">Plugins</a></li><li><a href="virtual-models.html">Virtual models and activation stores</a></li><li><a class="current" href="matformer-module.html">MatformerModule</a></li><li><a href="tensors.html">TensorsDC</a></li><li><a href="cache.html">The cache</a></li><li><a href="maskerator.html">The Maskerator</a></li><li><a href="tokenizers.html">Tokenizers</a></li><li><a href="source-layout.html">Source layout</a></li></ul></details><details class="nav-section"><summary>Training</summary><ul><li><a href="../training/wrapper.html">MatformerWrapper</a></li><li><a href="../training/trainer.html">MatformerTrainer</a></li><li><a href="../training/learning-signals.html">Learning signals</a></li><li><a href="../training/logger.html">Logging</a></li><li><a href="../training/control.html">Control</a></li><li><a href="../training/analysis.html">Model and activation analysis</a></li><li><a href="../training/checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="configuration.html">Configuration</a></li><li><a class="nav-link" href="transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="plugins.html">Plugins</a></li><li><a class="nav-link" href="parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="stores.html">Activation and vector stores</a></li><li><a class="nav-link current" href="matformer-module.html" aria-current="page">MatformerModule</a></li><li><a class="nav-link" href="tensors.html">TensorsDC</a></li><li><a class="nav-link" href="cache.html">The cache</a></li><li><a class="nav-link" href="maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Core <span class="sep">/</span> MatformerModule</nav>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Core</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">MatformerModule</span></nav>
+    
     <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/matformer_module.py.html"><code>matformer/matformer_module.py</code></a> <a href="../file/matformer/plugins/socket_mixin.py.html"><code>matformer/plugins/socket_mixin.py</code></a></div>
-<h1 id="matformermodule">MatformerModule<a class="headerlink" href="#matformermodule" title="Permanent link"></a></h1>
+    
+<a id="top"></a><h1 id="matformermodule">MatformerModule<a class="headerlink" href="#matformermodule" title="Permanent link"></a></h1>
 <p><a id="class-annotations"></a></p>
-<h2 id="class-annotations">Class annotations<a class="headerlink" href="#class-annotations" title="Permanent link"></a></h2>
+<p>If you write new modules for Matfomer, either permanent or temporary, such as a <a href="plugins.html">plugin</a>, you should always inherit from <a href="../file/matformer/matformer_module.py.html#L480">MatformerModule</a> (which inherits also from nn.Module) for anything that contains neural components. Even though in some cases the framework could work correctly with just plain nn.Module objects, inheriting from MatformerModule is the best practice as it gives all the things required for a correct integration with the library, as we are going to see.</p>
+<p>MatformerModule inherits from four base classes:</p>
+<ul>
+<li>Torch's nn.Module;</li>
+<li><a href="matformer-module.html#parameterrenamer">ParameterRenamer</a>, required to save and load weights in the format required by the framework;</li>
+<li><a href="matformer-module.html#parametereditor">ParameterEditor</a>, useful to do live interventions on weights, for debug or interpretability;</li>
+<li><a href="../file/matformer/plugins/socket_mixin.py.html#L96">SocketMixin</a>, which gives to any module the possibility to work with the Socket + Plugin system typical of Matformer</li>
+</ul>
+<h2 id="parameterrenamer"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>ParameterRenamer<a class="headerlink" href="#parameterrenamer" title="Permanent link"></a></h2>
 <p>If you look at the predefined neural-net implementations in Matformer, for example <a href="transformer.html#transformerblock">TransformerBlock</a>, you will immediately notice that at the top of the class some non-standard annotations are present.
 For example:</p>
-<div class="highlight"><pre><span></span><code>    attn_norm: &quot;param_name:attn_norm&quot;
-    mlp_norm: &quot;param_name:mlp_norm&quot;
-    self_attn: &quot;param_name:attn&quot;
-    mlp: &quot;param_name:mlp&quot;
+<div class="highlight"><pre><span></span><code>    <span class="n">attn_norm</span><span class="p">:</span> <span class="s2">&quot;param_name:attn_norm&quot;</span>
+    <span class="n">mlp_norm</span><span class="p">:</span> <span class="s2">&quot;param_name:mlp_norm&quot;</span>
+    <span class="n">self_attn</span><span class="p">:</span> <span class="s2">&quot;param_name:attn&quot;</span>
+    <span class="n">mlp</span><span class="p">:</span> <span class="s2">&quot;param_name:mlp&quot;</span>
 </code></pre></div>
 
-<p>Those annotations are automatically interpreted by the base <a href="matformer-module.html">MatformerModule</a> class. For this reason, it is useful for consistency that if you write new modules for Matfomer, either permanent or temporary, such as a <a href="plugins.html">plugin</a>, you inherit MatformerModule.
-MatformerModule inherits from two important base classes:
-* <a href="matformer-module.html#parameterrenamer">ParameterRenamer</a>
-ParameterRenamer determines the actual names of the weights as they will be included in the checkpoint. PyTorch, by default, saves parameter inside the checkpoint by expanding their entire path inside the model. This would lead to very aestethically unpleasant and potentially confusing weights' keys in a complex architecture like matformer such as, for example, "model.model.encoder.layer.4.mlp.inner.weight". To avoid this, Matformer leaves at disposal an handy system for renaming parameters' name and make them "stable", that is, potentially independent from the actual modules' names used inside the library.
-It seems hard, but is actually very easy to use:
-1. Any module attribute annotated as <code>"param_name:stable_name"</code> is entered in the stable-name table under <code>stable_name</code> instead of its Python attribute name. The annotation applies to modules, parameters and buffers, and the scan walks the whole tree, so an annotation on a parent class is inherited by every subclass.
-2. "transparent" means that the module itself contributes no segment to the path. Its children are promoted one level, so wrapping a component in a transparent container does not change any checkpoint key. Write <code>child: "transparent"</code> on the container attribute.</p>
-<p>A third source of names is the implementation itself: a registry implementation can declare <code>params_names</code>, a mapping from its internal parameter names to stable names. That is how a custom kernel can load the same checkpoint as the torch implementation.</p>
-<h2 id="parameterrenamer">ParameterRenamer<a class="headerlink" href="#parameterrenamer" title="Permanent link"></a></h2>
-<p><code>ParametersRenamer</code> is the stable-name layer. It builds <code>_parameters_mappings</code>, a dictionary from stable name to the actual dotted path in the module tree, by scanning the tree once and consulting, in order:</p>
+<p>Those annotations are automatically interpreted by the base <a href="matformer-module.html">MatformerModule</a> class.
+<a href="matformer-module.html#parameterrenamer">ParameterRenamer</a> determines the actual names of the weights as they will be included in the checkpoint. PyTorch, by default, saves parameter inside the checkpoint by expanding their entire path inside the model. This would lead to very aestethically unpleasant and potentially confusing weights' keys in complex architectures. To avoid this, Matformer leaves at disposal an handy system for renaming parameters' name and make them "stable", that is, potentially independent from the actual modules' names used inside the library.</p>
+<ol>
+<li>Any module attribute annotated as <code>"param_name:stable_name"</code> is entered in the stable-name table under <code>stable_name</code> instead of its Python attribute name. The annotation applies to modules, parameters and buffers, and the scan walks the whole tree, so an annotation on a parent class is inherited by every subclass.</li>
+<li>"transparent" means that the module itself doesn't contribute to the path: its children are promoted one level, and the module disappear.</li>
+</ol>
+<p>A registry implementation can declare <code>params_names</code>, a mapping from its internal parameter names to stable names. Thanks to this feature, the same checkpoint can be seamlessy loaded with many different implementations (ex. attention kernels), without having to resort to manual rename.</p>
+<p><a href="matformer-module.html#parameterrenamer">ParametersRenamer</a> builds <code>_parameters_mappings</code>, a dictionary from stable name to the actual dotted path in the module tree, by scanning the tree once and consulting, in order:</p>
 <ol>
 <li>the <code>_params_names</code> dictionary attached by the registry implementation;</li>
 <li>the class annotations of the whole MRO;</li>
@@ -52,7 +90,7 @@ It seems hard, but is actually very easy to use:
 <thead>
 <tr>
 <th>Method</th>
-<th>What it does</th>
+<th>Description</th>
 </tr>
 </thead>
 <tbody>
@@ -74,15 +112,15 @@ It seems hard, but is actually very easy to use:
 </tr>
 </tbody>
 </table>
-<p>The wrapper uses these methods. A Matformer checkpoint is therefore addressed by stable names, and a HuggingFace checkpoint can be converted without changing Python attribute names.</p>
-<h2 id="parametereditor">ParameterEditor<a class="headerlink" href="#parametereditor" title="Permanent link"></a></h2>
-<p><code>ParameterEditor</code> is the weight-space intervention layer. It is a mixin, so every <code>MatformerModule</code> has it; it is used on plugins and on the backbone for interpretability experiments.</p>
+<p>The <a href="wrapper.html">wrapper</a> uses these methods. A Matformer checkpoint is therefore addressed by stable names, and a HuggingFace checkpoint can be converted without changing Python attribute names (see: <a href="../loading/checkpoint-holder.html">this</a>).</p>
+<h2 id="parametereditor"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>ParameterEditor<a class="headerlink" href="#parametereditor" title="Permanent link"></a></h2>
+<p><a href="matformer-module.html#parametereditor">ParameterEditor</a> is a layer for weight-space interventions, and it is used on plugins and on the backbone for debugging and interpretability experiments.</p>
 <p>Every operation takes a stable parameter name. A mask uses <code>True</code> for an entry that stays trainable and <code>False</code> for an entry that is frozen or overwritten.</p>
 <table>
 <thead>
 <tr>
 <th>Method</th>
-<th>What it does</th>
+<th>Description</th>
 </tr>
 </thead>
 <tbody>
@@ -129,12 +167,26 @@ It seems hard, but is actually very easy to use:
 </tbody>
 </table>
 <p><code>restore()</code> with no argument restores every edited parameter. The backup is created the first time a parameter is touched.</p>
-<h2 id="sockets">Sockets<a class="headerlink" href="#sockets" title="Permanent link"></a></h2>
-<p><code>MatformerModule</code> also inherits <code>SocketMixin</code>, which gives every module <code>init_sockets</code>, <code>add_socket</code>, <code>register_socket</code>, <code>inspect_sockets</code> and <code>add_nested_socket</code>. The details are in <a href="sockets-and-stream.html">Sockets and the stream</a>.</p>  </main>
+<h2 id="socketmixin"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>SocketMixin<a class="headerlink" href="#socketmixin" title="Permanent link"></a></h2>
+<p><code>MatformerModule</code> also inherits <a href="../file/matformer/plugins/socket_mixin.py.html#L96">SocketMixin</a>, which gives every module <code>init_sockets</code>, <code>add_socket</code>, <code>register_socket</code>, <code>inspect_sockets</code> and <code>add_nested_socket</code>. The details are in <a href="sockets-and-stream.html">Sockets and the stream</a>.</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#parameterrenamer">ParameterRenamer</a></li><li><a href="#parametereditor">ParameterEditor</a></li><li><a href="#socketmixin">SocketMixin</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

@@ -1,0 +1,139 @@
+id = "batch_project"
+title = "Batch projections"
+description = "Compute the Cartesian product of addresses, methods, dimensions, and poolings from an activation store and export data and figures in the background."
+category = "Interpretability"
+order = 38
+
+[[steps]]
+id = "source"
+title = "Activation store"
+description = "Select the store, databank, and socket addresses to project."
+include_fields = [
+  { path = "_fragments/store_fields.toml", rename = { file = "store_path" }, labels = { backend = "Backend" }, docs = { file = "LMDB or DuckDB activation store file." } },
+]
+[[steps.fields]]
+name = "addresses"
+kind = "textarea"
+label = "Addresses (comma or newline separated, or *)"
+default = "*"
+rows = 3
+required = true
+doc = "Socket addresses or glob patterns, for example *layer_output."
+[[steps.fields]]
+name = "limit"
+kind = "int"
+label = "Sequence limit"
+default = ""
+optional = true
+advanced = true
+doc = "Leave empty to include all stored sequences."
+
+[[steps]]
+id = "grid"
+title = "Projection grid"
+description = "Every combination of method, dimension, and pooling is computed for each selected address."
+[[steps.fields]]
+name = "methods"
+kind = "text"
+label = "Methods"
+default = "pca"
+required = true
+doc = "Comma-separated list: pca, umap, tsne."
+[[steps.fields]]
+name = "dims"
+kind = "text"
+label = "Dimensions"
+default = "2"
+required = true
+doc = "Comma-separated list: 2, 3."
+[[steps.fields]]
+name = "poolings"
+kind = "text"
+label = "Poolings"
+default = "mean"
+required = true
+doc = "Comma-separated list: mean, last, first, max, min, sum, norm_max, token:<idx>."
+[[steps.fields]]
+name = "color_by"
+kind = "text"
+label = "Color column (optional)"
+default = ""
+advanced = true
+doc = "Metadata column used for series grouping."
+[[steps.fields]]
+name = "normalize"
+kind = "bool"
+label = "L2-normalize vectors before projection"
+default = false
+advanced = true
+
+[[steps]]
+id = "output"
+title = "Export format"
+description = "Choose destination folder, output artifacts, and figure size in centimeters."
+[[steps.fields]]
+name = "output_dir"
+kind = "path"
+label = "Output directory"
+default = "$STORE_ASSETS/batch_projections"
+required = true
+doc = "Folder where manifest.json, data files, and figures are written."
+[[steps.fields]]
+name = "export_mode"
+kind = "choice"
+label = "Export mode"
+default = "both"
+options = ["both", "image", "data"]
+[[steps.fields]]
+name = "fmt"
+kind = "choice"
+label = "Image format"
+default = "png"
+options = ["png", "svg", "pdf"]
+when = { field = "export_mode", in = ["both", "image"] }
+[[steps.fields]]
+name = "dpi"
+kind = "int"
+label = "DPI"
+default = 200
+when = { field = "export_mode", in = ["both", "image"] }
+[[steps.fields]]
+name = "width_cm"
+kind = "float"
+label = "Width (cm)"
+default = 19.0
+when = { field = "export_mode", in = ["both", "image"] }
+[[steps.fields]]
+name = "height_cm"
+kind = "float"
+label = "Height (cm)"
+default = 11.5
+when = { field = "export_mode", in = ["both", "image"] }
+
+[action]
+kind = "batch_project"
+store_path = "${store_path}"
+backend = "${backend}"
+databank = "${databank}"
+addresses = "${addresses}"
+limit = "${limit | positive}"
+methods = "${methods}"
+dims = "${dims}"
+poolings = "${poolings}"
+color_by = "${color_by}"
+normalize = "${normalize}"
+output_dir = "${output_dir}"
+export_mode = "${export_mode}"
+fmt = "${fmt}"
+dpi = "${dpi}"
+width_cm = "${width_cm}"
+height_cm = "${height_cm}"
+
+[plan]
+lines = [
+  "Action: queue a batch projections job",
+  "Store: ${store_path ?? '(not set)'} [${databank ?? 'activations'}]",
+  "Addresses: ${addresses ?? '*'}",
+  "Grid: methods=${methods ?? 'pca'}, dims=${dims ?? '2'}, poolings=${poolings ?? 'mean'}",
+  "Output: ${output_dir ?? '(automatic)'} (${export_mode ?? 'both'})",
+]

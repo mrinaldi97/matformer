@@ -3,122 +3,152 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HuggingFace · Matformer</title>
+<title>HuggingFace integration · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section"><summary>Training</summary><ul><li><a href="../training/wrapper.html">MatformerWrapper</a></li><li><a href="../training/trainer.html">MatformerTrainer</a></li><li><a href="../training/learning-signals.html">Learning signals</a></li><li><a href="../training/logger.html">Logging</a></li><li><a href="../training/control.html">Control</a></li><li><a href="../training/analysis.html">Model and activation analysis</a></li><li><a href="../training/checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section" open><summary>Models</summary><ul><li><a href="checkpoint-holder.html">CheckpointHolder</a></li><li><a class="current" href="huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link current" href="huggingface.html" aria-current="page">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Models <span class="sep">/</span> HuggingFace</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/loading/huggingface_holder.py.html"><code>matformer/loading/huggingface_holder.py</code></a> <a href="../file/matformer/loading/huggingface_integration.py.html"><code>matformer/loading/huggingface_integration.py</code></a> <a href="../file/matformer/loading/huggingface_publish.py.html"><code>matformer/loading/huggingface_publish.py</code></a> <code>matformer/loading/adapters/huggingface</code></div>
-<h1 id="huggingface">HuggingFace<a class="headerlink" href="#huggingface" title="Permanent link"></a></h1>
-<p>Matformer can load a HuggingFace model, convert its configuration, train or evaluate it, and publish it back as a HuggingFace repository. The two directions share the adapter definitions and the stable parameter names, so a model does not have to be re-imported from scratch.</p>
-<h2 id="loading-a-checkpoint">Loading a checkpoint<a class="headerlink" href="#loading-a-checkpoint" title="Permanent link"></a></h2>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_model</span>
-
-<span class="n">result</span> <span class="o">=</span> <span class="n">load_model</span><span class="p">(</span>
-    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;hf://sapienzanlp/Minerva-350M-base-v1.0&quot;</span><span class="p">,</span>
-    <span class="n">map_location</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span>
-    <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;bfloat16&quot;</span><span class="p">,</span>
-    <span class="n">inference</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="n">model</span><span class="p">,</span> <span class="n">configs</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">],</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;configs&quot;</span><span class="p">]</span>
-</code></pre></div>
-
-<p><code>load_model</code> calls <code>make_holder</code>, which sees the <code>hf://</code> scheme and builds a <code>HuggingFaceCheckpointHolder</code>. A local folder works without the scheme. The holder reads <code>config.json</code>, picks the adapter from <code>model_type</code>, discovers the weight files and streams the stable weights into the wrapper.</p>
-<p>If the adapter does not exist for that <code>model_type</code>, the holder raises a <code>NotImplementedError</code> listing the supported families. Adding one is a YAML file in <code>matformer/loading/adapters/huggingface/&lt;model_type&gt;.yaml</code>; see <a href="checkpoint-holder.html#the-adapter-definition">the adapter definition</a>.</p>
-<h2 id="converting-the-config">Converting the config<a class="headerlink" href="#converting-the-config" title="Permanent link"></a></h2>
-<p><code>HuggingFaceCheckpointHolder.get_configs()</code> calls <code>MatformerConfigs.convert_and_import(definition, source_config)</code>. The adapter's <code>*_mapping</code> sections say which HF config field feeds which Matformer field, and <code>derived</code> sections compute values (for example a head count from another field). The result is a normal <code>MatformerConfigs</code>, so the model is built by the same code as a native one.</p>
-<p>The tokenizer section is filled with the checkpoint folder, so the tokenizer is the one the model was trained with. An override for any section uses the same <code>configs</code> argument as for a native checkpoint:</p>
-<div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">load_model</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">&quot;hf://org/model&quot;</span><span class="p">,</span> <span class="n">configs</span><span class="o">=</span><span class="n">my_configs</span><span class="p">)</span>
-</code></pre></div>
-
-<h2 id="the-huggingface-shell">The HuggingFace shell<a class="headerlink" href="#the-huggingface-shell" title="Permanent link"></a></h2>
-<p><code>matformer/loading/huggingface_integration.py</code> provides a <code>PreTrainedModel</code> shell for code that expects the <code>transformers</code> API. <code>from_pretrained</code> delegates to <code>load_model</code>, and every forward delegates to the Matformer wrapper.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.loading.huggingface_integration</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">MatformerModel</span><span class="p">,</span> <span class="n">MatformerForCausalLM</span><span class="p">,</span> <span class="n">MatformerForMaskedLM</span><span class="p">,</span>
-    <span class="n">MatformerForSequenceClassification</span><span class="p">,</span> <span class="n">MatformerForTokenClassification</span><span class="p">,</span>
-<span class="p">)</span>
-
-<span class="n">model</span> <span class="o">=</span> <span class="n">MatformerForSequenceClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
-    <span class="s2">&quot;org/my-matformer-checkpoint&quot;</span><span class="p">,</span>
-    <span class="n">num_labels</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
-    <span class="n">pooling_type</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">,</span>
-<span class="p">)</span>
-</code></pre></div>
-
-<p>Supported task classes:</p>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Models</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">HuggingFace integration</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/loading/huggingface_integration.py.html"><code>matformer/loading/huggingface_integration.py</code></a> <a href="../file/matformer/loading/huggingface_publish.py.html"><code>matformer/loading/huggingface_publish.py</code></a></div>
+    <div class="page-tutorial"><span class="label">Tutorial</span><a class="tutorial-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></div>
+<a id="top"></a><h1 id="huggingface-integration">HuggingFace integration<a class="headerlink" href="#huggingface-integration" title="Permanent link"></a></h1>
+<div class="callout note">
+<blockquote>
+<p>Looking to <strong>load an existing HuggingFace model into Matformer</strong> (e.g. <code>hf://Qwen/Qwen3-0.6B</code>)? That is covered in <a href="pretrained-models.html">Loading pre-trained models</a> and <a href="checkpoint-holder.html">CheckpointHolder &amp; adapters</a>. This page covers the opposite direction: exposing a Matformer model through the <code>transformers</code> API and publishing checkpoints to the HuggingFace Hub.</p>
+</blockquote>
+</div>
+<p>When you finish training or adapting a model in Matformer, you often want collaborators, or downstream evaluation harnesses written for HuggingFace <code>transformers</code>, to load it with standard <code>from_pretrained(...)</code> calls without rewriting their code, while still keeping the repository natively loadable by Matformer itself.</p>
+<h2 id="the-pretrainedmodel-shell"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>The <code>PreTrainedModel</code> shell<a class="headerlink" href="#the-pretrainedmodel-shell" title="Permanent link"></a></h2>
+<p><a href="../file/matformer/loading/huggingface_integration.py.html">matformer/loading/huggingface_integration.py</a> wraps any <a href="../components/wrapper.html">MatformerModelWrapper</a> inside a standard <code>transformers.PreTrainedModel</code> subclass (<code>MatformerPreTrainedModel</code>). Under the hood, <code>from_pretrained</code> delegates to <code>load_model</code>, every <code>forward()</code> converts <code>(input_ids, attention_mask)</code> into a <a href="../components/tensors.html">TensorDC</a> (<code>PaddedTensor</code> when padding is present, <code>NormalTensor</code> otherwise) and forwards through the wrapper, and outputs return standard <code>transformers</code> model output objects.</p>
+<p>Five task classes are provided (and registered with <code>AutoModel*</code> via <code>register_matformer()</code>):</p>
 <table>
 <thead>
 <tr>
 <th>Class</th>
-<th><code>matformer_task</code></th>
+<th>Role</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>MatformerModel</code></td>
-<td>base model</td>
+<td>Base encoder/decoder returning hidden states (<code>BaseModelOutputWithPast</code>)</td>
 </tr>
 <tr>
 <td><code>MatformerForCausalLM</code></td>
-<td>causal language model, with <code>generate</code></td>
+<td>Causal language model with shifted cross-entropy loss and <code>generate()</code></td>
 </tr>
 <tr>
 <td><code>MatformerForMaskedLM</code></td>
-<td>masked language model</td>
+<td>Masked language model (<code>MaskedLMOutput</code>)</td>
 </tr>
 <tr>
 <td><code>MatformerForSequenceClassification</code></td>
-<td>sentence-level classification</td>
+<td>Sequence-level classification using Matformer's <a href="../components/plugins.html">ClassificationPlugin</a></td>
 </tr>
 <tr>
 <td><code>MatformerForTokenClassification</code></td>
-<td>token-level classification</td>
+<td>Token-level classification</td>
 </tr>
 </tbody>
 </table>
-<p><code>from_pretrained</code> accepts the extra kwargs <code>checkpoint</code>, <code>matformer_config</code>, <code>num_labels</code>, <code>pooling_type</code>, <code>device</code>, <code>dtype</code>, <code>token</code>, <code>revision</code> and <code>cache_dir</code>. HF-only kwargs that do not apply are accepted and ignored. <code>device_map</code> is not supported: Matformer does not shard a model across devices, so use <code>device</code> or move the model afterwards.</p>
-<p>Classification over a non-classification checkpoint is handled by <code>_apply_task</code>: the model section switches to Matformer's <code>classification</code> variant, and the existing <code>ClassificationPlugin</code> provides the head.</p>
-<h2 id="publishing">Publishing<a class="headerlink" href="#publishing" title="Permanent link"></a></h2>
-<p><code>MatformerPreTrainedModel.save_pretrained(directory)</code> writes a self-contained HF repo:</p>
-<ul>
-<li><code>model.safetensors</code>: the stable state dict, deduplicated and on CPU;</li>
-<li><code>matformer.yaml</code>: the Matformer configs;</li>
-<li><code>config.json</code>: the HF config, with <code>auto_map</code> pointing at the installed package;</li>
-<li><code>modeling_matformer.py</code>: a small shim generated by <code>create_modeling_file()</code>;</li>
-<li>the tokenizer, when <code>save_tokenizer</code> is true.</li>
-</ul>
-<p>The folder is loadable by both frameworks: Matformer reads it with <code>MatformerCheckpointHolder</code>, HuggingFace reads it through <code>auto_map</code>. <code>huggingface_publish.py</code> contains the higher-level publishing helpers.</p>
-<h2 id="a-minimal-fine-tune">A minimal fine-tune<a class="headerlink" href="#a-minimal-fine-tune" title="Permanent link"></a></h2>
-<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classification</span>
-<span class="w">  </span><span class="nt">base_model</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;hf://sapienzanlp/Minerva-350M-base-v1.0&quot;</span>
-<span class="w">  </span><span class="nt">base_model_hf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">  </span><span class="nt">num_classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-<span class="w">  </span><span class="nt">pooling_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cls</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.loading.huggingface_integration</span><span class="w"> </span><span class="kn">import</span> <span class="n">MatformerForSequenceClassification</span>
 
-<span class="nt">training</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
-<span class="w">  </span><span class="nt">optimizer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adamw</span>
-<span class="w">  </span><span class="nt">lr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2e-5</span>
-<span class="w">  </span><span class="nt">max_epochs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">MatformerForSequenceClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="s2">&quot;org/my-matformer-checkpoint&quot;</span><span class="p">,</span>
+    <span class="n">num_labels</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
+    <span class="n">pooling_type</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span>
+<span class="p">)</span>
 </code></pre></div>
 
-<p><code>base_model</code> makes the trainer build a <code>HuggingFaceCheckpointHolder</code> and inherit the model and tokenizer sections from it. The classification head is added on top, and the freeze configuration decides whether the backbone is trained or only the head. The tutorial version is in <a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a>.</p>  </main>
+<p>You can also wrap an already-loaded <code>MatformerModelWrapper</code> directly with <code>MatformerForCausalLM.from_matformer(wrapper)</code>.</p>
+<p>A few differences from native <code>transformers</code> models are worth keeping in mind:</p>
+<ul>
+<li><code>device_map</code> is accepted for API compatibility but does not shard across GPUs (Matformer does not implement model parallelism); pass <code>device="cuda"</code> or call <code>.to(...)</code>.</li>
+<li>The default dtype is <code>torch.bfloat16</code> (including when <code>dtype="auto"</code>).</li>
+<li>When loading a non-classification checkpoint with <code>MatformerForSequenceClassification</code> or <code>MatformerForTokenClassification</code>, <code>_apply_task</code> switches the model variant to Matformer's <code>classification</code> model and mounts <code>ClassificationPlugin</code> automatically.</li>
+<li><code>MatformerForCausalLM.generate()</code> delegates to Matformer's native <code>generate</code> implementation (sampling controls, streaming callbacks, and <code>output_scores</code> work; beam search and padded <code>attention_mask</code> during generation are not used).</li>
+</ul>
+<h2 id="saving-and-publishing-to-the-huggingface-hub"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Saving and publishing to the HuggingFace Hub<a class="headerlink" href="#saving-and-publishing-to-the-huggingface-hub" title="Permanent link"></a></h2>
+<p>There are two ways to produce a self-contained, dual-loadable HuggingFace repository:</p>
+<ol>
+<li><strong>From a loaded shell</strong>: <code>model.save_pretrained("out/my-model")</code> exports the deduplicated CPU <code>stable_state_dict()</code> to <code>model.safetensors</code>, writes <code>matformer.yaml</code> (stripping training-only sections like <code>data</code>, <code>training</code>, <code>validation</code>, <code>task</code>, and <code>weights</code>), writes <code>config.json</code> with <code>model_type: "matformer"</code> and <code>auto_map</code>, generates the tiny <code>modeling_matformer.py</code> shim, and saves the tokenizer.</li>
+<li><strong>Directly from a checkpoint on disk (no GPU required)</strong>: <a href="../file/matformer/loading/huggingface_publish.py.html">huggingface_publish.py</a> reads any checkpoint via <code>make_holder</code> straight on CPU, deduplicates tied weights, auto-detects the task type (<code>causal</code>, <code>masked</code>, <code>sequence</code>, or <code>token</code>), copies tokenizer files and <code>chat_template.jinja</code>, generates a <code>README.md</code>, and either writes a local folder (<code>build_hub_payload</code>) or uploads directly to the Hub (<code>push_to_hub</code>):</li>
+</ol>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>-m<span class="w"> </span>matformer.loading.huggingface_publish<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--checkpoint<span class="w"> </span>latest://my_project/my_run<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--repo_id<span class="w"> </span>my-org/my-matformer-model
+</code></pre></div>
+
+<p>The resulting repository works in both worlds:</p>
+<ul>
+<li><strong>In Matformer</strong>: <code>load_model("hf://my-org/my-matformer-model")</code> sees <code>model_type: "matformer"</code> in <code>config.json</code>, bypasses HF adapters, and loads <code>matformer.yaml</code> + <code>model.safetensors</code> natively through <code>MatformerCheckpointHolder</code>.</li>
+<li><strong>In <code>transformers</code></strong>: <code>AutoModelForCausalLM.from_pretrained("my-org/my-matformer-model", trust_remote_code=True)</code> executes the <code>modeling_matformer.py</code> shim, which imports the shell classes from the installed <code>matformer</code> package (or <code>MATFORMER_ROOT</code>).</li>
+</ul>
+<div class="callout note">
+<blockquote>
+<p>Neither <code>save_pretrained</code> nor <code>build_hub_payload</code> bundles custom Python files from <code>$PLUGIN_ASSETS</code> (<code>MATFORMER_ASSETS/extra_plugins</code>) into the Hub repository. If your published model relies on custom registered modules or plugins referenced in <code>matformer.yaml</code>, make sure those modules are installed or present in the consumer's <code>extra_plugins</code> folder.</p>
+</blockquote>
+</div>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#the-pretrainedmodel-shell">The PreTrainedModel shell</a></li><li><a href="#saving-and-publishing-to-the-huggingface-hub">Saving and publishing to the HuggingFace Hub</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

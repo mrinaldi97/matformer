@@ -79,14 +79,15 @@ class FuncLocalScan(Plugin):
             pooled = mean_pool(tdc).abs()                   # |activation|, as in llm-localization
             if pooled.ndim != 2:
                 continue
-            m = self.moments.setdefault(address, {"sum": [0.0]*pooled.shape[1],
-                                                  "sumsq": [0.0]*pooled.shape[1],
+            d = pooled.shape[1]
+            m = self.moments.setdefault(address, {"sum": [[0.0] * d, [0.0] * d],
+                                                  "sumsq": [[0.0] * d, [0.0] * d],
                                                   "n": [0, 0]})
             for y in (0, 1):
                 sel = pooled[[i for i, l in enumerate(labels) if l == y]]
                 if len(sel):
-                    m["sum"] = [a + b for a, b in zip(m["sum"], sel.sum(0).tolist())]
-                    m["sumsq"] = [a + b for a, b in zip(m["sumsq"], sel.pow(2).sum(0).tolist())]
+                    m["sum"][y] = [a + b for a, b in zip(m["sum"][y], sel.sum(0).tolist())]
+                    m["sumsq"][y] = [a + b for a, b in zip(m["sumsq"][y], sel.pow(2).sum(0).tolist())]
                     m["n"][y] += len(sel)
         return None
 
@@ -97,8 +98,7 @@ class FuncLocalScan(Plugin):
             n0, n1 = m["n"]
             if n0 < 2 or n1 < 2:
                 continue
-            for d, (s0, q0) in enumerate(zip(m["sum"], m["sumsq"])):
-                s1, q1 = m["sum"][d], m["sumsq"][d]
+            for d, (s0, q0, s1, q1) in enumerate(zip(m["sum"][0], m["sumsq"][0], m["sum"][1], m["sumsq"][1])):
                 mu0, mu1 = s0 / n0, s1 / n1
                 v0 = max((q0 - n0 * mu0 * mu0) / (n0 - 1), 0.0)
                 v1 = max((q1 - n1 * mu1 * mu1) / (n1 - 1), 0.0)

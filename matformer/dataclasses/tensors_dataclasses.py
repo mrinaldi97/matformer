@@ -1,7 +1,6 @@
 #matformer/dataclasses/tensors_dataclasses.py
 
 from __future__ import annotations
-from collections import OrderedDict
 from dataclasses import dataclass, replace, field
 from typing import ClassVar, Tuple, Optional
 import torch
@@ -19,27 +18,46 @@ class TensorDC:
     isPadded: ClassVar[bool] = False
     isNormal: ClassVar[bool] = True
     def has(self, key: str) -> bool:
-        """Return True if `key` is present in either attributes dict."""
         return key in self.following_attributes or key in self.attributes
 
     @property
     def shape(self) -> Tuple[int, ...]: return self.tensor.shape
     @property
-    def nested(self) -> bool: return self.tensor.nested  # NB: pre-existing; likely should be `.is_nested` — left untouched, not in scope
+    def nested(self) -> bool: return self.tensor.is_nested
     @property
     def dtype(self) -> torch.dtype: return self.tensor.dtype
     @property
     def device(self) -> torch.device: return self.tensor.device
 
+    @property
+    def num_tokens(self) -> int:
+        return int(self.tensor.shape[0] * self.tensor.shape[1]) if self.tensor.dim() >= 2 else int(self.tensor.shape[0])
+
     def to(self, *args, **kwargs) -> "TensorDC":
-        """Move tensor and all tensor-valued attributes to a device/dtype, in place."""
+        """Move tensor and tensor-valued attributes to device/dtype in place (keeping int/bool dtypes)."""
         self.tensor = self.tensor.to(*args, **kwargs)
-        self.following_attributes = {k: v.to(*args, **kwargs) for k, v in self.following_attributes.items()}
-        self.attributes = {
-            k: (v.to(*args, **kwargs) if isinstance(v, torch.Tensor) else v)
-            for k, v in self.attributes.items()
-        }
+        dev = self.tensor.device
+        def _move(v):
+            if not isinstance(v, torch.Tensor):
+                return v
+            return v.to(device=dev) if not v.is_floating_point() else v.to(*args, **kwargs)
+        self.following_attributes = {k: _move(v) for k, v in self.following_attributes.items()}
+        self.attributes = {k: _move(v) for k, v in self.attributes.items()}
         return self
+
+    def meta(self, key: str, default=None) -> list:
+        """Extract one metadata column across batch samples (from attributes['metadata'])."""
+        rows = self.attributes.get("metadata")
+        if not rows:
+            return []
+        return [row.get(key, default) if isinstance(row, dict) else default for row in rows]
+
+    def meta_tensor(self, key: str, dtype: Optional[torch.dtype] = None, device=None) -> torch.Tensor:
+        """Extract a numeric/bool metadata column as a 1-D tensor on `device` (default: self.device)."""
+        values = self.meta(key)
+        if not values or any(v is None for v in values):
+            raise KeyError(f"Metadata key '{key}' missing or contains None in batch metadata")
+        return torch.tensor(values, dtype=dtype, device=self.device if device is None else device)
 
     def __add__(self, addendum) -> "TensorDC":
         """Add a tensor (or another TensorDC's tensor) to this one; attributes are untouched. Used e.g. for residual connections."""
@@ -58,9 +76,7 @@ class TensorDC:
         return NotImplemented
 
     def apply(self, module, *args, **kwargs) -> "TensorDC":
-        """Syntactic sugar for replace(self, tensor=module(self.tensor, *args, **kwargs)).
-        The idiomatic way to pass a TensorDC through any plain-tensor module: the wrapper
-        (padding mask, tensor_order, attributes) rides along untouched."""
+        """Syntactic sugar for replace(self, tensor=module(self.tensor, *args, **kwargs))."""
         return replace(self, tensor=module(self.tensor, *args, **kwargs))
 
     def unpad(self) -> "UnpaddedTensor":
@@ -76,13 +92,7 @@ class TensorDC:
         raise NotImplementedError(f"Cannot detach a tensor of type {type(self).__name__}")
 
     def stats(self, include_padding: bool = False, **kwargs) -> dict:
-        """Statistics of the tensor, padding excluded by default.
-
-        Delegates to :func:`matformer.utils.tensor_stats.compute_tensor_stats`, the one definition
-        of a tensor's statistics. ``PaddedTensor`` drops its padding positions first, so every
-        per-token statistic describes real tokens only; pass ``include_padding=True`` to count
-        them too, which is useful when diagnosing the padding path itself.
-        """
+        """Statistics of the tensor, padding excluded by default."""
         from matformer.utils.tensor_stats import compute_tensor_stats
         tensor = self.tensor
         mask = getattr(self, "padding_mask", None)
@@ -91,8 +101,8 @@ class TensorDC:
         return compute_tensor_stats(tensor, **kwargs)
 
     def with_attr(self, key: str, value) -> "TensorDC":
-        """Return a copy with one non_following_attributes entry replaced."""
-        return replace(self, non_following_attributes={**self.non_following_attributes, key: value})
+        """Return a copy with one attributes entry replaced."""
+        return replace(self, attributes={**self.attributes, key: value})
     def detach_attributes(self) -> list:
         raise NotImplementedError
 @dataclass(frozen=False, kw_only=True)
@@ -113,7 +123,17 @@ class NormalTensor(TensorDC):
 @dataclass(frozen=False, kw_only=True)
 class PaddedTensor(TensorDC):
     isPadded: ClassVar[bool] = True
+    isNormal: ClassVar[bool] = False
     padding_mask: torch.Tensor  # True = padding position, False = real data
+
+    @property
+    def num_tokens(self) -> int:
+        return int((~self.padding_mask).sum().item())
+
+    def to(self, *args, **kwargs) -> "PaddedTensor":
+        super().to(*args, **kwargs)
+        self.padding_mask = self.padding_mask.to(device=self.tensor.device)
+        return self
 
     def pad(self) -> "PaddedTensor":
         return self
@@ -177,79 +197,6 @@ class PaddedTensor(TensorDC):
             mask[i, :len(r)] = False
         return cls(tensor=out, padding_mask=mask)
 
-@dataclass
-class PackedLayout:
-    """Index helpers for one packed layout, shared by every layer and by both directions of a
-    bidirectional mixer instead of being rebuilt on each call.
-
-    Keyed by the identity of the cu_seqlens tensor (see packed_layout), so a batch pays for
-    these index vectors once per step whatever the number of layers. They also survive
-    dataclasses.replace, which is what the reverse pass needs: a mixer hands back a brand new
-    UnpaddedTensor around the same cu_seqlens, and the reversal index must not be rebuilt there.
-    """
-    cu_seqlens: torch.Tensor
-    n: int
-    segment_ids: torch.Tensor = field(init=False)
-    reverse_index: torch.Tensor = field(init=False)
-    cu_pair: torch.Tensor = field(init=False)
-
-    def __post_init__(self):
-        pos = torch.arange(self.n, device=self.cu_seqlens.device)
-        self.segment_ids = torch.searchsorted(self.cu_seqlens, pos, right=True) - 1
-        starts, ends = self.cu_seqlens[:-1], self.cu_seqlens[1:]
-        self.reverse_index = starts[self.segment_ids] + (ends[self.segment_ids] - 1 - pos)
-        # Reversing each segment in place leaves lengths and segment order untouched, so the pack
-        # followed by its reversed twin is described by these same boundaries shifted by n.
-        self.cu_pair = torch.cat([self.cu_seqlens, self.cu_seqlens[1:] + self.n])
-
-
-_LAYOUT_CACHE: OrderedDict = OrderedDict()
-_LAYOUT_CACHE_SIZE = 16
-
-
-def packed_layout(cu_seqlens: torch.Tensor, n: int) -> PackedLayout:
-    key = (id(cu_seqlens), n)
-    layout = _LAYOUT_CACHE.get(key)
-    if layout is not None:
-        _LAYOUT_CACHE.move_to_end(key)
-        return layout
-    layout = PackedLayout(cu_seqlens, n)
-    # The cache holds cu_seqlens itself, so an id can never be recycled under a live entry.
-    _LAYOUT_CACHE[key] = layout
-    while len(_LAYOUT_CACHE) > _LAYOUT_CACHE_SIZE:
-        _LAYOUT_CACHE.popitem(last=False)
-    return layout
-
-
-_CU_ON_DEVICE_CACHE: OrderedDict = OrderedDict()
-_CU_ON_DEVICE_CACHE_SIZE = 16
-
-
-def cu_seqlens_on_device(cu_seqlens: torch.Tensor, device, dtype: Optional[torch.dtype] = None) -> torch.Tensor:
-    """cu_seqlens on `device`, with at most one transfer per source tensor.
-
-    The dataloader builds cu_seqlens on the CPU (host-side slicing stays free there), but
-    varlen kernels (flash-attn, fla) insist on a device copy: a bare .to(device) inside a
-    kernel re-runs the H2D hop once per layer, per direction. Keyed by the identity of the
-    source tensor, exactly like packed_layout, so a batch pays the transfer once per step
-    however many layers consume it. dtype=None keeps the source dtype.
-    """
-    target = torch.device(device)
-    if cu_seqlens.device == target and (dtype is None or cu_seqlens.dtype == dtype):
-        return cu_seqlens
-    key = (id(cu_seqlens), str(target), dtype)
-    cached = _CU_ON_DEVICE_CACHE.get(key)
-    if cached is not None:
-        _CU_ON_DEVICE_CACHE.move_to_end(key)
-        return cached[1]
-    moved = cu_seqlens.to(device=target, dtype=dtype)
-    # The cache holds cu_seqlens itself, so an id can never be recycled under a live entry.
-    _CU_ON_DEVICE_CACHE[key] = (cu_seqlens, moved)
-    while len(_CU_ON_DEVICE_CACHE) > _CU_ON_DEVICE_CACHE_SIZE:
-        _CU_ON_DEVICE_CACHE.popitem(last=False)
-    return moved
-
-
 @dataclass(frozen=False, kw_only=True)
 class UnpaddedTensor(TensorDC):
     indices: torch.Tensor
@@ -258,6 +205,19 @@ class UnpaddedTensor(TensorDC):
     original_seq_len: int
     batch_size: int
     isUnpadded: ClassVar[bool] = True
+    isNormal: ClassVar[bool] = False
+    # Instance-scoped lazy caches: shared across dataclasses.replace() within one batch, freed with it.
+    _cu_cache: dict = field(default_factory=dict, repr=False, compare=False)
+    _layout_cache: dict = field(default_factory=dict, repr=False, compare=False)
+
+    @property
+    def num_tokens(self) -> int:
+        return int(self.tensor.shape[0])
+
+    def to(self, *args, **kwargs) -> "UnpaddedTensor":
+        super().to(*args, **kwargs)
+        self.indices = self.indices.to(device=self.tensor.device)
+        return self
 
     def unpad(self) -> "UnpaddedTensor":
         return self
@@ -290,25 +250,44 @@ class UnpaddedTensor(TensorDC):
             following_attributes={k: _scatter(v) for k, v in self.following_attributes.items()},
             attributes=self.attributes,
         )
-    def layout(self) -> PackedLayout:
-        return packed_layout(self.cu_seqlens, self.tensor.shape[0])
 
     def cu_seqlens_device(self, device=None, dtype: Optional[torch.dtype] = None) -> torch.Tensor:
-        """cu_seqlens on the compute device (default: the one holding the tokens), transferred
-        at most once per batch — see cu_seqlens_on_device."""
-        return cu_seqlens_on_device(self.cu_seqlens,
-                                    self.tensor.device if device is None else device, dtype)
+        """cu_seqlens on the compute device (default: token device), cached per batch."""
+        target = torch.device(self.tensor.device if device is None else device)
+        target_dtype = self.cu_seqlens.dtype if dtype is None else dtype
+        if self.cu_seqlens.device == target and self.cu_seqlens.dtype == target_dtype:
+            return self.cu_seqlens
+        key = (str(target), target_dtype)
+        moved = self._cu_cache.get(key)
+        if moved is None:
+            moved = self.cu_seqlens.to(device=target, dtype=target_dtype)
+            self._cu_cache[key] = moved
+        return moved
+
+    def _compute_layout(self):
+        n = self.tensor.shape[0]
+        dev = self.tensor.device
+        key = (n, str(dev))
+        cached = self._layout_cache.get(key)
+        if cached is None:
+            cu = self.cu_seqlens_device(dev)
+            pos = torch.arange(n, device=dev)
+            segment_ids = torch.searchsorted(cu, pos, right=True) - 1
+            starts, ends = cu[:-1], cu[1:]
+            reverse_index = starts[segment_ids] + (ends[segment_ids] - 1 - pos)
+            cached = (segment_ids, reverse_index)
+            self._layout_cache[key] = cached
+        return cached
 
     def reverse_index(self) -> torch.Tensor:
-        return self.layout().reverse_index
+        return self._compute_layout()[1]
 
     def segment_ids(self) -> torch.Tensor:
-        """Which packed segment each token belongs to, for masking taps that would reach into
-        the neighbouring document."""
-        return self.layout().segment_ids
+        """Which packed segment each token belongs to."""
+        return self._compute_layout()[0]
 
     def reverse(self) -> "UnpaddedTensor":
-        """Flip within each packed segment; involution, and the index is shared, never rebuilt."""
+        """Flip within each packed segment; involution with cached reversal index."""
         idx = self.reverse_index()
         return replace(self, tensor=self.tensor[idx],
                        following_attributes={k: v[idx] for k, v in self.following_attributes.items()})

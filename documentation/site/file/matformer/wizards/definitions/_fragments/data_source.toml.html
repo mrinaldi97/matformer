@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>matformer/wizards/definitions/_fragments/data_source.toml · Source · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../../../../assets/style.css">
+<link rel="stylesheet" href="../../../../../assets/themes.css">
+<link rel="stylesheet" href="../../../../../assets/pygments.css">
+</head>
+<body class="file-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../../../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../../../../index.html">Docs</a><a class="nav-tab" href="../../../../../registry/index.html">Registry</a><a class="nav-tab" href="../../../../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../../../../tools/commands.html">Commands</a><a class="nav-tab" href="../../../../../wizards/index.html">Wizards</a><a class="nav-tab current" href="../../../../index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../index.html">Matformer</a></li><li><a class="nav-link" href="../../../../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../../../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../../../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../../../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../../../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../../../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../../../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../../../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../../../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../../../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../../../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../../../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../../../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../../../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../../../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../../../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../../../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../../../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../../../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../../../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../../../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../../../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../../../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../../../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../../../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../../../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../../../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../../../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../../../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../../../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../../../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../../../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../../../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../../../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../../../../../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../../../../../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../../../../../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../../../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../../../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../../../../../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../../../../../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../../../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../../../../../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../../../../index.html">Source</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">matformer/wizards/definitions/_fragments/data_source.toml</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../../../index.html">repo</a> <span class="sep">/</span> <a href="../../../index.html">matformer</a> <span class="sep">/</span> <a href="../../index.html">wizards</a> <span class="sep">/</span> <a href="../index.html">definitions</a> <span class="sep">/</span> <a href="index.html">_fragments</a></div><h1>data_source.toml</h1><p class="page-subtitle">matformer/wizards/definitions/_fragments/data_source.toml · 468 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/wizards/definitions/_fragments/data_source.toml" class="action-btn">View on GitHub</a></div></header><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
+<span class="normal">  2</span>
+<span class="normal">  3</span>
+<span class="normal">  4</span>
+<span class="normal">  5</span>
+<span class="normal">  6</span>
+<span class="normal">  7</span>
+<span class="normal">  8</span>
+<span class="normal">  9</span>
+<span class="normal"> 10</span>
+<span class="normal"> 11</span>
+<span class="normal"> 12</span>
+<span class="normal"> 13</span>
+<span class="normal"> 14</span>
+<span class="normal"> 15</span>
+<span class="normal"> 16</span>
+<span class="normal"> 17</span>
+<span class="normal"> 18</span>
+<span class="normal"> 19</span>
+<span class="normal"> 20</span>
+<span class="normal"> 21</span>
+<span class="normal"> 22</span>
+<span class="normal"> 23</span>
+<span class="normal"> 24</span>
+<span class="normal"> 25</span>
+<span class="normal"> 26</span>
+<span class="normal"> 27</span>
+<span class="normal"> 28</span>
+<span class="normal"> 29</span>
+<span class="normal"> 30</span>
+<span class="normal"> 31</span>
+<span class="normal"> 32</span>
+<span class="normal"> 33</span>
+<span class="normal"> 34</span>
+<span class="normal"> 35</span>
+<span class="normal"> 36</span>
+<span class="normal"> 37</span>
+<span class="normal"> 38</span>
+<span class="normal"> 39</span>
+<span class="normal"> 40</span>
+<span class="normal"> 41</span>
+<span class="normal"> 42</span>
+<span class="normal"> 43</span>
+<span class="normal"> 44</span>
+<span class="normal"> 45</span>
+<span class="normal"> 46</span>
+<span class="normal"> 47</span>
+<span class="normal"> 48</span>
+<span class="normal"> 49</span>
+<span class="normal"> 50</span>
+<span class="normal"> 51</span>
+<span class="normal"> 52</span>
+<span class="normal"> 53</span>
+<span class="normal"> 54</span>
+<span class="normal"> 55</span>
+<span class="normal"> 56</span>
+<span class="normal"> 57</span>
+<span class="normal"> 58</span>
+<span class="normal"> 59</span>
+<span class="normal"> 60</span>
+<span class="normal"> 61</span>
+<span class="normal"> 62</span>
+<span class="normal"> 63</span>
+<span class="normal"> 64</span>
+<span class="normal"> 65</span>
+<span class="normal"> 66</span>
+<span class="normal"> 67</span>
+<span class="normal"> 68</span>
+<span class="normal"> 69</span>
+<span class="normal"> 70</span>
+<span class="normal"> 71</span>
+<span class="normal"> 72</span>
+<span class="normal"> 73</span>
+<span class="normal"> 74</span>
+<span class="normal"> 75</span>
+<span class="normal"> 76</span>
+<span class="normal"> 77</span>
+<span class="normal"> 78</span>
+<span class="normal"> 79</span>
+<span class="normal"> 80</span>
+<span class="normal"> 81</span>
+<span class="normal"> 82</span>
+<span class="normal"> 83</span>
+<span class="normal"> 84</span>
+<span class="normal"> 85</span>
+<span class="normal"> 86</span>
+<span class="normal"> 87</span>
+<span class="normal"> 88</span>
+<span class="normal"> 89</span>
+<span class="normal"> 90</span>
+<span class="normal"> 91</span>
+<span class="normal"> 92</span>
+<span class="normal"> 93</span>
+<span class="normal"> 94</span>
+<span class="normal"> 95</span>
+<span class="normal"> 96</span>
+<span class="normal"> 97</span>
+<span class="normal"> 98</span>
+<span class="normal"> 99</span>
+<span class="normal">100</span>
+<span class="normal">101</span>
+<span class="normal">102</span>
+<span class="normal">103</span>
+<span class="normal">104</span>
+<span class="normal">105</span>
+<span class="normal">106</span>
+<span class="normal">107</span>
+<span class="normal">108</span>
+<span class="normal">109</span>
+<span class="normal">110</span>
+<span class="normal">111</span>
+<span class="normal">112</span>
+<span class="normal">113</span>
+<span class="normal">114</span>
+<span class="normal">115</span>
+<span class="normal">116</span>
+<span class="normal">117</span>
+<span class="normal">118</span>
+<span class="normal">119</span>
+<span class="normal">120</span>
+<span class="normal">121</span>
+<span class="normal">122</span>
+<span class="normal">123</span>
+<span class="normal">124</span>
+<span class="normal">125</span>
+<span class="normal">126</span>
+<span class="normal">127</span>
+<span class="normal">128</span>
+<span class="normal">129</span>
+<span class="normal">130</span>
+<span class="normal">131</span>
+<span class="normal">132</span>
+<span class="normal">133</span>
+<span class="normal">134</span>
+<span class="normal">135</span>
+<span class="normal">136</span>
+<span class="normal">137</span>
+<span class="normal">138</span>
+<span class="normal">139</span>
+<span class="normal">140</span>
+<span class="normal">141</span>
+<span class="normal">142</span>
+<span class="normal">143</span>
+<span class="normal">144</span>
+<span class="normal">145</span>
+<span class="normal">146</span>
+<span class="normal">147</span>
+<span class="normal">148</span>
+<span class="normal">149</span>
+<span class="normal">150</span>
+<span class="normal">151</span>
+<span class="normal">152</span>
+<span class="normal">153</span>
+<span class="normal">154</span>
+<span class="normal">155</span>
+<span class="normal">156</span>
+<span class="normal">157</span>
+<span class="normal">158</span>
+<span class="normal">159</span>
+<span class="normal">160</span>
+<span class="normal">161</span>
+<span class="normal">162</span>
+<span class="normal">163</span>
+<span class="normal">164</span>
+<span class="normal">165</span>
+<span class="normal">166</span>
+<span class="normal">167</span>
+<span class="normal">168</span>
+<span class="normal">169</span>
+<span class="normal">170</span>
+<span class="normal">171</span>
+<span class="normal">172</span>
+<span class="normal">173</span>
+<span class="normal">174</span>
+<span class="normal">175</span>
+<span class="normal">176</span>
+<span class="normal">177</span>
+<span class="normal">178</span>
+<span class="normal">179</span>
+<span class="normal">180</span>
+<span class="normal">181</span>
+<span class="normal">182</span>
+<span class="normal">183</span>
+<span class="normal">184</span>
+<span class="normal">185</span>
+<span class="normal">186</span>
+<span class="normal">187</span>
+<span class="normal">188</span>
+<span class="normal">189</span>
+<span class="normal">190</span>
+<span class="normal">191</span>
+<span class="normal">192</span>
+<span class="normal">193</span>
+<span class="normal">194</span>
+<span class="normal">195</span>
+<span class="normal">196</span>
+<span class="normal">197</span>
+<span class="normal">198</span>
+<span class="normal">199</span>
+<span class="normal">200</span>
+<span class="normal">201</span>
+<span class="normal">202</span>
+<span class="normal">203</span>
+<span class="normal">204</span>
+<span class="normal">205</span>
+<span class="normal">206</span>
+<span class="normal">207</span>
+<span class="normal">208</span>
+<span class="normal">209</span>
+<span class="normal">210</span>
+<span class="normal">211</span>
+<span class="normal">212</span>
+<span class="normal">213</span>
+<span class="normal">214</span>
+<span class="normal">215</span>
+<span class="normal">216</span>
+<span class="normal">217</span>
+<span class="normal">218</span>
+<span class="normal">219</span>
+<span class="normal">220</span>
+<span class="normal">221</span>
+<span class="normal">222</span>
+<span class="normal">223</span>
+<span class="normal">224</span>
+<span class="normal">225</span>
+<span class="normal">226</span>
+<span class="normal">227</span>
+<span class="normal">228</span>
+<span class="normal">229</span>
+<span class="normal">230</span>
+<span class="normal">231</span>
+<span class="normal">232</span>
+<span class="normal">233</span>
+<span class="normal">234</span>
+<span class="normal">235</span>
+<span class="normal">236</span>
+<span class="normal">237</span>
+<span class="normal">238</span>
+<span class="normal">239</span>
+<span class="normal">240</span>
+<span class="normal">241</span>
+<span class="normal">242</span>
+<span class="normal">243</span>
+<span class="normal">244</span>
+<span class="normal">245</span>
+<span class="normal">246</span>
+<span class="normal">247</span>
+<span class="normal">248</span>
+<span class="normal">249</span>
+<span class="normal">250</span>
+<span class="normal">251</span>
+<span class="normal">252</span>
+<span class="normal">253</span>
+<span class="normal">254</span>
+<span class="normal">255</span>
+<span class="normal">256</span>
+<span class="normal">257</span>
+<span class="normal">258</span>
+<span class="normal">259</span>
+<span class="normal">260</span>
+<span class="normal">261</span>
+<span class="normal">262</span>
+<span class="normal">263</span>
+<span class="normal">264</span>
+<span class="normal">265</span>
+<span class="normal">266</span>
+<span class="normal">267</span>
+<span class="normal">268</span>
+<span class="normal">269</span>
+<span class="normal">270</span>
+<span class="normal">271</span>
+<span class="normal">272</span>
+<span class="normal">273</span>
+<span class="normal">274</span>
+<span class="normal">275</span>
+<span class="normal">276</span>
+<span class="normal">277</span>
+<span class="normal">278</span>
+<span class="normal">279</span>
+<span class="normal">280</span>
+<span class="normal">281</span>
+<span class="normal">282</span>
+<span class="normal">283</span>
+<span class="normal">284</span>
+<span class="normal">285</span>
+<span class="normal">286</span>
+<span class="normal">287</span>
+<span class="normal">288</span>
+<span class="normal">289</span>
+<span class="normal">290</span>
+<span class="normal">291</span>
+<span class="normal">292</span>
+<span class="normal">293</span>
+<span class="normal">294</span>
+<span class="normal">295</span>
+<span class="normal">296</span>
+<span class="normal">297</span>
+<span class="normal">298</span>
+<span class="normal">299</span>
+<span class="normal">300</span>
+<span class="normal">301</span>
+<span class="normal">302</span>
+<span class="normal">303</span>
+<span class="normal">304</span>
+<span class="normal">305</span>
+<span class="normal">306</span>
+<span class="normal">307</span>
+<span class="normal">308</span>
+<span class="normal">309</span>
+<span class="normal">310</span>
+<span class="normal">311</span>
+<span class="normal">312</span>
+<span class="normal">313</span>
+<span class="normal">314</span>
+<span class="normal">315</span>
+<span class="normal">316</span>
+<span class="normal">317</span>
+<span class="normal">318</span>
+<span class="normal">319</span>
+<span class="normal">320</span>
+<span class="normal">321</span>
+<span class="normal">322</span>
+<span class="normal">323</span>
+<span class="normal">324</span>
+<span class="normal">325</span>
+<span class="normal">326</span>
+<span class="normal">327</span>
+<span class="normal">328</span>
+<span class="normal">329</span>
+<span class="normal">330</span>
+<span class="normal">331</span>
+<span class="normal">332</span>
+<span class="normal">333</span>
+<span class="normal">334</span>
+<span class="normal">335</span>
+<span class="normal">336</span>
+<span class="normal">337</span>
+<span class="normal">338</span>
+<span class="normal">339</span>
+<span class="normal">340</span>
+<span class="normal">341</span>
+<span class="normal">342</span>
+<span class="normal">343</span>
+<span class="normal">344</span>
+<span class="normal">345</span>
+<span class="normal">346</span>
+<span class="normal">347</span>
+<span class="normal">348</span>
+<span class="normal">349</span>
+<span class="normal">350</span>
+<span class="normal">351</span>
+<span class="normal">352</span>
+<span class="normal">353</span>
+<span class="normal">354</span>
+<span class="normal">355</span>
+<span class="normal">356</span>
+<span class="normal">357</span>
+<span class="normal">358</span>
+<span class="normal">359</span>
+<span class="normal">360</span>
+<span class="normal">361</span>
+<span class="normal">362</span>
+<span class="normal">363</span>
+<span class="normal">364</span>
+<span class="normal">365</span>
+<span class="normal">366</span>
+<span class="normal">367</span>
+<span class="normal">368</span>
+<span class="normal">369</span>
+<span class="normal">370</span>
+<span class="normal">371</span>
+<span class="normal">372</span>
+<span class="normal">373</span>
+<span class="normal">374</span>
+<span class="normal">375</span>
+<span class="normal">376</span>
+<span class="normal">377</span>
+<span class="normal">378</span>
+<span class="normal">379</span>
+<span class="normal">380</span>
+<span class="normal">381</span>
+<span class="normal">382</span>
+<span class="normal">383</span>
+<span class="normal">384</span>
+<span class="normal">385</span>
+<span class="normal">386</span>
+<span class="normal">387</span>
+<span class="normal">388</span>
+<span class="normal">389</span>
+<span class="normal">390</span>
+<span class="normal">391</span>
+<span class="normal">392</span>
+<span class="normal">393</span>
+<span class="normal">394</span>
+<span class="normal">395</span>
+<span class="normal">396</span>
+<span class="normal">397</span>
+<span class="normal">398</span>
+<span class="normal">399</span>
+<span class="normal">400</span>
+<span class="normal">401</span>
+<span class="normal">402</span>
+<span class="normal">403</span>
+<span class="normal">404</span>
+<span class="normal">405</span>
+<span class="normal">406</span>
+<span class="normal">407</span>
+<span class="normal">408</span>
+<span class="normal">409</span>
+<span class="normal">410</span>
+<span class="normal">411</span>
+<span class="normal">412</span>
+<span class="normal">413</span>
+<span class="normal">414</span>
+<span class="normal">415</span>
+<span class="normal">416</span>
+<span class="normal">417</span>
+<span class="normal">418</span>
+<span class="normal">419</span>
+<span class="normal">420</span>
+<span class="normal">421</span>
+<span class="normal">422</span>
+<span class="normal">423</span>
+<span class="normal">424</span>
+<span class="normal">425</span>
+<span class="normal">426</span>
+<span class="normal">427</span>
+<span class="normal">428</span>
+<span class="normal">429</span>
+<span class="normal">430</span>
+<span class="normal">431</span>
+<span class="normal">432</span>
+<span class="normal">433</span>
+<span class="normal">434</span>
+<span class="normal">435</span>
+<span class="normal">436</span>
+<span class="normal">437</span>
+<span class="normal">438</span>
+<span class="normal">439</span>
+<span class="normal">440</span>
+<span class="normal">441</span>
+<span class="normal">442</span>
+<span class="normal">443</span>
+<span class="normal">444</span>
+<span class="normal">445</span>
+<span class="normal">446</span>
+<span class="normal">447</span>
+<span class="normal">448</span>
+<span class="normal">449</span>
+<span class="normal">450</span>
+<span class="normal">451</span>
+<span class="normal">452</span>
+<span class="normal">453</span>
+<span class="normal">454</span>
+<span class="normal">455</span>
+<span class="normal">456</span>
+<span class="normal">457</span>
+<span class="normal">458</span>
+<span class="normal">459</span>
+<span class="normal">460</span>
+<span class="normal">461</span>
+<span class="normal">462</span>
+<span class="normal">463</span>
+<span class="normal">464</span>
+<span class="normal">465</span>
+<span class="normal">466</span>
+<span class="normal">467</span>
+<span class="normal">468</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="c1"># Shared data source fields, dynamic @var discovery, validation, and config rules</span>
+<a id="L2" name="L2"></a><span class="c1"># for lazy datasets, MDAT containers, and generative rule scripts.</span>
+<a id="L3" name="L3"></a>
+<a id="L4" name="L4"></a><span class="k">[[fields]]</span>
+<a id="L5" name="L5"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span>
+<a id="L6" name="L6"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;radio&quot;</span>
+<a id="L7" name="L7"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Dataset type&quot;</span>
+<a id="L8" name="L8"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span>
+<a id="L9" name="L9"></a><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;registry.data&quot;</span>
+<a id="L10" name="L10"></a><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<a id="L11" name="L11"></a><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Files (lazy)&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">doc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;JSONL, CSV, CoNLL, or HuggingFace stream.&quot;</span><span class="w"> </span><span class="p">},</span>
+<a id="L12" name="L12"></a><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;MDAT container&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">doc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Pretokenized view of an MDAT container.&quot;</span><span class="w"> </span><span class="p">},</span>
+<a id="L13" name="L13"></a><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Generative rules&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">doc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Prolog or Python rule-based dataset generator.&quot;</span><span class="w"> </span><span class="p">},</span>
+<a id="L14" name="L14"></a><span class="p">]</span>
+<a id="L15" name="L15"></a>
+<a id="L16" name="L16"></a><span class="k">[[fields]]</span>
+<a id="L17" name="L17"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.gen_example&quot;</span>
+<a id="L18" name="L18"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L19" name="L19"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Example generator (optional)&quot;</span>
+<a id="L20" name="L20"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L21" name="L21"></a><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;generative.examples&quot;</span>
+<a id="L22" name="L22"></a><span class="n">refresh_on_change</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L23" name="L23"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L24" name="L24"></a><span class="n">lookup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rpc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;wizard.generative_inspect&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">example</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.gen_example&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.data_root&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">program</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.program&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">engine</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.engine&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.entry&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">variables</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.variables&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Discover @vars &amp; labels&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L25" name="L25"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Pick a bundled Prolog/Python example, or leave empty to specify a custom script or inline program.&quot;</span>
+<a id="L26" name="L26"></a>
+<a id="L27" name="L27"></a><span class="k">[[fields]]</span>
+<a id="L28" name="L28"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.data_root&quot;</span>
+<a id="L29" name="L29"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;path&quot;</span>
+<a id="L30" name="L30"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Dataset path&quot;</span>
+<a id="L31" name="L31"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L32" name="L32"></a><span class="n">refresh_on_change</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L33" name="L33"></a><span class="n">required_when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">in</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;lazy&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+<a id="L34" name="L34"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;File, folder, HuggingFace repo, MDAT container, or optional .pl/.py script for generative.&quot;</span>
+<a id="L35" name="L35"></a>
+<a id="L36" name="L36"></a><span class="c1"># -- Generative dataset options --</span>
+<a id="L37" name="L37"></a><span class="k">[[fields]]</span>
+<a id="L38" name="L38"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.engine&quot;</span>
+<a id="L39" name="L39"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L40" name="L40"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Generator engine&quot;</span>
+<a id="L41" name="L41"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;prolog&quot;</span>
+<a id="L42" name="L42"></a><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;prolog&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;python&quot;</span><span class="p">]</span>
+<a id="L43" name="L43"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L44" name="L44"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Rule engine used to synthesize samples.&quot;</span>
+<a id="L45" name="L45"></a>
+<a id="L46" name="L46"></a><span class="k">[[fields]]</span>
+<a id="L47" name="L47"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.entry&quot;</span>
+<a id="L48" name="L48"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L49" name="L49"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Entry predicate / function&quot;</span>
+<a id="L50" name="L50"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;generate&quot;</span>
+<a id="L51" name="L51"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L52" name="L52"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Prolog predicate/query (e.g. generate) or Python function name.&quot;</span>
+<a id="L53" name="L53"></a>
+<a id="L54" name="L54"></a><span class="k">[[fields]]</span>
+<a id="L55" name="L55"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.num_samples&quot;</span>
+<a id="L56" name="L56"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;int&quot;</span>
+<a id="L57" name="L57"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Samples per epoch&quot;</span>
+<a id="L58" name="L58"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1000</span>
+<a id="L59" name="L59"></a><span class="n">optional</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L60" name="L60"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L61" name="L61"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Number of generated samples per epoch. Leave empty for an unbounded stream.&quot;</span>
+<a id="L62" name="L62"></a>
+<a id="L63" name="L63"></a><span class="k">[[fields]]</span>
+<a id="L64" name="L64"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.seed&quot;</span>
+<a id="L65" name="L65"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;int&quot;</span>
+<a id="L66" name="L66"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Random seed&quot;</span>
+<a id="L67" name="L67"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span>
+<a id="L68" name="L68"></a><span class="n">optional</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L69" name="L69"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L70" name="L70"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;RNG seed (offset per distributed rank) for reproducible generation.&quot;</span>
+<a id="L71" name="L71"></a>
+<a id="L72" name="L72"></a><span class="k">[[fields]]</span>
+<a id="L73" name="L73"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.program&quot;</span>
+<a id="L74" name="L74"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;textarea&quot;</span>
+<a id="L75" name="L75"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Inline program (optional)&quot;</span>
+<a id="L76" name="L76"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L77" name="L77"></a><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span>
+<a id="L78" name="L78"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L79" name="L79"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L80" name="L80"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Prolog or Python source. Leave empty to load from Example generator or Dataset path.&quot;</span>
+<a id="L81" name="L81"></a>
+<a id="L82" name="L82"></a><span class="k">[[fields]]</span>
+<a id="L83" name="L83"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.variables&quot;</span>
+<a id="L84" name="L84"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;json&quot;</span>
+<a id="L85" name="L85"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Extra generator variables (JSON)&quot;</span>
+<a id="L86" name="L86"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L87" name="L87"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L88" name="L88"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L89" name="L89"></a><span class="n">lookup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rpc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;wizard.generative_inspect&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">example</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.gen_example&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.data_root&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">program</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.program&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">engine</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.engine&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.entry&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">variables</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.variables&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Discover @vars &amp; labels&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L90" name="L90"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Optional JSON dict merged with any @var controls above (mf_var/2 in Prolog or kwargs in Python).&quot;</span>
+<a id="L91" name="L91"></a>
+<a id="L92" name="L92"></a><span class="k">[[fields]]</span>
+<a id="L93" name="L93"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.external_data&quot;</span>
+<a id="L94" name="L94"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;json&quot;</span>
+<a id="L95" name="L95"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;External data (JSON)&quot;</span>
+<a id="L96" name="L96"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L97" name="L97"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L98" name="L98"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L99" name="L99"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Optional JSON dict mapping names to literal lists/dicts or file paths.&quot;</span>
+<a id="L100" name="L100"></a>
+<a id="L101" name="L101"></a><span class="c1"># -- Lazy datamodule options --</span>
+<a id="L102" name="L102"></a><span class="k">[[fields]]</span>
+<a id="L103" name="L103"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.file_format&quot;</span>
+<a id="L104" name="L104"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L105" name="L105"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;File format&quot;</span>
+<a id="L106" name="L106"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;jsonl&quot;</span>
+<a id="L107" name="L107"></a><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;jsonl&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;csv&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;conll&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;conllu&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;hf&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="p">]</span>
+<a id="L108" name="L108"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L109" name="L109"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Input file or stream format.&quot;</span>
+<a id="L110" name="L110"></a>
+<a id="L111" name="L111"></a><span class="k">[[fields]]</span>
+<a id="L112" name="L112"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.text_column&quot;</span>
+<a id="L113" name="L113"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L114" name="L114"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Text column&quot;</span>
+<a id="L115" name="L115"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L116" name="L116"></a><span class="n">editable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L117" name="L117"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L118" name="L118"></a><span class="n">lookup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rpc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;wizard.dataset_columns&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.data_root&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">data_type</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Load columns&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L119" name="L119"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Column containing raw input text.&quot;</span>
+<a id="L120" name="L120"></a>
+<a id="L121" name="L121"></a><span class="c1"># -- MDAT container options --</span>
+<a id="L122" name="L122"></a><span class="k">[[fields]]</span>
+<a id="L123" name="L123"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.mdat_strategy&quot;</span>
+<a id="L124" name="L124"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L125" name="L125"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MDAT strategy&quot;</span>
+<a id="L126" name="L126"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L127" name="L127"></a><span class="n">editable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L128" name="L128"></a><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;mdat.strategies&quot;</span>
+<a id="L129" name="L129"></a><span class="n">depends_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;data.data_root&quot;</span><span class="p">]</span>
+<a id="L130" name="L130"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L131" name="L131"></a><span class="n">required_when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L132" name="L132"></a><span class="n">lookup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rpc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;wizard.mdat_strategies&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.data_root&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Load strategies&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L133" name="L133"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Pretokenization strategy registered in the MDAT container.&quot;</span>
+<a id="L134" name="L134"></a>
+<a id="L135" name="L135"></a><span class="k">[[fields]]</span>
+<a id="L136" name="L136"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.mdat_view&quot;</span>
+<a id="L137" name="L137"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L138" name="L138"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MDAT view&quot;</span>
+<a id="L139" name="L139"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;default&quot;</span>
+<a id="L140" name="L140"></a><span class="n">editable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L141" name="L141"></a><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;mdat.views&quot;</span>
+<a id="L142" name="L142"></a><span class="n">depends_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;data.data_root&quot;</span><span class="p">]</span>
+<a id="L143" name="L143"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L144" name="L144"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Shuffled container view to iterate over.&quot;</span>
+<a id="L145" name="L145"></a>
+<a id="L146" name="L146"></a><span class="k">[[fields]]</span>
+<a id="L147" name="L147"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.transform_fn&quot;</span>
+<a id="L148" name="L148"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L149" name="L149"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MDAT transform function&quot;</span>
+<a id="L150" name="L150"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L151" name="L151"></a><span class="n">editable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L152" name="L152"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L153" name="L153"></a><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;mdat.transforms&quot;</span>
+<a id="L154" name="L154"></a><span class="n">depends_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;data.data_root&quot;</span><span class="p">]</span>
+<a id="L155" name="L155"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">any</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">all</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.file_format&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">}]</span><span class="w"> </span><span class="p">}]</span><span class="w"> </span><span class="p">}</span>
+<a id="L156" name="L156"></a><span class="n">lookup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rpc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;wizard.mdat_transforms&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.data_root&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Load transforms&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L157" name="L157"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Optional registered Jinja2/Python transform for raw MDAT datasets.&quot;</span>
+<a id="L158" name="L158"></a>
+<a id="L159" name="L159"></a><span class="c1"># -- Shared focused options --</span>
+<a id="L160" name="L160"></a><span class="k">[[fields]]</span>
+<a id="L161" name="L161"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.label_column&quot;</span>
+<a id="L162" name="L162"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L163" name="L163"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Label column&quot;</span>
+<a id="L164" name="L164"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L165" name="L165"></a><span class="n">editable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L166" name="L166"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L167" name="L167"></a><span class="n">lookup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rpc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;wizard.dataset_columns&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.data_root&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">data_type</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">example</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.gen_example&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">program</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.program&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">engine</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.engine&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.entry&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">variables</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.variables&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Load columns&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L168" name="L168"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Optional supervision label column.&quot;</span>
+<a id="L169" name="L169"></a>
+<a id="L170" name="L170"></a><span class="k">[[fields]]</span>
+<a id="L171" name="L171"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.batch_size&quot;</span>
+<a id="L172" name="L172"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;int&quot;</span>
+<a id="L173" name="L173"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Batch size&quot;</span>
+<a id="L174" name="L174"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span>
+<a id="L175" name="L175"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Sequences per batch.&quot;</span>
+<a id="L176" name="L176"></a>
+<a id="L177" name="L177"></a><span class="k">[[fields]]</span>
+<a id="L178" name="L178"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.max_seq_len&quot;</span>
+<a id="L179" name="L179"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;int&quot;</span>
+<a id="L180" name="L180"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Max sequence length&quot;</span>
+<a id="L181" name="L181"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1024</span>
+<a id="L182" name="L182"></a><span class="n">optional</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L183" name="L183"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Sequence truncation or chunk window length. Empty inherits from model.&quot;</span>
+<a id="L184" name="L184"></a>
+<a id="L185" name="L185"></a><span class="c1"># -- Shared advanced options --</span>
+<a id="L186" name="L186"></a><span class="k">[[fields]]</span>
+<a id="L187" name="L187"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.task&quot;</span>
+<a id="L188" name="L188"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L189" name="L189"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Data task&quot;</span>
+<a id="L190" name="L190"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;lm&quot;</span>
+<a id="L191" name="L191"></a><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;lm&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;sentence-level&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;token-level&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;regression&quot;</span><span class="p">]</span>
+<a id="L192" name="L192"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L193" name="L193"></a>
+<a id="L194" name="L194"></a><span class="k">[[fields]]</span>
+<a id="L195" name="L195"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.keep_metadata&quot;</span>
+<a id="L196" name="L196"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L197" name="L197"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Keep metadata&quot;</span>
+<a id="L198" name="L198"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<a id="L199" name="L199"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L200" name="L200"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Preserve row metadata and labels in batches.&quot;</span>
+<a id="L201" name="L201"></a>
+<a id="L202" name="L202"></a><span class="k">[[fields]]</span>
+<a id="L203" name="L203"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.metadata_columns&quot;</span>
+<a id="L204" name="L204"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;json&quot;</span>
+<a id="L205" name="L205"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Metadata columns&quot;</span>
+<a id="L206" name="L206"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L207" name="L207"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L208" name="L208"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Optional JSON list of metadata columns to retain.&quot;</span>
+<a id="L209" name="L209"></a>
+<a id="L210" name="L210"></a><span class="k">[[fields]]</span>
+<a id="L211" name="L211"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.num_workers&quot;</span>
+<a id="L212" name="L212"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;int&quot;</span>
+<a id="L213" name="L213"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;DataLoader workers&quot;</span>
+<a id="L214" name="L214"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span>
+<a id="L215" name="L215"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L216" name="L216"></a>
+<a id="L217" name="L217"></a><span class="k">[[fields]]</span>
+<a id="L218" name="L218"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.varlen_strategy&quot;</span>
+<a id="L219" name="L219"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L220" name="L220"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Varlen strategy&quot;</span>
+<a id="L221" name="L221"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;unpadding&quot;</span>
+<a id="L222" name="L222"></a><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;unpadding&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;padding&quot;</span><span class="p">]</span>
+<a id="L223" name="L223"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L224" name="L224"></a>
+<a id="L225" name="L225"></a><span class="k">[[fields]]</span>
+<a id="L226" name="L226"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.head_samples&quot;</span>
+<a id="L227" name="L227"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;int&quot;</span>
+<a id="L228" name="L228"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Head samples&quot;</span>
+<a id="L229" name="L229"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L230" name="L230"></a><span class="n">optional</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L231" name="L231"></a><span class="n">positive</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L232" name="L232"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L233" name="L233"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Limit to first N samples. Leave empty for entire dataset.&quot;</span>
+<a id="L234" name="L234"></a>
+<a id="L235" name="L235"></a><span class="k">[[fields]]</span>
+<a id="L236" name="L236"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.partition_start&quot;</span>
+<a id="L237" name="L237"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;int&quot;</span>
+<a id="L238" name="L238"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Partition start&quot;</span>
+<a id="L239" name="L239"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L240" name="L240"></a><span class="n">optional</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L241" name="L241"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L242" name="L242"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Start sample index (inclusive). Leave empty for entire dataset.&quot;</span>
+<a id="L243" name="L243"></a>
+<a id="L244" name="L244"></a><span class="k">[[fields]]</span>
+<a id="L245" name="L245"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.partition_end&quot;</span>
+<a id="L246" name="L246"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;int&quot;</span>
+<a id="L247" name="L247"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Partition end&quot;</span>
+<a id="L248" name="L248"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L249" name="L249"></a><span class="n">optional</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L250" name="L250"></a><span class="n">positive</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L251" name="L251"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L252" name="L252"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;End sample index (exclusive). Leave empty for entire dataset.&quot;</span>
+<a id="L253" name="L253"></a>
+<a id="L254" name="L254"></a><span class="k">[[fields]]</span>
+<a id="L255" name="L255"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.label2id&quot;</span>
+<a id="L256" name="L256"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;json&quot;</span>
+<a id="L257" name="L257"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Label mapping (label2id)&quot;</span>
+<a id="L258" name="L258"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L259" name="L259"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L260" name="L260"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Optional JSON dict mapping label strings to integer IDs.&quot;</span>
+<a id="L261" name="L261"></a>
+<a id="L262" name="L262"></a><span class="k">[[fields]]</span>
+<a id="L263" name="L263"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.scan_labels&quot;</span>
+<a id="L264" name="L264"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L265" name="L265"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Scan labels&quot;</span>
+<a id="L266" name="L266"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L267" name="L267"></a><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;true&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;false&quot;</span><span class="p">]</span>
+<a id="L268" name="L268"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L269" name="L269"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Empty chooses automatically.&quot;</span>
+<a id="L270" name="L270"></a>
+<a id="L271" name="L271"></a><span class="c1"># -- MDAT advanced options --</span>
+<a id="L272" name="L272"></a><span class="k">[[fields]]</span>
+<a id="L273" name="L273"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.iteration_modality&quot;</span>
+<a id="L274" name="L274"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L275" name="L275"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Iteration modality&quot;</span>
+<a id="L276" name="L276"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;chunked_tokens&quot;</span>
+<a id="L277" name="L277"></a><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;chunked_tokens&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;document&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;tokens&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;chunks&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;chunked_features&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;chunked_for_recurrence&quot;</span><span class="p">]</span>
+<a id="L278" name="L278"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L279" name="L279"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L280" name="L280"></a>
+<a id="L281" name="L281"></a><span class="k">[[fields]]</span>
+<a id="L282" name="L282"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.token_label_column&quot;</span>
+<a id="L283" name="L283"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;choice&quot;</span>
+<a id="L284" name="L284"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Token label column&quot;</span>
+<a id="L285" name="L285"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L286" name="L286"></a><span class="n">editable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L287" name="L287"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L288" name="L288"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L289" name="L289"></a><span class="n">lookup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">rpc</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;wizard.dataset_columns&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.data_root&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">data_type</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;Load columns&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L290" name="L290"></a>
+<a id="L291" name="L291"></a><span class="k">[[fields]]</span>
+<a id="L292" name="L292"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.extra_columns&quot;</span>
+<a id="L293" name="L293"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;json&quot;</span>
+<a id="L294" name="L294"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Extra MDAT columns&quot;</span>
+<a id="L295" name="L295"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L296" name="L296"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L297" name="L297"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L298" name="L298"></a>
+<a id="L299" name="L299"></a><span class="k">[[fields]]</span>
+<a id="L300" name="L300"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.modality_mask&quot;</span>
+<a id="L301" name="L301"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L302" name="L302"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Emit modality mask&quot;</span>
+<a id="L303" name="L303"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<a id="L304" name="L304"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L305" name="L305"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;mdat&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L306" name="L306"></a>
+<a id="L307" name="L307"></a><span class="c1"># -- Lazy advanced options --</span>
+<a id="L308" name="L308"></a><span class="k">[[fields]]</span>
+<a id="L309" name="L309"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.split&quot;</span>
+<a id="L310" name="L310"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L311" name="L311"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;HF split&quot;</span>
+<a id="L312" name="L312"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;train&quot;</span>
+<a id="L313" name="L313"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L314" name="L314"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L315" name="L315"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;HuggingFace split name when file format is hf.&quot;</span>
+<a id="L316" name="L316"></a>
+<a id="L317" name="L317"></a><span class="k">[[fields]]</span>
+<a id="L318" name="L318"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.hf_config&quot;</span>
+<a id="L319" name="L319"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L320" name="L320"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;HF config&quot;</span>
+<a id="L321" name="L321"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L322" name="L322"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L323" name="L323"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L324" name="L324"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Optional HuggingFace dataset configuration name.&quot;</span>
+<a id="L325" name="L325"></a>
+<a id="L326" name="L326"></a><span class="k">[[fields]]</span>
+<a id="L327" name="L327"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.mdat_dataset&quot;</span>
+<a id="L328" name="L328"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L329" name="L329"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;MDAT sub-dataset&quot;</span>
+<a id="L330" name="L330"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L331" name="L331"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L332" name="L332"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L333" name="L333"></a><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Dataset name inside a container when file format is mdat.&quot;</span>
+<a id="L334" name="L334"></a>
+<a id="L335" name="L335"></a><span class="k">[[fields]]</span>
+<a id="L336" name="L336"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.input_ids_column&quot;</span>
+<a id="L337" name="L337"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L338" name="L338"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Input IDs column&quot;</span>
+<a id="L339" name="L339"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;input_ids&quot;</span>
+<a id="L340" name="L340"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L341" name="L341"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L342" name="L342"></a>
+<a id="L343" name="L343"></a><span class="k">[[fields]]</span>
+<a id="L344" name="L344"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.tokenize&quot;</span>
+<a id="L345" name="L345"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L346" name="L346"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Tokenize on the fly&quot;</span>
+<a id="L347" name="L347"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L348" name="L348"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L349" name="L349"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L350" name="L350"></a>
+<a id="L351" name="L351"></a><span class="k">[[fields]]</span>
+<a id="L352" name="L352"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.add_bos&quot;</span>
+<a id="L353" name="L353"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L354" name="L354"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Add BOS token&quot;</span>
+<a id="L355" name="L355"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L356" name="L356"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L357" name="L357"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L358" name="L358"></a>
+<a id="L359" name="L359"></a><span class="k">[[fields]]</span>
+<a id="L360" name="L360"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.add_eos&quot;</span>
+<a id="L361" name="L361"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L362" name="L362"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Add EOS token&quot;</span>
+<a id="L363" name="L363"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<a id="L364" name="L364"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L365" name="L365"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L366" name="L366"></a>
+<a id="L367" name="L367"></a><span class="k">[[fields]]</span>
+<a id="L368" name="L368"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.keep_original_text&quot;</span>
+<a id="L369" name="L369"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L370" name="L370"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Keep original text&quot;</span>
+<a id="L371" name="L371"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<a id="L372" name="L372"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L373" name="L373"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L374" name="L374"></a>
+<a id="L375" name="L375"></a><span class="k">[[fields]]</span>
+<a id="L376" name="L376"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.precompute_len&quot;</span>
+<a id="L377" name="L377"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L378" name="L378"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Precompute dataset length&quot;</span>
+<a id="L379" name="L379"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L380" name="L380"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L381" name="L381"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L382" name="L382"></a>
+<a id="L383" name="L383"></a><span class="k">[[fields]]</span>
+<a id="L384" name="L384"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.use_chat_template&quot;</span>
+<a id="L385" name="L385"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L386" name="L386"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Use chat template&quot;</span>
+<a id="L387" name="L387"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<a id="L388" name="L388"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L389" name="L389"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L390" name="L390"></a>
+<a id="L391" name="L391"></a><span class="k">[[fields]]</span>
+<a id="L392" name="L392"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.chat_column&quot;</span>
+<a id="L393" name="L393"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L394" name="L394"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Chat column&quot;</span>
+<a id="L395" name="L395"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L396" name="L396"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L397" name="L397"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L398" name="L398"></a>
+<a id="L399" name="L399"></a><span class="k">[[fields]]</span>
+<a id="L400" name="L400"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.role_column&quot;</span>
+<a id="L401" name="L401"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L402" name="L402"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Role column&quot;</span>
+<a id="L403" name="L403"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L404" name="L404"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L405" name="L405"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L406" name="L406"></a>
+<a id="L407" name="L407"></a><span class="k">[[fields]]</span>
+<a id="L408" name="L408"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.system_prompt&quot;</span>
+<a id="L409" name="L409"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L410" name="L410"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;System prompt&quot;</span>
+<a id="L411" name="L411"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L412" name="L412"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L413" name="L413"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L414" name="L414"></a>
+<a id="L415" name="L415"></a><span class="k">[[fields]]</span>
+<a id="L416" name="L416"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.prompt_prefix&quot;</span>
+<a id="L417" name="L417"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;text&quot;</span>
+<a id="L418" name="L418"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Prompt prefix&quot;</span>
+<a id="L419" name="L419"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;&quot;</span>
+<a id="L420" name="L420"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L421" name="L421"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L422" name="L422"></a>
+<a id="L423" name="L423"></a><span class="k">[[fields]]</span>
+<a id="L424" name="L424"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.add_generation_prompt&quot;</span>
+<a id="L425" name="L425"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L426" name="L426"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Add generation prompt&quot;</span>
+<a id="L427" name="L427"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<a id="L428" name="L428"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L429" name="L429"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L430" name="L430"></a>
+<a id="L431" name="L431"></a><span class="k">[[fields]]</span>
+<a id="L432" name="L432"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.continue_final_message&quot;</span>
+<a id="L433" name="L433"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L434" name="L434"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Continue final message&quot;</span>
+<a id="L435" name="L435"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<a id="L436" name="L436"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L437" name="L437"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L438" name="L438"></a>
+<a id="L439" name="L439"></a><span class="k">[[fields]]</span>
+<a id="L440" name="L440"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.store_template_in_input_ids&quot;</span>
+<a id="L441" name="L441"></a><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;bool&quot;</span>
+<a id="L442" name="L442"></a><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Fuse template into input ids&quot;</span>
+<a id="L443" name="L443"></a><span class="n">default</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<a id="L444" name="L444"></a><span class="n">advanced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<a id="L445" name="L445"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;lazy&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L446" name="L446"></a>
+<a id="L447" name="L447"></a><span class="c1"># -- Dynamic @var discovery, validation &amp; config rules --</span>
+<a id="L448" name="L448"></a><span class="k">[[dynamic_fields]]</span>
+<a id="L449" name="L449"></a><span class="n">provider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;generative.vars&quot;</span>
+<a id="L450" name="L450"></a><span class="n">after</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;data.seed&quot;</span>
+<a id="L451" name="L451"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L452" name="L452"></a>
+<a id="L453" name="L453"></a><span class="k">[[validations]]</span>
+<a id="L454" name="L454"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L455" name="L455"></a><span class="n">require_any</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;data.data_root&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;data.gen_example&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;data.program&quot;</span><span class="p">]</span>
+<a id="L456" name="L456"></a><span class="n">message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Dataset path, Example generator, or Inline program is required&quot;</span>
+<a id="L457" name="L457"></a>
+<a id="L458" name="L458"></a><span class="k">[[config_rules]]</span>
+<a id="L459" name="L459"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">all</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data_kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;generative&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">not</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.0.program&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">truthy</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.gen_example&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">truthy</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}]</span><span class="w"> </span><span class="p">}</span>
+<a id="L460" name="L460"></a><span class="n">set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">&quot;data.0.data_root&quot;</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;${data.gen_example}&quot;</span><span class="w"> </span><span class="p">}</span>
+<a id="L461" name="L461"></a>
+<a id="L462" name="L462"></a><span class="k">[[config_rules]]</span>
+<a id="L463" name="L463"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.0.partition_start&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">lt</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">}</span>
+<a id="L464" name="L464"></a><span class="n">unset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;data.0.partition_start&quot;</span><span class="p">]</span>
+<a id="L465" name="L465"></a>
+<a id="L466" name="L466"></a><span class="k">[[config_rules]]</span>
+<a id="L467" name="L467"></a><span class="n">when</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">all</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.0.partition_start&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">is</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">not</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">field</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;data.0.partition_end&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">exists</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w"> </span><span class="p">}</span>
+<a id="L468" name="L468"></a><span class="n">unset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;data.0.partition_start&quot;</span><span class="p">]</span>
+</code></pre></div></td></tr></table></div>
+</div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../../../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

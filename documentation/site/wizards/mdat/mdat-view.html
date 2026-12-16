@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create and shuffle a view · Wizards · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/pygments.css">
+</head>
+<body class="wizard-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../index.html">Docs</a><a class="nav-tab" href="../../registry/index.html">Registry</a><a class="nav-tab" href="../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../tools/commands.html">Commands</a><a class="nav-tab current" href="../index.html">Wizards</a><a class="nav-tab" href="../../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Wizards"><div class="ref-context"><div class="ref-pills"><a class="ref-pill" href="../../index.html">Documentation</a><a class="ref-pill" href="../../registry/index.html">Registry</a><a class="ref-pill" href="../../configuration/index.html">Config</a><a class="ref-pill active" href="../index.html">Wizards</a></div></div><div class="ref-overview"><a class="nav-cat-link" href="../index.html">All wizards</a></div><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="../training.html">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="../training/train.html">Train a model</a></li></ul></details><details class="nav-section ref-section" open><summary class="nav-section-summary"><a class="nav-cat-link" href="../mdat.html">MDAT</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="mdat-create.html">Create an MDAT container</a></li><li><a class="nav-var-link" href="mdat-dataset.html">Create a linked dataset</a></li><li><a class="nav-var-link" href="mdat-ingest.html">Import documents into MDAT</a></li><li><a class="nav-var-link" href="mdat-link.html">Link a dataset into a container</a></li><li><a class="nav-var-link" href="mdat-pretokenize.html">Pretokenize an MDAT</a></li><li><a class="nav-var-link" href="mdat-pretokenize-lazy.html">Pretokenize a lazy dataset</a></li><li><a class="nav-var-link current" href="mdat-view.html">Create and shuffle a view</a></li><li><a class="nav-var-link" href="mdat-prepare.html">Prepare an MDAT for training</a></li><li><a class="nav-var-link" href="mdat-manage.html">Manage an MDAT container</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="../interpretability.html">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="../interpretability/collect.html">Collect activations and vectors</a></li><li><a class="nav-var-link" href="../interpretability/train-sae.html">Train a Sparse Autoencoder (SAE)</a></li><li><a class="nav-var-link" href="../interpretability/train-multiprobe.html">Train linear / MLP probes (MultiProbe)</a></li><li><a class="nav-var-link" href="../interpretability/steering-contrastive.html">Extract contrastive steering vector</a></li><li><a class="nav-var-link" href="../interpretability/word-embeddings.html">Extract contextual word embeddings</a></li><li><a class="nav-var-link" href="../interpretability/top-activating.html">Top-activating examples</a></li><li><a class="nav-var-link" href="../interpretability/batch-project.html">Batch projections</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="../tasks.html">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="../tasks/annotate.html">Annotate a dataset</a></li><li><a class="nav-var-link" href="../tasks/eval-benchmark.html">Evaluate a model on a dataset</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../index.html">Wizards</a> <span class="sep" aria-hidden="true">/</span> <a href="../mdat.html">MDAT</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Create and shuffle a view</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../../file/matformer/wizards/definitions/mdat_view.toml.html"><code>matformer/wizards/definitions/mdat_view.toml</code></a> <a href="../../file/matformer/wizards/definitions/_fragments/mdat_plan.toml.html"><code>matformer/wizards/definitions/_fragments/mdat_plan.toml</code></a></div>
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow">Wizard · <a href="../mdat.html">MDAT</a></div><h1>Create and shuffle a view</h1><p class="page-subtitle">Define a selection of the container, write its pointer file and shuffle it.</p></header><p class="wiz-card-meta"><a class="wiz-pill" href="../mdat.html">MDAT</a><span class="wiz-pill">2 steps</span><span class="wiz-pill accent">MDAT commands</span><code>matformer wizard mdat_view</code></p><h2 id="interactive-explorer"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Interactive explorer</h2><div class="wizard-explorer" data-bundle="wizard-bundle"><div class="wiz-summary"><div class="wiz-summary-head"><strong>Default plan preview</strong></div><ul class="wiz-plan-lines"><li>Action: queue an MDAT job</li><li>Container: </li><li>Operations: open, shuffle, head_view, shuffle, use, close</li></ul></div><pre class="wiz-code-box"><code>mdat&gt; open
+mdat&gt; shuffle {&quot;view&quot;: &quot;default&quot;}
+mdat&gt; head_view {&quot;name&quot;: &quot;small&quot;, &quot;n&quot;: 1000, &quot;source&quot;: &quot;default&quot;}
+mdat&gt; shuffle {&quot;view&quot;: &quot;small&quot;}
+mdat&gt; use {&quot;view&quot;: &quot;small&quot;}
+mdat&gt; close</code></pre></div><script id="wizard-bundle" type="application/json">{"id":"mdat_view","title":"Create and shuffle a view","description":"Define a selection of the container, write its pointer file and shuffle it.","category":"MDAT","order":60,"steps":[{"id":"container","title":"Container","fields":[{"name":"container","kind":"path","label":"Container","default":"","required":true}]},{"id":"view","title":"View","description":"A view selects documents from every dataset. Accepted values: preserved, skipped, a document count, a fraction or a byte size.","fields":[{"name":"mode","kind":"radio","label":"Definition","default":"head","options":[{"value":"head","label":"First N documents","doc":"A quick subset from one view."},{"value":"range","label":"Document range","doc":"A contiguous range from one view."},{"value":"selection","label":"Selection","doc":"A size or proportion for each dataset."}]},{"name":"view_name","kind":"text","label":"View name","default":"small","required":true},{"name":"source_view","kind":"choice","label":"Source view","default":"default","source":"mdat.views","depends_on":["container"],"when":{"field":"mode","in":["head","range"]}},{"name":"n","kind":"int","label":"Documents","default":1000,"when":{"field":"mode","is":"head"}},{"name":"start","kind":"int","label":"Start","default":0,"when":{"field":"mode","is":"range"}},{"name":"end","kind":"int","label":"End","default":10000,"when":{"field":"mode","is":"range"}},{"name":"selection","kind":"mapping","label":"Selection","default":"preserved","keys_source":"mdat.datasets","depends_on":["container"],"when":{"field":"mode","is":"selection"}},{"name":"shuffle_source","kind":"bool","label":"Shuffle the source view first","default":true,"advanced":true,"doc":"A head or range view is a slice of a shuffled pointer file.","when":{"field":"mode","in":["head","range"]}},{"name":"shuffle","kind":"bool","label":"Shuffle the view","default":true},{"name":"use","kind":"bool","label":"Make it the active view","default":true,"advanced":true}]}],"presets":{},"config_rules":[],"validations":[],"action":{"kind":"mdat","name":"view","container":"${container}","open":false,"commands":[{"cmd":"open","args":{"path":"${container}"}},{"cmd":"view_add","when":{"field":"mode","is":"selection"},"args":{"name":"${view_name}","selection":"${selection}","shuffle":"${shuffle}"}},{"cmd":"shuffle","when":{"all":[{"field":"mode","in":["head","range"]},{"field":"shuffle_source","truthy":true}]},"args":{"view":"${source_view}"}},{"cmd":"head_view","when":{"field":"mode","is":"head"},"args":{"name":"${view_name}","n":"${n}","source":"${source_view}"}},{"cmd":"range_view","when":{"field":"mode","is":"range"},"args":{"name":"${view_name}","start":"${start}","end":"${end}","source":"${source_view}"}},{"cmd":"shuffle","when":{"all":[{"field":"mode","in":["head","range"]},{"field":"shuffle","truthy":true}]},"args":{"view":"${view_name}"}},{"cmd":"use","when":{"field":"use","truthy":true},"args":{"view":"${view_name}"}},{"cmd":"close"}]},"plan":{"lines":["Action: queue an MDAT job","Container: ${_action.container}","Operations: ${_command_names}"]},"sources":["mdat_view.toml","_fragments/mdat_plan.toml"],"registry_meta":{"sections":["model","tokenizer","masking","data","training","validation","task","checkpoint","weights","plugin","parametrization","activation_store","virtual_model"],"multi_sections":["activation_store","checkpoint","data","parametrization","plugin","task","validation","weights"],"default_names":{"data":"train"},"file_extension_variants":{"pl":{"variant":"generative","extra":{"engine":"prolog"}},"py":{"variant":"generative","extra":{"engine":"python"}},"json":{"variant":"lazy","extra":{"file_format":"json"}},"jsonl":{"variant":"lazy","extra":{"file_format":"jsonl"}},"csv":{"variant":"lazy","extra":{"file_format":"csv"}},"conll":{"variant":"lazy","extra":{"file_format":"conll"}},"conllu":{"variant":"lazy","extra":{"file_format":"conllu"}}},"default_variants":{"model":"default","tokenizer":"huggingface","masking":"default","data":"lazy","training":"default","validation":"default","task":"generation","checkpoint":"matformer","weights":"torch","plugin":"activation_cache","parametrization":"lora","activation_store":"duckdb","virtual_model":"default"},"schemas":{}}}</script><script defer src="../../assets/wizard-explorer.js"></script><details class="collapsible wiz-static-ref" open data-collapse="true"><summary><h2 id="steps-and-fields-reference">Steps and fields reference</h2></summary><h3 id="step-container">Step 1: Container</h3><div class="table-wrap"><table class="data-table fields"><thead><tr><th>Field</th><th>Kind</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>container</code></td><td>path</td><td><code></code></td><td><div class="options">required</div></td></tr></tbody></table></div><h3 id="step-view">Step 2: View</h3><p>A view selects documents from every dataset. Accepted values: preserved, skipped, a document count, a fraction or a byte size.</p><div class="table-wrap"><table class="data-table fields"><thead><tr><th>Field</th><th>Kind</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>mode</code></td><td>radio</td><td><code>head</code></td><td></td></tr><tr><td><code>view_name</code></td><td>text</td><td><code>small</code></td><td><div class="options">required</div></td></tr><tr><td><code>source_view</code></td><td>choice</td><td><code>default</code></td><td><div class="options">When: <code>mode in [&#x27;head&#x27;, &#x27;range&#x27;]</code></div></td></tr><tr><td><code>n</code></td><td>int</td><td><code>1000</code></td><td><div class="options">When: <code>mode is &#x27;head&#x27;</code></div></td></tr><tr><td><code>start</code></td><td>int</td><td><code>0</code></td><td><div class="options">When: <code>mode is &#x27;range&#x27;</code></div></td></tr><tr><td><code>end</code></td><td>int</td><td><code>10000</code></td><td><div class="options">When: <code>mode is &#x27;range&#x27;</code></div></td></tr><tr><td><code>selection</code></td><td>mapping</td><td><code>preserved</code></td><td><div class="options">When: <code>mode is &#x27;selection&#x27;</code></div></td></tr><tr><td><code>shuffle_source</code></td><td>bool</td><td><code>true</code></td><td>A head or range view is a slice of a shuffled pointer file.<div class="options">When: <code>mode in [&#x27;head&#x27;, &#x27;range&#x27;]</code></div><div class="options">advanced</div></td></tr><tr><td><code>shuffle</code></td><td>bool</td><td><code>true</code></td><td></td></tr><tr><td><code>use</code></td><td>bool</td><td><code>true</code></td><td><div class="options">advanced</div></td></tr></tbody></table></div></details>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

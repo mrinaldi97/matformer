@@ -11,7 +11,7 @@
 #    embeddings_project dense — NOT mapped (unresolved); use the base/large sizes.
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: false
     bias: true
     training_objective: masked

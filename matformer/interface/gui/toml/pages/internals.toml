@@ -1,0 +1,199 @@
+# Internals: sockets, mounted plugins and weights of the loaded model.
+# Everything is plugin.* and param.*; the page never imports the model.
+
+[page]
+id = "internals"
+title = "Model Inspector"
+subtitle_of = "{count.sockets} sockets  ·  {count.plugins} plugins  ·  {server}"
+on_open = ["sockets", "plugins", "params"]
+
+[source.sockets]
+at = "sockets"
+rpc = "plugin.sockets"
+when_model = true
+params = { pattern = "{value.pattern}", collapse = "{value.collapse_sockets}" }
+
+[source.plugins]
+at = "plugins"
+rpc = "plugin.list"
+when_model = true
+
+[source.params]
+at = "parameters"
+rpc = "param.list"
+when_model = true
+params = { pattern = "{value.param_filter}", limit = 5000, collapse = "{value.collapse_params}" }
+on_answer = "internals_banner"
+
+[on]
+open = [
+  { handler = "watch_refresh", var = "collapse_sockets", source = "sockets" },
+  { handler = "watch_refresh", var = "collapse_params", source = "params" },
+  { handler = "plugin_sync_panels" },
+]
+
+[on.event.task_state]
+do = [{ refresh = true }, { handler = "plugin_sync_panels" }]
+
+[[view]]
+type = "label"
+id = "edit_banner"
+tone = "warn"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "button", text = "Refresh", variant = "primary", do = [{ refresh = true }, { handler = "plugin_sync_panels" }] },
+  { type = "button", text = "Attach plugin…", layout = { pad = [4, 0] }, do = [{ handler = "plugin_attach_dialog" }] },
+  { type = "button", text = "Load & mount…", variant = "ghost", layout = { pad = [4, 0] }, do = [{ dialog = "load_plugin" }] },
+  { type = "button", text = "Mount / Enable", variant = "ghost", layout = { pad = [4, 0] }, from_table = "plugins_table", enable_if = "{row.id}", tip = "Mount or re-activate selected plugin(s) onto the model graph", do = [{ handler = "plugin_batch_enable" }] },
+  { type = "button", text = "Disable", variant = "ghost", layout = { pad = [4, 0] }, from_table = "plugins_table", enable_if = "{row.id}", tip = "Detach selected plugin(s) from the model graph while keeping them ready to re-mount", do = [{ handler = "plugin_batch_disable" }] },
+  { type = "button", text = "Properties…", variant = "ghost", layout = { pad = [4, 0] }, from_table = "plugins_table", enable_if = "{row.id}", tip = "Inspect saved config, state, and parameters of selected plugin", do = [{ handler = "plugin_properties" }] },
+  { type = "button", text = "Remove", variant = "danger", layout = { pad = [4, 0] }, from_table = "plugins_table", enable_if = "{row.id}", tip = "Permanently detach/remove selected plugin(s)", do = [{ handler = "plugin_batch_remove" }] },
+  { type = "button", text = "Batch freeze…", variant = "ghost", layout = { pad = [[12, 4], 0] }, do = [{ dialog = "batch_freeze" }] },
+  { type = "button", text = "Whole Model Map…", variant = "ghost", layout = { pad = [4, 0] }, do = [{ handler = "whole_model_cluster_map" }] },
+  { type = "button", text = "Restore all weights", variant = "ghost", layout = { pad = [4, 0] }, do = [{ confirm = "Restore every edited/frozen parameter?", do = [{ rpc = "param.restore", toast = true, refresh = ["params"] }] }] },
+]
+
+[[view]]
+type = "tabs"
+id = "internals_tabs"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "box", tab = "Sockets & Plugins", fetch = ["sockets", "plugins"], children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+      { type = "label", text = "Import plugins:" },
+      { type = "entry", id = "plugin_source_uri", layout = { side = "left", stretch = "x", grow = true, pad = [6, 0] }, keys = "return", do = [{ handler = "plugin_import_source" }] },
+      { type = "button", text = "Browse…", variant = "ghost", layout = { pad = [2, 0] }, tip = "Pick a server plugin directory or .pt file (imported unmounted)", do = [{ handler = "plugin_browse_source", mode = "any" }] },
+      { type = "button", text = "Import", variant = "ghost", layout = { pad = [2, 0] }, tip = "Discover available plugins from path or loader:// URI (sae://, hf://, …) without mounting", do = [{ handler = "plugin_import_source" }] },
+    ] },
+    { type = "row", layout = { stretch = "x", pad = [0, [2, 4]] }, children = [
+      { type = "label", text = "Socket pattern:" },
+      { type = "entry", id = "pattern", default = "*", width = 30, layout = { side = "left", pad = [6, 0] }, keys = "return", do = [{ refresh = ["sockets"] }] },
+      { type = "button", text = "Filter", variant = "ghost", do = [{ refresh = ["sockets"] }] },
+      { type = "check", id = "collapse_sockets", text = "Collapse layers", default = false, layout = { pad = [8, 0] } },
+    ] },
+    { type = "paned", orient = "horizontal", layout = { stretch = "both", grow = true }, children = [
+      { type = "box", weight = 3, children = [
+        { type = "head", text = "Sockets", layout = { stretch = "x" } },
+        { type = "table", id = "sockets_table", source = "sockets", at = "sockets", columns = ["address", "mounted", "count", "owner"], height = 14, empty = "load a model first", layout = { stretch = "both", grow = true }, on_double = [{ handler = "plugin_attach_dialog" }], menu = [
+          { label = "Attach plugin here…", do = [{ handler = "plugin_attach_dialog" }] },
+          { label = "Copy socket address", do = [{ copy = "{row.address}" }] },
+        ] },
+      ] },
+      { type = "box", weight = 3, children = [
+        { type = "head", text = "Plugins", layout = { stretch = "x" } },
+        { type = "table", id = "plugins_table", source = "plugins", at = "plugins", multi = true, columns = ["id", "state", "kind", "role", "socket", "class", "origin"], height = 14, empty = "no plugins (attach, load, or import a folder / loader:// URI)", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ handler = "plugin_properties" }], menu = [
+          { label = "Mount / Enable", when = { field = "can_enable", truthy = true }, do = [{ handler = "plugin_batch_enable" }] },
+          { label = "Disable (keep available)", when = { field = "can_disable", truthy = true }, do = [{ handler = "plugin_batch_disable" }] },
+          { label = "Open plugin panel", when = { field = "has_panel", truthy = true }, do = [{ handler = "plugin_open_panel" }] },
+          { label = "Properties…", do = [{ handler = "plugin_properties" }] },
+          { sep = true },
+          { label = "Use as Classifier (early exit)", when = { field = "is_classifier", truthy = true }, do = [{ rpc = "plugin.use_classifier", params = { id = "{row.id}", early_exit = true }, toast = true, refresh = ["plugins"] }] },
+          { label = "Use as Classifier (full pass)", when = { field = "is_classifier", truthy = true }, do = [{ rpc = "plugin.use_classifier", params = { id = "{row.id}", early_exit = false }, toast = true, refresh = ["plugins"] }] },
+          { label = "Clear active classifier", when = { field = "is_classifier", truthy = true }, do = [{ rpc = "plugin.use_classifier", params = { id = "" }, toast = true, refresh = ["plugins"] }] },
+          { label = "Pack as ClassificationModel…", when = { field = "is_classifier", truthy = true }, do = [{ dialog = "pack_classifier" }] },
+          { sep = true },
+          { label = "Remove / Detach", do = [{ handler = "plugin_batch_remove" }] },
+          { sep = true },
+          { label = "Copy plugin id", do = [{ copy = "{row.id}" }] },
+          { label = "Copy socket address", do = [{ copy = "{row.socket}" }] },
+        ] },
+      ] },
+    ] },
+  ] },
+  { type = "box", tab = "Weights & Freeze", fetch = ["params"], children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "label", text = "Weight filter:" },
+      { type = "entry", id = "param_filter", default = "*", width = 26, layout = { side = "left", pad = [6, 0] }, keys = "return", do = [{ refresh = ["params"] }] },
+      { type = "button", text = "Filter", variant = "ghost", layout = { pad = [[0, 6], 0] }, do = [{ refresh = ["params"] }] },
+      { type = "check", id = "collapse_params", text = "Collapse layers", default = false, layout = { pad = [[2, 8], 0] } },
+      { type = "button", text = "Stats", variant = "ghost", layout = { pad = [2, 0] }, from_table = "params_table", enable_if = "{row.name}", do = [{ rpc = "param.stats", params = { name = "{row.name}" }, window = "Statistics — {row.name}" }] },
+      { type = "button", text = "Directions", variant = "ghost", layout = { pad = [2, 0] }, from_table = "params_table", enable_if = "{row.is_2d}", do = [{ rpc = "param.directions", params = { name = "{row.name}", k = 5 }, window = "Directions — {row.name}", error_dialog = true }] },
+      { type = "button", text = "Edit / Cluster Map…", variant = "ghost", layout = { pad = [2, 0] }, from_table = "params_table", enable_if = "{row.name}", do = [{ handler = "param_edit_channels" }] },
+      { type = "button", text = "Zero weight", variant = "danger", layout = { pad = [2, 0] }, from_table = "params_table", enable_if = "{row.name}", do = [{ confirm = "Zero ALL channels of '{row.name}'?", do = [{ rpc = "param.zero_all", params = { name = "{row.name}" }, toast = true, refresh = ["params"] }] }] },
+      { type = "button", text = "Scale…", variant = "ghost", layout = { pad = [2, 0] }, from_table = "params_table", enable_if = "{row.name}", do = [{ dialog = "scale_param" }] },
+      { type = "button", text = "Ablate top dir", variant = "ghost", layout = { pad = [2, 0] }, from_table = "params_table", enable_if = "{row.is_2d}", do = [{ rpc = "param.ablate_top", params = { name = "{row.name}", k = 1, side = "in" }, toast = true, error_dialog = true, refresh = ["params"] }] },
+      { type = "button", text = "Freeze", variant = "ghost", layout = { pad = [2, 0] }, from_table = "params_table", enable_if = "{row.name}", do = [{ rpc = "param.freeze", params = { name = "{row.name}" }, toast = true, refresh = ["params"] }] },
+      { type = "button", text = "Restore", variant = "ghost", layout = { pad = [2, 0] }, from_table = "params_table", enable_if = "{row.name}", do = [{ rpc = "param.restore", params = { name = "{row.name}" }, toast = true, refresh = ["params"] }] },
+    ] },
+    { type = "table", id = "params_table", source = "params", at = "parameters", columns = ["name", "shape", "dtype", "norm", "requires_grad", "edited"], cells = { shape = "{row.shape:join(x)}", dtype = "{row.dtype:trim(torch.)}", norm = "{row.norm:round(4)}", requires_grad = "{row.requires_grad:yesno}", edited = "{row.edited:g}" }, height = 16, empty = "no weight matches", layout = { stretch = "both", grow = true, pad = [0, 4] }, on_double = [{ handler = "param_edit_channels" }], menu = [
+      { label = "Edit / Cluster Map…", do = [{ handler = "param_edit_channels" }] },
+      { label = "Statistics", do = [{ rpc = "param.stats", params = { name = "{row.name}" }, window = "Statistics — {row.name}" }] },
+      { label = "Top 5 singular directions", when = { field = "is_2d", truthy = true }, do = [{ rpc = "param.directions", params = { name = "{row.name}", k = 5 }, window = "Directions — {row.name}", error_dialog = true }] },
+      { sep = true },
+      { label = "Zero entire weight", do = [{ confirm = "Zero ALL channels of '{row.name}'?", do = [{ rpc = "param.zero_all", params = { name = "{row.name}" }, toast = true, refresh = ["params"] }] }] },
+      { label = "Scale weight…", do = [{ dialog = "scale_param" }] },
+      { label = "Ablate top singular direction", when = { field = "is_2d", truthy = true }, do = [{ rpc = "param.ablate_top", params = { name = "{row.name}", k = 1, side = "in" }, toast = true, error_dialog = true, refresh = ["params"] }] },
+      { sep = true },
+      { label = "Freeze parameter", do = [{ rpc = "param.freeze", params = { name = "{row.name}" }, toast = true, refresh = ["params"] }] },
+      { label = "Restore weight", do = [{ rpc = "param.restore", params = { name = "{row.name}" }, toast = true, refresh = ["params"] }] },
+      { sep = true },
+      { label = "Copy parameter name", do = [{ copy = "{row.name}" }] },
+    ] },
+  ] },
+  { type = "box", tab = "Plugin Panels", shown = [{ handler = "plugin_sync_panels" }], children = [
+    { type = "panel_slot", id = "plugin_panels", rpc = "plugin.gui_panels", slot = "all", menu_label = "Panels ▾", refresh_label = "Refresh panels", empty_label = "Mount a plugin with a UI panel (e.g. Steering, SAE) or toggle one from Panels ▾.", layout = { stretch = "both", grow = true } },
+  ] },
+]
+
+[dialog.load_plugin]
+title = "Load plugin (Probe / SAE / .pt)"
+accept = "Load & mount"
+min_width = 740
+explicit = true
+fetch = [
+  { rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "targets" },
+]
+fields = [
+  { name = "path", label = "Path or sae:// URI", kind = "path" },
+  { name = "targets", label = "Override target sockets (optional)", kind = "dual_list", height = 7, left_title = "Model sockets", right_title = "Override sockets" },
+  { name = "name", label = "Name override (optional)", kind = "text" },
+  { name = "activate_classifier", label = "Activate as classification head", kind = "bool", default = false },
+  { name = "early_exit", label = "Early exit at probe layer", kind = "bool", default = true },
+]
+require = [ "path" ]
+do = [
+  { rpc = "plugin.load", params = { path = "{answers.path}", targets = "{answers.targets}", name = "{answers.name}", activate_classifier = "{answers.activate_classifier}", early_exit = "{answers.early_exit}" }, toast = "plugin loaded", refresh = ["plugins", "sockets", "params"] },
+  { handler = "plugin_sync_panels" },
+]
+
+[dialog.pack_classifier]
+title = "Pack as Standalone ClassificationModel ({row.id})"
+accept = "Pack & Save .ckpt"
+min_width = 560
+explicit = true
+fields = [
+  { name = "output", label = "Output .ckpt path (server)", kind = "path" },
+  { name = "truncate_layers", label = "Truncate transformer layers past probe", kind = "bool", default = true },
+]
+require = [ "output" ]
+do = [ { rpc = "plugin.pack_classifier", params = { id = "{row.id}", output = "{answers.output}", truncate_layers = "{answers.truncate_layers}" }, toast = true } ]
+
+[dialog.batch_freeze]
+title = "Batch freeze / unfreeze parameters"
+accept = "Apply"
+min_width = 780
+explicit = true
+fetch = [
+  { rpc = "param.list", params = { pattern = "*", limit = 1000 }, at = "parameters", value_key = "name", into_field = "names" },
+]
+fields = [
+  { name = "names", label = "Parameters", kind = "dual_list", height = 11, left_title = "Model weights", right_title = "Target weights" },
+  { name = "unfreeze", label = "Restore / unfreeze instead of freezing", kind = "bool", default = false },
+]
+require = [ "names" ]
+do = [ { rpc = "param.freeze_many", params = { names = "{answers.names}", unfreeze = "{answers.unfreeze}" }, toast = true, refresh = ["params"] } ]
+
+[dialog.scale_param]
+title = "Scale weight ({row.name})"
+accept = "Scale"
+min_width = 420
+explicit = true
+fields = [
+  { name = "scale", label = "Scale factor (0 = zero-ablate)", kind = "float", default = 0.0 },
+  { name = "freeze_grad", label = "Freeze gradient after edit", kind = "bool", default = true },
+]
+do = [ { rpc = "param.set_all", params = { name = "{row.name}", scale = "{answers.scale}", freeze_grad = "{answers.freeze_grad}" }, toast = true, refresh = ["params"] } ]

@@ -3,65 +3,135 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checkpointing · Matformer</title>
+<title>CheckpointManager · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section" open><summary>Training</summary><ul><li><a href="wrapper.html">MatformerWrapper</a></li><li><a href="trainer.html">MatformerTrainer</a></li><li><a href="learning-signals.html">Learning signals</a></li><li><a href="logger.html">Logging</a></li><li><a href="control.html">Control</a></li><li><a href="analysis.html">Model and activation analysis</a></li><li><a class="current" href="checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="learning-signals.html">Learning signals</a></li><li><a class="nav-link current" href="checkpointing.html" aria-current="page">CheckpointManager</a></li><li><a class="nav-link" href="logger.html">Logging</a></li><li><a class="nav-link" href="control.html">Live training control</a></li><li><a class="nav-link" href="analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Training <span class="sep">/</span> Checkpointing</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/training/ckpt_manager.py.html"><code>matformer/training/ckpt_manager.py</code></a> <a href="../file/matformer/dataclasses/checkpoint_dataclasses.py.html"><code>matformer/dataclasses/checkpoint_dataclasses.py</code></a> <a href="../file/matformer/loading/matformer_holder.py.html"><code>matformer/loading/matformer_holder.py</code></a></div>
-<h1 id="checkpointing">Checkpointing<a class="headerlink" href="#checkpointing" title="Permanent link"></a></h1>
-<p>A Matformer checkpoint is a <code>.ckpt</code> file with the stable state dict, the optimizer and scheduler states, the datamodule state, the step, the epoch and the configuration. A run can resume from it, and a new run can start from its weights with the states reset.</p>
-<h2 id="naming">Naming<a class="headerlink" href="#naming" title="Permanent link"></a></h2>
-<p><code>CheckpointDirectoryManager</code> writes:</p>
-<div class="highlight"><pre><span></span><code>{save_dir}/{checkpoint_name}_v{version}_s{step}.ckpt
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Training</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">CheckpointManager</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/training/ckpt_manager.py.html"><code>matformer/training/ckpt_manager.py</code></a></div>
+    
+<a id="top"></a><h1 id="the-checkpointmanager">The CheckpointManager<a class="headerlink" href="#the-checkpointmanager" title="Permanent link"></a></h1>
+<p>By default, the <a href="trainer.html">MatformerTrainer</a> uses the <a href="checkpointing.html">CheckpointManager</a> (<code>CheckpointDirectoryManager</code>) to organize the checkpoints saved during the training process.
+CheckpointManager saves everything under <code>$MATFORMER_ASSETS/checkpoints</code> (the <code>"checkpoints"</code> area of <a href="../intro/preferences.html">MatformerAssets</a>, falling back to <code>./checkpoints</code> when assets are not configured, or to an explicit <code>training.save_dir</code>).
+This class has a clean, predictable structure designed to keep the filesystem tidy even when many projects, runs, and sweeps are executed.
+It enforces a machine-readable layout, ensuring seamless integration with the rest of the framework, including the CLI and the GUI.</p>
+<h2 id="folder-hierarchy-versioning-and-sweep-isolation"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Folder hierarchy, versioning, and sweep isolation<a class="headerlink" href="#folder-hierarchy-versioning-and-sweep-isolation" title="Permanent link"></a></h2>
+<p>Every training run is organized by <strong>project</strong>, <strong>run name</strong>, optional <strong>sweep</strong>, and <strong>version</strong> (<code>v1</code>, <code>v2</code>, ...). Each checkpoint encodes its model name, version, and training step in the filename, and its companion plugins folder sits right alongside it inside the same version directory:</p>
+<div class="highlight"><pre><span></span><code>$MATFORMER_ASSETS/checkpoints/
+├── matformer_resume.csv                                       
+└── my_project/
+    └── my_run/
+        ├── matformer_resume.csv                               
+        ├── v1/
+        │   ├── my_model_v_1_s_1000.ckpt                       # Version 1, step 1000
+        │   ├── my_model_v_1_s_1000_plugins/                   # Companion plugin states (*.pt), if any
+        │   └── my_model_v_1_s_2000.ckpt
+        ├── v2/
+        │   └── my_model_v_2_s_500.ckpt                        # New version (e.g. restarted or branched)
+        └── sweeps/
+            └── lr_1e-4/                                       # Sweep folder
+                ├── matformer_resume.csv                       # Sweep-specific resume log
+                └── v1/
+                    ├── my_model_v_1_s_1000.ckpt
+                    └── my_model_v_1_s_1000_plugins/
 </code></pre></div>
 
-<p>A resumed run keeps its version and adds steps. <code>start_from_scratch</code>, <code>start_from_step</code> and an explicit checkpoint start a new version. <code>matformer_resume.csv</code> records each saved checkpoint. Plugin checkpoints are written to <code>{name}_v{version}_s{step}_plugins/</code>.</p>
-<h2 id="start-mode">Start mode<a class="headerlink" href="#start-mode" title="Permanent link"></a></h2>
-<p><code>decide_checkpoint(checkpoint, start_from_scratch, start_from_step)</code> returns <code>(load_path, step, reason)</code>:</p>
+<p>The core principle behind the manager is <strong>non-destructive versioning</strong>. Resuming a normal run picks up from the highest step of the current version. Starting from scratch, branching from an earlier step, or loading an explicit external checkpoint automatically <strong>advances the version</strong> (<code>v1</code> → <code>v2</code>) so earlier history is never overwritten.</p>
+<p>When <code>project_name</code>, <code>run_name</code>, or <code>sweep</code> are omitted (or when inspecting legacy flat folders), the manager degrades gracefully and remains fully backward-compatible.</p>
+<h2 id="quick-retrieval-of-the-latest-checkpoint"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Quick retrieval of the latest checkpoint<a class="headerlink" href="#quick-retrieval-of-the-latest-checkpoint" title="Permanent link"></a></h2>
+<p>Because the directory layout is nested, <code>CheckpointDirectoryManager</code> provides syntactic sugar to grab the latest checkpoint without assembling paths by hand:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.training.ckpt_manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointDirectoryManager</span><span class="p">,</span> <span class="n">latest_checkpoint</span>
+
+<span class="c1"># By project and run name (defaults to $MATFORMER_ASSETS/checkpoints)</span>
+<span class="n">path</span> <span class="o">=</span> <span class="n">CheckpointDirectoryManager</span><span class="o">.</span><span class="n">latest</span><span class="p">(</span><span class="s2">&quot;my_project&quot;</span><span class="p">,</span> <span class="s2">&quot;my_run&quot;</span><span class="p">)</span>
+
+<span class="c1"># Slash shorthand (supports optional sweep and/or version)</span>
+<span class="n">path</span> <span class="o">=</span> <span class="n">latest_checkpoint</span><span class="p">(</span><span class="s2">&quot;my_project/my_run&quot;</span><span class="p">)</span>
+<span class="n">path</span> <span class="o">=</span> <span class="n">latest_checkpoint</span><span class="p">(</span><span class="s2">&quot;my_project/my_run/lr_1e-4&quot;</span><span class="p">)</span>
+<span class="n">path</span> <span class="o">=</span> <span class="n">latest_checkpoint</span><span class="p">(</span><span class="s2">&quot;my_project/my_run/v2&quot;</span><span class="p">)</span>
+
+<span class="c1"># URI form (also accepted by make_holder(), trainer checkpoint=, and CLI/RPC commands)</span>
+<span class="n">path</span> <span class="o">=</span> <span class="n">CheckpointDirectoryManager</span><span class="o">.</span><span class="n">resolve_uri</span><span class="p">(</span><span class="s2">&quot;latest://my_project/my_run&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>An instance of <code>CheckpointDirectoryManager</code> also exposes <code>mgr.latest_checkpoint(version=...)</code> to return the most recent <code>.ckpt</code> for that manager.</p>
+<h2 id="starting-a-run-decide_checkpoint"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Starting a run: <code>decide_checkpoint</code><a class="headerlink" href="#starting-a-run-decide_checkpoint" title="Permanent link"></a></h2>
+<p>The most important method during training initialization is <a href="../file/matformer/training/ckpt_manager.py.html">decide_checkpoint()</a>. Given the run's configuration, it figures out what weights to load, updates the version if needed, and returns <code>(load_path, step, reason)</code>:</p>
 <ul>
-<li><code>checkpoint</code>: an explicit <code>.ckpt</code>. The run continues its state in a new version. To fine-tune, set <code>what_to_reset</code> to <code>optimizer,lr_scheduler,datamodule,steps</code>.</li>
-<li><code>start_from_scratch</code>: a new version with nothing loaded.</li>
-<li><code>start_from_step</code>: the closest checkpoint at or after that step in the current version, then a new version.</li>
-<li>otherwise: the latest checkpoint of the current version, or scratch if none exists.</li>
+<li><strong>Default (resume):</strong> Loads the latest step of the current version, or starts fresh if no checkpoints exist yet.</li>
+<li><strong><code>start_from_scratch=True</code>:</strong> Advances to a new version (<code>v{N+1}</code>) and returns <code>None</code> so nothing is loaded.</li>
+<li><strong><code>start_from_step=N</code>:</strong> Finds the closest checkpoint at or above step <code>N</code> in the current version, then advances the version so the new branch does not overwrite the old one.</li>
+<li><strong><code>checkpoint="..."</code>:</strong> Resolves an explicit <code>.ckpt</code> file, a checkpoint directory's latest file, or a <code>latest://project/run</code> URI, and advances the version.</li>
 </ul>
-<h2 id="checkpoint-section">Checkpoint section<a class="headerlink" href="#checkpoint-section" title="Permanent link"></a></h2>
-<p>A config can name the model to load:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">checkpoint</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">finale</span>
-<span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;$CHECKPOINT_ASSETS/FINALE_32768.ckpt&quot;</span>
-</code></pre></div>
-
-<p>A checkpoint entry can represent a series:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">checkpoint</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">probes</span>
-<span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;$CHECKPOINT_ASSETS/sequence_classification/ironita&quot;</span>
-<span class="w">    </span><span class="nt">every_n_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">donors</span>
-<span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;$CHECKPOINT_ASSETS/a.ckpt</span><span class="nv"> </span><span class="s">|</span><span class="nv"> </span><span class="s">$CHECKPOINT_ASSETS/b.ckpt&quot;</span>
-</code></pre></div>
-
-<p>A folder is read as a checkpoint series, a path with top-level pipes is a sweep dimension, and the two combine. <code>CheckpointDirectoryManager.select</code> implements the selection: <code>model_name</code> selects one run, <code>every_n_steps</code> selects steps that are a multiple of it, <code>versions</code> selects versions, and <code>last</code> keeps the N newest. A location without Matformer checkpoints is returned unchanged, so a HuggingFace repo or a loose folder still works.</p>
-<h2 id="saving">Saving<a class="headerlink" href="#saving" title="Permanent link"></a></h2>
-<p><code>MatformerTrainer.save(step, epoch, what)</code> writes periodic and final checkpoints. <code>what</code> is <code>model</code>, <code>plugins</code> or <code>both</code>. <code>save_what</code> controls periodic saves, and <code>run()</code> controls the final save. The checkpoint is written to a <code>.tmp</code> file and renamed on rank 0 after a barrier.</p>
-<h2 id="resuming">Resuming<a class="headerlink" href="#resuming" title="Permanent link"></a></h2>
-<p><code>_setup_checkpoint</code> creates a <code>MatformerCheckpointHolder</code> for a Matformer checkpoint or the appropriate holder for a base model. <code>_restore_states</code> restores the optimizer, the scheduler, the datamodule, the step and the epoch. <code>what_to_reset</code> lists the parts that are not restored.</p>
-<p>The holder is described in <a href="../loading/checkpoint-holder.html">CheckpointHolder</a>.</p>  </main>
+<p>During training, <a href="trainer.html">MatformerTrainer</a> calls <a href="../file/matformer/training/ckpt_manager.py.html">return_save_path(step)</a> for the model checkpoint, <a href="../file/matformer/training/ckpt_manager.py.html">plugins_dir(step)</a> for the co-located plugins folder inside <code>v{version}/</code>, and <a href="../file/matformer/training/ckpt_manager.py.html">mark_saved(step, path)</a> (on rank 0) to append the entry to <code>matformer_resume.csv</code>.</p>
+<h2 id="inspecting-selecting-and-exporting"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Inspecting, selecting, and exporting<a class="headerlink" href="#inspecting-selecting-and-exporting" title="Permanent link"></a></h2>
+<p>Because the directory layout is strictly machine-readable, <code>CheckpointDirectoryManager</code> provides class-level utilities used by evaluation scripts, the CLI, and the GUI—without needing to instantiate a trainer:</p>
+<ul>
+<li><a href="../file/matformer/training/ckpt_manager.py.html">inspect(location, project=..., run_name=..., model_name=..., sweep=...)</a>: Walks a checkpoint tree and returns projects, runs, models, sweeps, versions, file sizes, co-located plugin folders, and the resume log.</li>
+<li><a href="../file/matformer/training/ckpt_manager.py.html">resolve_checkpoint(location, project=..., run_name=..., version=..., step=...)</a>: Resolves a single checkpoint path, defaulting to the latest version and step.</li>
+<li><a href="../file/matformer/training/ckpt_manager.py.html">select(location, project=..., run_name=..., every_n_steps=..., last=...)</a>: Filters a list of checkpoints for batch evaluation (for example, every 1,000 steps or the last 3 saves).</li>
+<li><a href="../file/matformer/training/ckpt_manager.py.html">export_checkpoint(ckpt_path, out_path)</a>: Converts a training checkpoint into a standalone <code>.ckpt</code> (stripping optimizer, scheduler, and datamodule state by default), a weights-only <code>.pt</code> file, or <code>.safetensors</code>.</li>
+</ul>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#folder-hierarchy-versioning-and-sweep-isolation">Folder hierarchy, versioning, and sweep isolation</a></li><li><a href="#quick-retrieval-of-the-latest-checkpoint">Quick retrieval of the latest checkpoint</a></li><li><a href="#starting-a-run-decide_checkpoint">Starting a run: decide_checkpoint</a></li><li><a href="#inspecting-selecting-and-exporting">Inspecting, selecting, and exporting</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

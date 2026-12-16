@@ -1,5 +1,6 @@
 ---
 title: Model and activation analysis
+short_description: Inspect weight spectra, activation distributions, gradients, module diagnostics, and component timings.
 sources:
   - matformer/tasks/analysis.py
   - matformer/utils/tensor_stats.py
@@ -7,148 +8,77 @@ sources:
 ---
 # Model and activation analysis
 
-Two analysis tasks describe a model without changing the training loop. They are ordinary
-[[tasks/index | tasks]]: their summaries go to the run database, their scalar values become
-metrics, and they can run standalone, inside `validation`, or on demand through the
-[[training/control | control channel]].
+When a training run diverges, stalls, or starts producing NaNs, a scalar loss curve rarely tells you *where* inside the network things went wrong. Matformer includes two built-in [[tasks/index | analysis tasks]], [[registry:task.static_model_analysis | `static_model_analysis`]] and [[registry:task.activation_analysis | `activation_analysis`]], that can be run standalone on a checkpoint, scheduled periodically as `validation:` entries, or triggered on demand in the middle of a training run without altering the training loop.
 
-## One definition of tensor statistics
+## Shared tensor statistics
 
-`matformer.utils.tensor_stats.compute_tensor_stats(tensor)` is the single implementation. The
-same dictionary is returned by `TensorDC.stats()`, by `ParameterEditor.stats(name)`, and by both
-analysis tasks.
+Both analysis tasks, `TensorDC.stats()`, and `ParameterEditor.stats(name)` share a single implementation: [[file:matformer/utils/tensor_stats.py:compute_tensor_stats | compute_tensor_stats(tensor)]]. Across multiple batches or parameter groups, [[file:matformer/utils/tensor_stats.py:RunningStats | RunningStats]] combines per-tensor dictionaries using weighted means, combined standard deviations, and exact min/max tracking while safely skipping non-finite values so one corrupted tensor does not poison the aggregate.
+
+The statistics cover seven groups:
 
 | Group | Fields |
 |-------|--------|
-| distribution | `mean`, `var`, `std`, `skewness`, `kurtosis`, `min`, `max`, quantiles |
-| magnitude | `abs_mean`, `abs_max`, `rms`, `l1_norm`, `l2_norm` |
-| sparsity | `zero_fraction`, `sparsity_1e-6`, `sparsity_1e-3` |
-| outliers | `outlier_threshold`, `outlier_fraction`, `max_abs_z`, `outlier_vectors` |
-| per-token geometry | `vector_norm_mean/std/min/max`, `vector_norm_p50/p90/p99`, `vector_max_abs_mean/max`, `top1/top2/top5/top10_share` |
-| spectrum (2-D) | `frobenius`, `nuclear_norm`, `spectral_norm`, `stable_rank`, `effective_rank`, `effective_rank_centered`, `condition_number` |
-| health | `shape`, `numel`, `nonfinite`, `nonfinite_fraction` |
+| Distribution | `mean`, `var`, `std`, `skewness`, `kurtosis`, `min`, `max`, quantiles (`1%`, `50%`, `99%`, sampled safely on huge tensors) |
+| Magnitude | `abs_mean`, `abs_max`, `rms`, `l1_norm`, `l2_norm` |
+| Sparsity | `zero_fraction`, `sparsity_1e-6`, `sparsity_1e-3` |
+| Outliers | `outlier_threshold`, `outlier_fraction`, `max_abs_z`, `outlier_vectors` (controlled by `outlier_sigma`, default `6.0`) |
+| Per-token geometry | `vector_norm_mean/std/min/max`, `vector_norm_p50/p90/p99`, `vector_max_abs_mean/max`, `top1/top2/top5/top10_share` |
+| Spectrum (2-D) | `frobenius`, `nuclear_norm`, `spectral_norm`, `stable_rank`, `effective_rank`, `effective_rank_centered`, `condition_number` |
+| Health | `shape`, `numel`, `nonfinite`, `nonfinite_fraction` |
 
-Spectral statistics run only when asked: `spectral="auto"` allows them below four million
-elements, `"always"` and `"never"` are explicit. Activations and gradients normally pass
-`spectral="never"`.
+Computing singular values on gigantic embedding tables or every activation batch can be expensive, so the `spectral` option accepts `"auto"` (compute SVD only below the configured element threshold, the default for weights), `"always"`, or `"never"` (the default for activations).
 
-`TensorDC.stats()` excludes padding by default, because a pad token is not a measurement of the
-model. Pass `include_padding=True` when the padding path itself is the suspect.
+## `static_model_analysis`
 
-`RunningStats` combines per-batch dictionaries into a dataset summary: weighted means, combined
-standard deviations, exact minima/maxima, and no memory of the batches.
-
-## static_model_analysis
+[[registry:task.static_model_analysis | `static_model_analysis`]] inspects the model's weights directly without running a forward pass (`requires_data = False`), making it very cheap to schedule as a periodic weight-health check during training:
 
 ```yaml
 task:
   - name: weights
     type: static_model_analysis
     per_parameter: true
-    gradients: true       # include parameter.grad when it exists
+    gradients: true       # also summarize parameter.grad when present
     spectral: auto
+    include: []           # optional fnmatch globs on stable parameter names
+    exclude: []
+    families: []          # optional filter: attention, mlp, norm, embedding, head, other
 ```
 
-For every stable parameter it logs the full statistics, its layer, family (`attention`, `mlp`,
-`norm`, `embedding`, `head`, `other`), dtype, shape and whether it is trainable. The summary also
-contains model, family and layer totals in elements and bytes, trainable/frozen counts, plus
-aggregate statistics per family, per layer and for the whole model. `gradients: true` adds the same description of the gradients currently
-attached to the parameters, which is how a validation step can see gradient flow without keeping
-a gradient history.
+Every parameter is addressed by its [[components/matformer-module#parameterrenamer | stable name]] and tagged with its layer index and architectural family (`attention`, `mlp`, `norm`, `embedding`, `head`, `other`). The summary reports model-, family-, and layer-level parameter/byte totals (trainable vs. frozen) alongside aggregated and optional per-parameter `weights/*` and `gradients/*` statistics.
 
-The task needs no dataset (`requires_data = False`), so it can be the first entry of a validation
-group even when the model has no test set.
+## `activation_analysis`
 
-## activation_analysis
+[[registry:task.activation_analysis | `activation_analysis`]] runs a dataset (or interactive prompts) through the model and traces the output of every socket-holding module, automatically excluding padding tokens:
 
 ```yaml
 task:
   - name: activations
     type: activation_analysis
     ref_data: test
-    learning_signal: null     # null mirrors the model's own selector
+    learning_signal: null     # null mirrors the model's own learning_signal_selector
     gradients: true
     outlier_sigma: 6.0
+    record_outliers: true     # log individual outlier tokens (with decoded text)
     spectral: never
     module_logs: true
-    profile: true             # component timing
+    profile: true             # component-level timing and CUDA memory
 ```
 
-For every module that emits a `TensorDC` (the embedding head, every transformer block, and any
-specialised socket-bearing module) the task records the same statistics of the output, padding
-excluded. Per-token geometry is therefore present without storing a row per token: vector norms,
-their quantiles, outlier counts and energy concentration.
+Three features make it especially useful during live training:
 
-`record_outliers: true` adds the most extreme tokens (per module) to the summary under
-`outliers`, with the flat token index, the decoded text, the vector norm and the maximum absolute
-activation. This is the quickest RPC answer to "which token in this dataset blows up?", and it
-works without a logger because the list is part of the returned summary.
-
-When `gradients` is true the task builds the learning-signal loss on its own batch and calls
-`torch.autograd.grad`, which returns gradients *without touching the training gradients*. A
-mid-training trigger can therefore never corrupt an accumulation window. Aggregate and
-per-parameter gradient statistics are logged under `gradients/...`.
-
-On a `VirtualModel` the task consumes the replayed activations directly: no hooks and no
-gradients are needed, and every databank address becomes an activation name.
-
-### Module-specific diagnostics
-
-A module can implement `_log()` and return the numbers that only make sense for its
-architecture. `MultiHeadAttention` reports head geometry, sliding window, ALiBi/RoPE choice,
-QKV/clamp saturation and gate statistics; the FLA mixers report their recurrent architecture and
-input/output magnitudes. `MatformerModelWrapper` remembers every such module once
-(`refresh_diagnostics`) and `collect_module_diagnostics()` asks them all, so the task never loops
-over the module tree and a new mixer only has to add `_log()`.
+* **Non-destructive gradient inspection**: when `gradients: true`, it differentiates the learning-signal loss via `torch.autograd.grad`, computing global and per-parameter gradient norms and statistics without touching the trainer's live `.grad` buffers.
+* **Outlier token tracking**: with `record_outliers: true` (or in interactive mode), any token whose activation norm exceeds `mean + outlier_sigma * std` is recorded with its module name, token index, norm, max-abs value, and decoded text.
+* **Module-specific diagnostics (`_log()`)**: any module, for example, a recurrent sequence mixer tracking gate saturation or decay rates, can implement a `_log()` method. With `module_logs: true`, the wrapper turns on `module._diagnostics` for the duration of the task and aggregates the returned metrics under `diagnostics/*`.
 
 ### Component profiling
 
-With `profile: true`, `ComponentProfiler` attaches forward hooks for the duration of the task and
-groups calls by component: embedding, attention, MLP, norm, head, block. The summary reports
-calls, seconds, fraction of the run, mean/max milliseconds and, on CUDA, allocator deltas.
-The summary also contains the task-level allocator start/end/peak and the peak growth, which is
-the quick check for "is anything eating memory during this task?". No `timeit` is placed in model
-code, and an ordinary training pass pays nothing because the hooks exist only while a profiler is
-running.
+When `profile: true`, [[file:matformer/utils/profiling.py:ComponentProfiler | ComponentProfiler]] attaches lightweight forward hooks for the duration of the task only (zero overhead during normal training), groups calls by architectural component (`embedding`, `attention`, `mlp`, `norm`, `head`, `block`), and reports wall time / CUDA event time (`seconds`, `fraction`, `mean_ms`, `max_ms`) and CUDA allocator deltas under `profile/*`. Set `profile_per_module: true` if you need per-layer granularity.
 
-## Batch-size probe from RPC
+## Running an analysis mid-training
 
-The trainer's memory probe is reachable without opening a shell:
+Both tasks write their results through the standard [[training/logger | MatformerLogger]] into the same `RunDB` `task_runs` / `task_summaries` tables as any validation task. Even if you did not declare them in your training YAML, [[training/control | Control]] lets you trigger either one on a live training job without interrupting or restarting it:
 
-```
-train.probeOptions                                  # the knobs and their defaults
-train.probe {"config": ["run.yaml"], "probe": {"fill": 0.9, "steps": 3}}
-memory.reports {"root": "/tmp/my_run"}              # all reports under one folder
-memory.report {"path": "/tmp/my_run/logs/run_v1/memory_probe.json"}
-```
-
-`train.probe` queues the same job `train.start` would, but with `probe` set and no training.
-The report contains every attempted row count and its peak, the safe batch size and the measured
-tokens/s/MFU. `apply: true` trains at the measured size in the same job.
-
-## Reading the result
-
-The summary is stored in `task_summaries` and every scalar is also a row in `metrics`, so the
-same numbers are available as a table, as a plot, and through RPC:
-
-```
-runs.tasks    {"run": "project/run"}                  # executions and their summaries
-runs.metrics  {"run": "project/run", "keys": ["activation_analysis/activations/.../mean"]}
-
-For a run whose database is outside the server's configured roots (for example a test in /tmp),
-pass the file explicitly: `runs.list {"db": "/tmp/run.db"}`, `runs.get {"run": "p/r",
-"db": "/tmp/run.db"}`. `memory.reports {"root": "/tmp/run"}` works the same way for probes.
-```
-
-## Triggering an analysis mid-training
-
-No restart is needed. The control channel accepts a task that was never declared:
-
-```
+```text
 train.task  {"id": "<job>", "type": "activation_analysis", "name": "extra",
              "fields": {"ref_data": "test", "profile": true}}
 ```
-
-The task opens its own `task_runs` row at the current step, writes into the same database, and
-the training continues. If the ad-hoc task raises, the trainer logs the failure in
-`control_result.json` and keeps training.

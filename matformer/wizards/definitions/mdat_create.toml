@@ -1,8 +1,9 @@
 id = "mdat_create"
 title = "Create an MDAT container"
 description = "Create the container that will link datasets and hold the views used for training."
-category = "Data"
+category = "MDAT"
 order = 10
+includes = ["_fragments/mdat_plan.toml"]
 
 [[steps]]
 id = "container"
@@ -38,4 +39,4 @@ container = "${container}"
 open = false
 [[action.commands]]
 cmd = "create"
-args = { path = "${container}", dsmap_bits = "${dsmap_bits}", modalities = ["${modalities}"] }
+args = { path = "${container}", dsmap_bits = "${dsmap_bits}", modalities = "${modalities | list}" }

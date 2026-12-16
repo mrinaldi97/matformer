@@ -1,46 +1,43 @@
 ---
 title: The cache
+short_description: What is the CachedStuff object that each neural model has access to. Definitions of additional Logs and Loss functions.
 sources:
   - matformer/utils/matformer_cache.py
-  - matformer/utils/kv_cache.py
 category_docs: [activation_store]
 ---
-# The cache
+# The cache (CachedStuff)
 
-`CachedStuff` is the object every model and plugin receives as `cache`. It stores precomputed masks, ALiBi biases and rotary tables, so they are not rebuilt at every layer and every step.
+Every model and [[components/plugins | plugins]] inside Matformer receive a [[file:matformer/utils/matformer_cache.py:CachedStuff | CachedStuff]] object as cache. "Stuff" in its name is to note that it is an object designed to hold arbitrary things, but in an organised manner, either to avoid wasteful recomputations or to transmit information between different components of the framework, as a sort of global variables holder.
+It is created by default at the highest possible level of the model; the function [[file:matformer/utils/matformer_cache.py:ensure_cache | ensure_cache(cache)]] builds one if a caller forgot.
+If you are [[tutorials/write-a-plugin | writing a plugin]] for Matformer, be sure to read this documentation page because being the cache accessible to the plugins means that it is possible to extend a lot what a plugin does without having to hack or monkey-patch the framework.
 
-It is better to create one at the highest possible level of the model. The wrapper creates one in `MatformerModelWrapper.__init__`, the trainer passes it through, and `ensure_cache(cache)` builds one if a caller forgot. When a model is constructed without a cache you get a warning, not an error.
+## What it is contained inside
 
-## What it holds
+### cache.storage
+
+It is the most free, but also disorganized, object: it is just a shared dictionary, writable and readable from any component, such as plugins or [[training/learning-signals | learning signals]]. For this reason, it is important to use it very wisely and, if during the development you realizing you are relying too much on it (expecially if it turns out to be used for too many scenarios), ask to yourself if perhaps a new structured object directly in the cache's top level should be created.
+
+### cache.additional_losses
+
+A list that contains [[file:matformer/utils/matformer_cache.py:AdditionalLoss | AdditionalLoss]] objects. It is very useful to add auxiliary loss to the model, for example MoE or SAEs additional losses. It is indeed read by the [[MatformerWrapper]] at each training step: the loss they carries is summed to the main loss coming from the [[training/learning-signals | learning signal]] and, by default, they log each of them as `train/<name>` and their sum as `train/aux_loss`. After the MatformerWrapper uses them, the list is cleared.
+
+### cache.additional_logs
+
+A simple `name -> value` dictionary for numbers worth logging that are not part of the objective, logged each as `train/<name>`.
+
+### Default table
 
 | Attribute | Contents |
 |-----------|----------|
 | `slope_cache` | ALiBi slopes, keyed by head count, device and dtype |
 | `bias_cache` | ALiBi bias matrices, keyed by length, head count, device and dtype |
-| `mask_cache` | FlexAttention block masks, keyed by shape and mask options |
-| `rotary_emb_cache` | `cos`/`sin` tables for RoPE, including YaRN and Llama-3 scaling |
+| `mask_cache` | FlexAttention block masks, keyed by shape and mask options (in deprecation) |
+| `rotary_emb_cache` | `cos`/`sin` tables for [[registry:positional_encoding.rope | RoPE]], including YaRN and Llama-3 scaling |
 | `cu_seqlens_cache` | `cu_seqlens` as a Python list, with at most one device sync per tensor |
 | `storage` | free-form dictionary shared by plugins and learning signals |
-| `layer_states` | per-layer sequential state, for recurrent mixers |
-| `kv_layers` | what each attention layer says a cached step needs |
+| `additional_losses` | named losses a component wants added to the step, summed and logged by the wrapper |
+| `additional_logs` | named numbers a component measured, logged by the wrapper and dropped |
+| `layer_states` | per-layer sequential state, for recurrent mixers (WIP)|
+| `kv_layers` | what each attention layer says a cached step needs (WIP) |
 
-The methods are the stable interface: `get_alibi_bias`, `get_alibi_slopes`, `get_flex_blockmask`, `get_rotary_cos_sin`, `get_cu_seqlens_cpu`, `clear_cache`, `get_cache_size`. They are called by the registry implementations; you normally do not call them directly.
 
-## The storage dictionary
-
-`cache.storage` is a shared dictionary for plugins and learning signals. A probe writes under `probe_outputs`; the training step reads `aux_losses` (for example a MoE router loss). There is no schema.
-
-Two keys are special to the framework:
-
-* `aux_losses`: a list of tensors. The wrapper sums them into the total training loss and logs them separately as `train/aux_loss`.
-* `probe_outputs`: a dictionary from socket address (with `@n` for the n-th visit in a looped model) to the probe's logits. `MultiProbeClassifier` and `VirtualModel` return it.
-
-## The KV cache
-
-The paged KV cache used by generation is also owned by `CachedStuff`. A mixer registers what it needs with `register_kv_layer(layer_idx, num_kv_heads, head_dim, *metadata)` when it is built. `kv_cache(tokens, ...)` then creates one cache for the whole model, or raises if a layer has no cache-aware kernel.
-
-The cache does not resize itself. A conversation that outgrows it must be cleared with `clear` in the task console or with `reset_kv_cache()`. Growing the cache during a live conversation would invalidate the stored state and increase memory at every turn.
-
-## Clearing
-
-`clear_cache()` drops the shape-keyed caches (slopes, biases, masks, rotary). The trainer's memory probe calls it between attempts, because a new batch size would otherwise leave another mask matrix in memory. `clear_cache('masks')` clears one family.

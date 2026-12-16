@@ -15,7 +15,7 @@ class MatformerConfig:
     """
     _merge_fields: ClassVar[frozenset] = frozenset()
     # The fields naming something this config writes. A sweep gives each of its runs its own copy
-    # of them, so two points can never overwrite each other (see matformer/sweeps.py).
+    # of them, so two points can never overwrite each other (see matformer/matformer_configs.py).
     _sweep_scoped: ClassVar[list] = []
     _matformer_category: ClassVar[Optional[str]] = None
     type: ClassVar[Optional[str]] = None
@@ -74,9 +74,19 @@ class MatformerConfig:
         out = {}
         for k, v in d.items():
             t = types.get(k)
+            allows_str = False
             if get_origin(t) is Union and type(None) in get_args(t):
-                t = next(a for a in get_args(t) if a is not type(None))
-            out[k] = t(v) if isinstance(v, str) and t in (float, int) else v
+                options = [a for a in get_args(t) if a is not type(None)]
+                allows_str = str in options
+                numeric = next((a for a in options if a in (float, int)), None)
+                t = numeric if numeric is not None else options[0]
+            if isinstance(v, str) and t in (float, int) and allows_str:
+                try:
+                    out[k] = t(v)
+                except ValueError:
+                    out[k] = v        # a keyword such as "auto" among numeric options stays a string
+            else:
+                out[k] = t(v) if isinstance(v, str) and t in (float, int) else v
         return out
 
     def update(self, d: dict, strict: bool = False) -> "MatformerConfig":

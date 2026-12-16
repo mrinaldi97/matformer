@@ -1,0 +1,252 @@
+id = "steering_contrastive"
+title = "Extract contrastive steering vector"
+description = "Compute mean(positive) - mean(negative) at a socket from prompts on the loaded model or from an existing activation store, save it as a steering vector, and optionally mount it immediately."
+category = "Interpretability"
+order = 30
+
+[[steps]]
+id = "source"
+title = "Source and socket"
+description = "Choose whether to extract activations live from the loaded model or pool an existing labelled activation store."
+[[steps.fields]]
+name = "mode"
+kind = "radio"
+label = "Extraction mode"
+default = "prompts"
+options = [
+  { value = "prompts", label = "Manual prompts", doc = "Run positive and negative prompts through the loaded model." },
+  { value = "dataset", label = "Contrastive dataset", doc = "Load positive and negative prompts from a JSONL or CSV file." },
+  { value = "store", label = "Activation store", doc = "Pool labelled sequences from an existing LMDB or DuckDB store." },
+]
+[[steps.fields]]
+name = "address"
+kind = "choice"
+label = "Socket address"
+default = ""
+source = "model.sockets"
+editable = true
+required = true
+doc = "Exact socket address, for example decoder.blocks.layers.12.layer_output."
+[[steps.fields]]
+name = "pool"
+kind = "choice"
+label = "Token pooling"
+default = "last"
+options = ["last", "mean", "first", "max"]
+doc = "Reduction across sequence tokens before taking the contrastive mean difference."
+
+[[steps]]
+id = "contrast"
+title = "Positive and negative sets"
+description = "Define the two contrasting groups whose mean difference yields the steering direction."
+include_fields = [
+  { path = "_fragments/store_fields.toml", prefix = "source_", when = { field = "mode", is = "store" }, labels = { file = "Source activation store", backend = "Source backend", databank = "Source databank" }, docs = { file = "Existing LMDB/DuckDB activation store containing labelled sequences." } },
+]
+[[steps.fields]]
+name = "positive_texts"
+kind = "textarea"
+label = "Positive prompts (one per line)"
+default = ""
+rows = 6
+position = "before"
+when = { field = "mode", is = "prompts" }
+required = true
+doc = "Prompts exhibiting the target concept or behaviour."
+[[steps.fields]]
+name = "negative_texts"
+kind = "textarea"
+label = "Negative prompts (one per line)"
+default = ""
+rows = 6
+position = "before"
+when = { field = "mode", is = "prompts" }
+required = true
+doc = "Baseline or opposite prompts."
+[[steps.fields]]
+name = "dataset_path"
+kind = "path"
+label = "Contrastive dataset (JSONL or CSV)"
+default = ""
+position = "before"
+when = { field = "mode", is = "dataset" }
+required = true
+doc = "File containing positive and negative prompts."
+[[steps.fields]]
+name = "dataset_layout"
+kind = "radio"
+label = "Dataset layout"
+default = "paired"
+position = "before"
+when = { field = "mode", is = "dataset" }
+options = [
+  { value = "paired", label = "Paired columns", doc = "Each row has a positive and a negative text column." },
+  { value = "labelled", label = "Labelled rows", doc = "Each row has a text column and a label column." },
+]
+[[steps.fields]]
+name = "positive_column"
+kind = "choice"
+label = "Positive text column"
+default = "positive"
+editable = true
+when = { all = [{ field = "mode", is = "dataset" }, { field = "dataset_layout", is = "paired" }] }
+required = true
+lookup = { rpc = "wizard.dataset_columns", args = { path = "dataset_path", data_type = "lazy" }, label = "Load columns" }
+[[steps.fields]]
+name = "negative_column"
+kind = "choice"
+label = "Negative text column"
+default = "negative"
+editable = true
+when = { all = [{ field = "mode", is = "dataset" }, { field = "dataset_layout", is = "paired" }] }
+required = true
+lookup = { rpc = "wizard.dataset_columns", args = { path = "dataset_path", data_type = "lazy" }, label = "Load columns" }
+[[steps.fields]]
+name = "text_column"
+kind = "choice"
+label = "Text column"
+default = "text"
+editable = true
+when = { all = [{ field = "mode", is = "dataset" }, { field = "dataset_layout", is = "labelled" }] }
+required = true
+lookup = { rpc = "wizard.dataset_columns", args = { path = "dataset_path", data_type = "lazy" }, label = "Load columns" }
+[[steps.fields]]
+name = "label_column"
+kind = "choice"
+label = "Label column"
+default = "label"
+editable = true
+when = { all = [{ field = "mode", is = "dataset" }, { field = "dataset_layout", is = "labelled" }] }
+required = true
+lookup = { rpc = "wizard.dataset_columns", args = { path = "dataset_path", data_type = "lazy" }, label = "Load columns" }
+[[steps.fields]]
+name = "dataset_positive_label"
+kind = "text"
+label = "Positive label value"
+default = ""
+when = { all = [{ field = "mode", is = "dataset" }, { field = "dataset_layout", is = "labelled" }] }
+required = true
+[[steps.fields]]
+name = "dataset_negative_label"
+kind = "text"
+label = "Negative label value"
+default = ""
+when = { all = [{ field = "mode", is = "dataset" }, { field = "dataset_layout", is = "labelled" }] }
+required = true
+[[steps.fields]]
+name = "dataset_limit"
+kind = "int"
+label = "Row limit"
+default = ""
+optional = true
+advanced = true
+when = { field = "mode", is = "dataset" }
+doc = "Leave empty to read all rows."
+[[steps.fields]]
+name = "label_key"
+kind = "text"
+label = "Metadata label key"
+default = "label"
+when = { field = "mode", is = "store" }
+[[steps.fields]]
+name = "positive_label"
+kind = "text"
+label = "Positive label value"
+default = ""
+when = { field = "mode", is = "store" }
+required = true
+[[steps.fields]]
+name = "negative_label"
+kind = "text"
+label = "Negative label value"
+default = ""
+when = { field = "mode", is = "store" }
+required = true
+[[steps.fields]]
+name = "limit"
+kind = "int"
+label = "Sequence limit"
+default = ""
+optional = true
+advanced = true
+when = { field = "mode", is = "store" }
+doc = "Leave empty to scan all sequences in the store."
+
+[[steps]]
+id = "output"
+title = "Vector store and steering"
+description = "Where to save the extracted steering direction and whether to mount it immediately on the loaded model."
+include_fields = [
+  { path = "_fragments/store_fields.toml", prefix = "store_", defaults = { file = "$STORE_ASSETS/steering.lmdb", databank = "vectors" }, labels = { file = "Target vector store" }, docs = { file = "LMDB or DuckDB file where steering vectors are saved." }, advanced = ["databank"] },
+]
+[[steps.fields]]
+name = "name"
+kind = "text"
+label = "Vector name"
+default = ""
+required = true
+position = "before"
+doc = "Name stored under kind='steering', for example honesty-l12."
+[[steps.fields]]
+name = "alpha"
+kind = "float"
+label = "Default alpha"
+default = 1.0
+doc = "Default steering multiplier stored with the vector."
+[[steps.fields]]
+name = "normalize"
+kind = "bool"
+label = "Normalize to unit norm"
+default = true
+advanced = true
+doc = "Scale direction to unit L2 norm (original separation norm is recorded in metadata)."
+[[steps.fields]]
+name = "apply"
+kind = "bool"
+label = "Mount steering immediately"
+default = false
+doc = "Attach the steering plugin on the target socket right after extraction (requires a loaded model)."
+[[steps.fields]]
+name = "description"
+kind = "text"
+label = "Description (optional)"
+default = ""
+advanced = true
+
+[action]
+kind = "contrastive"
+mode = "${mode}"
+name = "${name}"
+address = "${address}"
+pool = "${pool}"
+positive_texts = "${positive_texts}"
+negative_texts = "${negative_texts}"
+dataset_path = "${dataset_path}"
+dataset_layout = "${dataset_layout}"
+positive_column = "${positive_column}"
+negative_column = "${negative_column}"
+text_column = "${text_column}"
+label_column = "${label_column}"
+dataset_positive_label = "${dataset_positive_label}"
+dataset_negative_label = "${dataset_negative_label}"
+dataset_limit = "${dataset_limit | positive}"
+source_store = { filename = "${source_file}", backend = "${source_backend}", databank = "${source_databank}" }
+label_key = "${label_key}"
+positive_label = "${positive_label}"
+negative_label = "${negative_label}"
+limit = "${limit | positive}"
+store = { filename = "${store_file}", backend = "${store_backend}", databank = "${store_databank}" }
+alpha = "${alpha}"
+normalize = "${normalize}"
+apply = "${apply}"
+description = "${description}"
+
+[plan]
+lines = [
+  "Action: extract contrastive steering vector",
+  "Vector: ${name ?? '(not set)'} @ ${address ?? '(not set)'}",
+  { when = { field = "mode", is = "store" }, text = "Source: activation store ${source_file ?? '(not set)'} (${positive_label} - ${negative_label})" },
+  { when = { field = "mode", is = "dataset" }, text = "Source: contrastive dataset ${dataset_path ?? '(not set)'}" },
+  { when = { field = "mode", is = "prompts" }, text = "Source: manual prompts" },
+  "Target store: ${store_backend ?? 'lmdb'} -> ${store_file ?? '(not set)'} [${store_databank ?? 'vectors'}]",
+  "Pool: ${pool ?? 'mean'}, alpha=${alpha ?? 1.0}, apply_now=${apply | bool}",
+]

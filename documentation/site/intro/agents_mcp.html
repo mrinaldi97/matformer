@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP &amp; Agents · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="matformer.html">About Matformer</a></li><li><a class="nav-link" href="quick-start.html">Quick start</a></li><li><a class="nav-link current" href="agents_mcp.html" aria-current="page">MCP &amp; Agents</a></li><li><a class="nav-link" href="preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../index.html">Introduction</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">MCP &amp; Agents</span></nav>
+    
+    
+    
+<a id="top"></a><h1 id="the-mcp-server">The MCP server<a class="headerlink" href="#the-mcp-server" title="Permanent link"></a></h1>
+<p>Matformer provides a comprehensive MCP server that can allow agentic harnesses to fully use Matformer by issuing commands to the server. Compared with other solution, such as having agents directly editing and executing python scripts, the MCP server allow for less friction and more controlled usage when the user prefers to use LLMs to design, execute and control training runs, tasks and even interpretability experiment or other kind of analysis.
+To launch the MCP, you can use the following command:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span>./matformer_mcp<span class="w">                      </span><span class="c1"># Streamable HTTP on 127.0.0.1:3000/mcp</span>
+<span class="w">    </span>./matformer_mcp<span class="w"> </span>--port<span class="w"> </span><span class="m">1234</span><span class="w">              </span><span class="c1"># Custom port</span>
+<span class="w">    </span>./matformer_mcp<span class="w"> </span>--stdio<span class="w">                  </span><span class="c1"># MCP stdio transport (Claude/Cursor/etc.)</span>
+<span class="w">    </span>./matformer_mcp<span class="w"> </span>--tunnel<span class="w">                 </span><span class="c1"># Cloudflare tunnel + safe Bearer token</span>
+<span class="w">    </span>./matformer_mcp<span class="w"> </span>--persistent-memory<span class="w">      </span><span class="c1"># Persist agent memory under $MATFORMER_ASSETS</span>
+<span class="w">    </span>./matformer_mcp<span class="w"> </span>--persist-logs<span class="w">           </span><span class="c1"># Persist request logs under $MATFORMER_ASSETS/logs/mcp.log</span>
+<span class="w">    </span>./matformer_mcp<span class="w"> </span>--disable-log<span class="w">            </span><span class="c1"># Disable live formatted shell logging</span>
+<span class="w">    </span>./matformer_mcp<span class="w"> </span>--standalone<span class="w"> </span><span class="s1">&#39;&lt;json&gt;&#39;</span><span class="w">    </span><span class="c1"># Fast one-shot tool call (reuses local MCP if up)</span>
+<span class="w">    </span>./matformer_mcp<span class="w"> </span>--no-welcome-prompt<span class="w">      </span><span class="c1"># Omit agents.md welcome instructions</span>
+<span class="s2">&quot;&quot;&quot;</span>
+</code></pre></div>
+
+<p>The MCP provides access to all Matformer's [tools/commands | commands] as well as the ability to configure or connect to a server (you can launch the MCP on your personal computer and the agent can forward the job to a GPU server or HPC cluster), easily inspect the <a href="../components/registry.html">registry</a>, create the correct YAML files, launch and use <a href="../tools/wizards.html">wizards</a>, monitor and manage jobs as well as inspecting the documentation and the repository itself. The MCP is designed to avoid as much as possible context filling with long prompts and instead privileges a fast interactive discover tailored to the agent's needs.</p>
+<h1 id="agents-files-and-skills">Agents files and skills<a class="headerlink" href="#agents-files-and-skills" title="Permanent link"></a></h1>
+<p>Matformer is provided with an "AGENT.md" file in its root as well as structured markdown files with instruction and promps in the "agent" folder.
+Because agents can be used for different scopes, those are divided into specific folders so that the agent is invited to discover the markdown files interactively instead of ingesting long and unuseful context. The main AGENT.md file contain general indication about the library as well as the location of those additional markdown files. Scopes are permeable, in the sense that the agents is invited, if it needs more information, to gather information also from folders not directly related with its primary goal (ex. look at the framework's architecture itself to correctly perform an experiment). Thus, you don't actually need to read the following documentation if you just want to experiment with agents: provided they are decent enough, they will discover everything automatically starting from the root's AGENTS.md file.
+In order to avoid duplication, most "skills" file are very short and they only provide those technical details that can be useful for LLMs to better understand the framework and avoid wasteful reads. Most skill files, however, directly link at the (human) documentation.
+The agents will be invited to use, either by launching it or by communicating with it standalone, the MCP server directly in the AGENTS.md file.
+Scopes are divided into three main possibilities plus one extra category:</p>
+<h2 id="scope-i-use"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Scope I: "Use"<a class="headerlink" href="#scope-i-use" title="Permanent link"></a></h2>
+<p>This folder contains instruction about how to use the library for common use cases, such as training a model, performing inference (<a href="../tasks/index.html">tasks</a>) and doing simple interpretability experiments. This is the folder agents will use to help the user to perform simple and repetitive actions, most of them are already doable using wizards.</p>
+<h2 id="scope-ii-experiment"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Scope II: "Experiment"<a class="headerlink" href="#scope-ii-experiment" title="Permanent link"></a></h2>
+<p>This more advanced section is devoted to help users who needs to implement experimental architectures or complex interpretability studies into Matformer. Because many LLMs have the awful tendency of ignoring the codebase and starting straight to provide thousands of code lines, breaking any DRY principle and reinventing the wheel every time, this section contains the prompt used to instruct the model about how to exploit what's already available inside Matformer and that must not be re-created from scratch everytime. Agents, for example, are invited to correctly use the "<a href="../components/plugins.html">Plugins</a>" system instead of monkey-patching the library, as well as correctly integrating <a href="../training/learning-signals.html">learning signals</a>, additional loss functions and more...</p>
+<h2 id="scope-iii-develop"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Scope III: "Develop"<a class="headerlink" href="#scope-iii-develop" title="Permanent link"></a></h2>
+<p>This is definitely the most complicate section. As stated in the <a href="matformer.html">introduction</a>, Matformer tries to be a DRY, modular and elegant library. Unfortunately, this result is often not reachable using agents without providing strict instructions and performing additional checks. There are golden rules that are designed to keep Matformer readable and maintenaible, the same kind of rule that agents routinely violated when we first tested agentic development to expand the features of Matformer. Agents privilege local, fast modification without caring if this breaks some architectural principle or causes a massive code duplication: instead of thinking in narrow terms, in developing Matformer it is important to always have a global view.  This folder contains detailed summaries of the architecture, as well as all the constraint that must be respected during development, such as the absence of repetition, the respect of "separation of concerns" and avoiding "lazy" python hacks instead of expanding the library to naturally accomodate the extension.
+For example, a non-instructed agent may implement hard computations inside the CommandSet instead of expanding the core component, or fail to use an advanced feature already existing inside Matformer (ex. specifying the entry and exit layer in a transformer directly as an argument of the forward pass) and resort to weird hacks (defining an Exception to exit a transformer early and writing hundreds of LOCs to catch it).
+The files contained here tries to arginate some agents' tendencies that are not in agreement with Matformer style as well as providing view and summaries of the full repo to minimize token waste. It also instruct the agents about the relevant test to execute after each modification. To develop Matformer, however, a strict human supervision is always needed, to avoid rapidly turning the codebase in pure AI slop.</p>
+<h2 id="scope-iv-compatibility-with-existent-models"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Scope IV: "Compatibility with existent models"<a class="headerlink" href="#scope-iv-compatibility-with-existent-models" title="Permanent link"></a></h2>
+<p>Those are instruction directed to a common flow that is usually very well handled by agents and tiresome for humans: ensure the compatibility in Matformer of an existing model, for example one present in the Hugginface's hub or provided by the user. Thanks to the already available primitives, in most cases it is just matter of carefully writing an <a href="../loading/checkpoint-holder.html">adapter YAML file</a> defining the architecture, the maps of weight and eventually the einx transformation required over those weights. In more difficult cases, instead, it is necessary to extend the library cleanly to support the new model minimizing the LOCs and ensuring a natural integration, for which the agents is then pointed to Scope III.</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#scope-i-use">Scope I: &quot;Use&quot;</a></li><li><a href="#scope-ii-experiment">Scope II: &quot;Experiment&quot;</a></li><li><a href="#scope-iii-develop">Scope III: &quot;Develop&quot;</a></li><li><a href="#scope-iv-compatibility-with-existent-models">Scope IV: &quot;Compatibility with existent models&quot;</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

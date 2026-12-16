@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MatformerWrapper · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link current" href="wrapper.html" aria-current="page">MatformerWrapper</a></li><li><a class="nav-link" href="registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="configuration.html">Configuration</a></li><li><a class="nav-link" href="transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="plugins.html">Plugins</a></li><li><a class="nav-link" href="parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="tensors.html">TensorsDC</a></li><li><a class="nav-link" href="cache.html">The cache</a></li><li><a class="nav-link" href="maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Core</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">MatformerWrapper</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/matformer_wrapper.py.html"><code>matformer/matformer_wrapper.py</code></a> <a href="../file/matformer/plugins/plugin_manager.py.html"><code>matformer/plugins/plugin_manager.py</code></a></div>
+    
+<a id="top"></a><h1 id="matformerwrapper">MatformerWrapper<a class="headerlink" href="#matformerwrapper" title="Permanent link"></a></h1>
+<p>The ModelWrapper contains methods to load checkpoints, weights as well as everything required to train the model.
+Some of the training procedure itself, however, is not hard-coded into the Wrapper but is handled through another class,
+called <a href="../training/learning-signals.html">LearningSignal</a>. The LearningSignal is the one containing the actual preparation of the inputs
+(ex. masking for Bert-like models) and the selection of targets for the loss function.</p>
+<p>For more complex scenario, it is possible to use a "<a href="../training/learning-signals.html">LearningSignalSelector</a>", another class that select the correct LearningSignal according
+to specific criteria step by step (ex. to randomly mix more LearningSignal(s) or to correctly route the data according
+to info present in the batch's metadata.)
+The LearningSignal, LearningSignalSelector and the model class are all accessed through the <a href="registry.html">MatformerRegistry</a>.</p>
+<p><a href="wrapper.html">MatformerModelWrapper</a> is one of the most important components of the architecture: any <a href="../configuration/model/default.html">MatformerModel</a> must be wrapped inside the ModelWrapper to enable frameworks' functionalities. MatformerModelWrapper inherits from <a href="matformer-module.html">MatformerModule</a> and <a href="../file/matformer/plugins/plugin_manager.py.html#L21">PluginManager</a>, which means that <a href="plugins.html">Plugins</a>, a fundamental feature of Matformer, are managed by the Wrapper.
+Any model executed or trained by matformer is initialized inside the wrapper, and its reference is stored as <code>self.model</code>.
+The Wrapper is also responsible for the handling of <a href="virtual-models.html">VirtualModels</a>, that is, models that are not executed live but whose activations are rather retrieved from an activation store, which is a useful feature for interpretability, distillation or model's debugging. To understand VirtualModels, the activation store and how the wrapper is able to switch from "live" to "virtual" <code>runtime_mode</code>, please see the <a href="virtual-models.html">VirtualModels</a> section.</p>
+<p>In the <code>__init__</code>, after having initialized plugins and the eventual virtualmodel, the model is created and the <a href="../registry/tokenizer.html">tokenizer</a> attached. If the wrapper is initialized in training mode (the <a href="configuration.html">MatformerConfigs</a> contains a "training" section), the <a href="../training/learning-signals.html">LearningSignal</a> is initialized, and models' weight are <a href="../file/matformer/utils/initialization.py.html">initialized</a> and, if necessary, some of them may be frozen according to the "freeze" config (see: <a href="wrapper.html#freezing">Freezing</a>).
+Because any forward pass to a Matformer model will pass from the MatformerModelWrapper makes sure that any tensor passed to the forward will be wrapped in a <a href="tensors.html">TensorDC</a> before getting inside the model. Thanks to this, Matformer's neural network modules don't have to worry about the tensor being a TensorDC or not: plain <code>torch.Tensor</code> will never pass the barrier of the MatformerModelWrapper's forward.
+The MatformerModelWrapper is responsible for the inner part of the training step, the one called by the <a href="../training/trainer.html">MatformerTrainer</a>.</p>
+<h2 id="training-step"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Training step<a class="headerlink" href="#training-step" title="Permanent link"></a></h2>
+<ol>
+<li>Check if the batch's <a href="tensors.html">TensorDC</a> has the special attribute "worker_has_finished" set to True. In this case, loss is immediately set to 0.0; this is necessary when ranks get out of sync during distributed training, for example when a GPUs exhaust the training data while other GPUs are still busy.</li>
+<li>LearningSignalSelector is asked for the list of active learning signals, and they are used to compute the loss. Check <a href="../training/learning-signals.html">the learning signals</a> for detail!</li>
+<li>Loss is logged</li>
+<li>The wrapper then reads two lists of the <a href="cache.html">CachedStuff</a>: every <code>AdditionalLoss</code> in <code>cache.additional_losses</code> is logged under its own name and summed into the loss (also as <code>train/aux_loss</code>), and every number in <code>cache.additional_logs</code> is logged.</li>
+<li>Learning rate is logged</li>
+<li>Total loss is returned.</li>
+</ol>
+<p>The whole training step is guarded by a try except block. If an Exception is found, particularly if this step got OOM, the current batch is skipped and gradients cleared. It is a dirty workaround, but it may be helpful to avoid a catasthrophic training run loss if just few batch errors out. Clearly, it must be thought as a workaround that breaks training correctness: it is duty of the user to decide how many failed training steps can be tolerated. <a href="../configuration/training/default.html">strict_steps</a> disables the workaround.</p>
+<h2 id="model-loading"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Model loading<a class="headerlink" href="#model-loading" title="Permanent link"></a></h2>
+<p>The wrapper is also the entry point for loading models, either for inference or for finetuning / inheriting of weights.
+The loading system is very flexible and will be explained in two steps, here and in the <a href="../loading/checkpoint-holder.html">CheckpointHolder</a> documentation page.
+the <a href="../file/matformer/matformer_wrapper.py.html#L802">load_model function</a> builds a model from scratch and returns it to the caller.</p>
+<p>This function can create a model in different ways:</p>
+<ul>
+<li>If you provide just a <a href="configuration.html">MatformerConfigs</a> object, it creates a fresh model ready for training</li>
+<li>If you provide a path OR a <a href="../loading/checkpoint-holder.html">CheckpointHolder</a>, the config and models are loaded from the checkpoint (with the term 'checkpoints' we intend also published weights, such as HuggingFace repositories);</li>
+<li>If you provide BOTH (path/checkpointholder) + configs, what happens is that the config is at first initialized from the path and then overriden with the fields provided with the configs argument. This is particularly useful to train derived models, for example a classification fine-tuning starting from a pre-trained language model. The sections that are inherited from the base checkpoint can be chosen with the <code>inherit_sections</code> argument.</li>
+</ul>
+<p>After the weights are loaded or initialized, the wrapper checks for the presence of the "weights" section in the <a href="configuration.html">MatformerConfigs</a>; if this section is set, it allows to load full or partial weights from arbitrary many other models. This is helpful for experimental settings, as it allows to perform model stiching.</p>
+<p><code>load_model</code> returns a dictionary:</p>
+<div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">load_model</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">&quot;repo/or/file&quot;</span><span class="p">,</span> <span class="n">configs</span><span class="o">=</span><span class="n">configs</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="s2">&quot;cpu&quot;</span><span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span>
+<span class="n">configs</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;configs&quot;</span><span class="p">]</span>
+<span class="n">missing</span><span class="p">,</span> <span class="n">unexpected</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;missing&quot;</span><span class="p">],</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;unexpected&quot;</span><span class="p">]</span>
+</code></pre></div>
+
+<p>The <a href="../training/trainer.html">trainer</a> uses the returned configs because a checkpoint can add sections. The missing and unexpected keys are part of the load report. <code>additional_weights_results</code> contains one entry per extra weight source.</p>
+<p><a id="freezing"></a></p>
+<h2 id="freezing"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Freezing<a class="headerlink" href="#freezing" title="Permanent link"></a></h2>
+<p>When fine-tuning a pre-trained model or training a mounted plugin (such as a probe or a sparse autoencoder) it is possible to freeze specific components of the model. <a href="../configuration/training/default.html">training.freeze</a> and <code>training.unfreeze</code>, or a nested <code>freeze_config</code> block can be used to set which parameters should receive gradient. The wrapper resets all parameters to trainable, applies every rule in <code>freeze</code> first, and then applies every rule in <code>unfreeze</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">training</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">freeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;backbone&quot;</span><span class="p p-Indicator">]</span><span class="w">     </span><span class="c1"># or [&quot;all&quot;]</span>
+<span class="w">  </span><span class="nt">unfreeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;plugin:classification&quot;</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+
+<p>Each entry in <code>freeze</code> or <code>unfreeze</code> is resolved to a set of parameters by <code>params_for_target</code>:</p>
+<ul>
+<li><strong>Presets</strong>: <code>"all"</code> (every parameter), <code>"backbone"</code> (everything except mounted plugins), <code>"plugins"</code> (every mounted plugin).</li>
+<li><strong>Explicit prefixes</strong>:</li>
+<li><code>"plugin:&lt;pattern&gt;"</code> or <code>"plugin_type:&lt;pattern&gt;"</code>: plugins whose registered kind or instance name matches the glob.</li>
+<li><code>"socket:&lt;pattern&gt;"</code>: plugins mounted on sockets matching the glob.</li>
+<li><code>"layer:&lt;pattern&gt;"</code>: every parameter of layers matching a layer pattern (<code>odd</code>, <code>even</code>, <code>every_N</code>, <code>S_E</code>, indices...).</li>
+<li><code>"component:&lt;name&gt;"</code>: any parameter whose stable name contains <code>&lt;name&gt;</code> as a dot-separated segment (e.g. <code>component:attn</code>, <code>component:mlp</code>).</li>
+<li><code>"param:&lt;glob&gt;"</code>: direct <code>fnmatch</code> or prefix match against <a href="matformer-module.html#parameterrenamer">stable parameter names</a> (e.g. <code>param:*norm*</code>).</li>
+<li><strong>Layer + component dict</strong>: <code>{"layer": "&lt;pattern&gt;", "component": "&lt;name&gt;"}</code> scopes freezing to a specific child component on matching layers only (<code>component</code> is optional).</li>
+<li><strong>Bare name</strong>: tried in order as a socket pattern, then a plugin kind/name, then a component segment, and finally a stable parameter glob.</li>
+</ul>
+<h2 id="live-structural-editing-and-probes"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Live structural editing and probes<a class="headerlink" href="#live-structural-editing-and-probes" title="Permanent link"></a></h2>
+<p>Because <code>MatformerModelWrapper</code> sits above the registry, the socket tree, and <code>ParametersRenamer</code>, it can modify an already-loaded model in place without rebuilding from scratch. <code>set_interpretable_layers(layers="all", enabled=True)</code> switches selected transformer layers between fast kernels (such as FlashAttention or Liger) and their <code>is_interpretable</code> equivalents, transferring stable weights automatically. More generally, <code>replace_component(target, ...)</code> and <code>replace_layer(layer_idx, ...)</code> swap individual structural slots (an attention layer, MLP, or norm) or an entire <code>TransformerBlock</code> while preserving attached runtime plugins and refreshing socket and parameter mappings.</p>
+<p>For interactive experimentation, the wrapper also ships lightweight context managers so you do not have to wire hooks by hand: <code>with model.capture("*.layers.*.post_add_mlp") as acts:</code> temporarily mounts <code>ActivationCache</code> plugins and returns a <code>{address: tensor}</code> dictionary, <code>with model.diagnostics() as collect:</code> enables module-level <code>_log()</code> diagnostics for the duration of the block, and <code>model.component_profiler()</code> attaches per-component timing and memory profiling. Finally, if you trained multiple probes on a model (see <a href="../interpretability/probing.html">Probing</a>), the wrapper can switch any mounted <code>ClassificationPlugin</code> into an active early-exit classifier (<code>activate_classifier</code>) or export it together with the truncated backbone as a standalone <code>.ckpt</code> (<code>pack_classification_model</code>).</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#training-step">Training step</a></li><li><a href="#model-loading">Model loading</a></li><li><a href="#freezing">Freezing</a></li><li><a href="#live-structural-editing-and-probes">Live structural editing and probes</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

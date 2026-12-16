@@ -1,101 +1,69 @@
 ---
-title: HuggingFace
+title: HuggingFace integration
+short_description: Wrap Matformer models in the transformers PreTrainedModel API and publish dual-loadable repositories to the HuggingFace Hub.
 sources:
-  - matformer/loading/huggingface_holder.py
   - matformer/loading/huggingface_integration.py
   - matformer/loading/huggingface_publish.py
-  - matformer/loading/adapters/huggingface
+tutorial: use-matformer-model
 ---
-# HuggingFace
+# HuggingFace integration
 
-Matformer can load a HuggingFace model, convert its configuration, train or evaluate it, and publish it back as a HuggingFace repository. The two directions share the adapter definitions and the stable parameter names, so a model does not have to be re-imported from scratch.
+> [!TIP]
+> Looking to **load an existing HuggingFace model into Matformer** (e.g. `hf://Qwen/Qwen3-0.6B`)? That is covered in [[loading/pretrained-models | Loading pre-trained models]] and [[loading/checkpoint-holder | CheckpointHolder & adapters]]. This page covers the opposite direction: exposing a Matformer model through the `transformers` API and publishing checkpoints to the HuggingFace Hub.
 
-## Loading a checkpoint
+When you finish training or adapting a model in Matformer, you often want collaborators, or downstream evaluation harnesses written for HuggingFace `transformers`, to load it with standard `from_pretrained(...)` calls without rewriting their code, while still keeping the repository natively loadable by Matformer itself.
 
-```python
-from matformer.matformer_wrapper import load_model
+## The `PreTrainedModel` shell
 
-result = load_model(
-    path="hf://sapienzanlp/Minerva-350M-base-v1.0",
-    map_location="cuda",
-    dtype="bfloat16",
-    inference=True,
-)
-model, configs = result["model"], result["configs"]
-```
+[[file:matformer/loading/huggingface_integration.py | matformer/loading/huggingface_integration.py]] wraps any [[components/wrapper | MatformerModelWrapper]] inside a standard `transformers.PreTrainedModel` subclass (`MatformerPreTrainedModel`). Under the hood, `from_pretrained` delegates to `load_model`, every `forward()` converts `(input_ids, attention_mask)` into a [[components/tensors | TensorDC]] (`PaddedTensor` when padding is present, `NormalTensor` otherwise) and forwards through the wrapper, and outputs return standard `transformers` model output objects.
 
-`load_model` calls `make_holder`, which sees the `hf://` scheme and builds a `HuggingFaceCheckpointHolder`. A local folder works without the scheme. The holder reads `config.json`, picks the adapter from `model_type`, discovers the weight files and streams the stable weights into the wrapper.
+Five task classes are provided (and registered with `AutoModel*` via `register_matformer()`):
 
-If the adapter does not exist for that `model_type`, the holder raises a `NotImplementedError` listing the supported families. Adding one is a YAML file in `matformer/loading/adapters/huggingface/<model_type>.yaml`; see [[loading/checkpoint-holder#the-adapter-definition | the adapter definition]].
-
-## Converting the config
-
-`HuggingFaceCheckpointHolder.get_configs()` calls `MatformerConfigs.convert_and_import(definition, source_config)`. The adapter's `*_mapping` sections say which HF config field feeds which Matformer field, and `derived` sections compute values (for example a head count from another field). The result is a normal `MatformerConfigs`, so the model is built by the same code as a native one.
-
-The tokenizer section is filled with the checkpoint folder, so the tokenizer is the one the model was trained with. An override for any section uses the same `configs` argument as for a native checkpoint:
+| Class | Role |
+|-------|------|
+| `MatformerModel` | Base encoder/decoder returning hidden states (`BaseModelOutputWithPast`) |
+| `MatformerForCausalLM` | Causal language model with shifted cross-entropy loss and `generate()` |
+| `MatformerForMaskedLM` | Masked language model (`MaskedLMOutput`) |
+| `MatformerForSequenceClassification` | Sequence-level classification using Matformer's [[components/plugins | ClassificationPlugin]] |
+| `MatformerForTokenClassification` | Token-level classification |
 
 ```python
-result = load_model(path="hf://org/model", configs=my_configs)
-```
-
-## The HuggingFace shell
-
-`matformer/loading/huggingface_integration.py` provides a `PreTrainedModel` shell for code that expects the `transformers` API. `from_pretrained` delegates to `load_model`, and every forward delegates to the Matformer wrapper.
-
-```python
-from matformer.loading.huggingface_integration import (
-    MatformerModel, MatformerForCausalLM, MatformerForMaskedLM,
-    MatformerForSequenceClassification, MatformerForTokenClassification,
-)
+from matformer.loading.huggingface_integration import MatformerForSequenceClassification
 
 model = MatformerForSequenceClassification.from_pretrained(
     "org/my-matformer-checkpoint",
     num_labels=7,
     pooling_type="mean",
+    device="cuda",
 )
 ```
 
-Supported task classes:
+You can also wrap an already-loaded `MatformerModelWrapper` directly with `MatformerForCausalLM.from_matformer(wrapper)`.
 
-| Class | `matformer_task` |
-|-------|------------------|
-| `MatformerModel` | base model |
-| `MatformerForCausalLM` | causal language model, with `generate` |
-| `MatformerForMaskedLM` | masked language model |
-| `MatformerForSequenceClassification` | sentence-level classification |
-| `MatformerForTokenClassification` | token-level classification |
+A few differences from native `transformers` models are worth keeping in mind:
 
-`from_pretrained` accepts the extra kwargs `checkpoint`, `matformer_config`, `num_labels`, `pooling_type`, `device`, `dtype`, `token`, `revision` and `cache_dir`. HF-only kwargs that do not apply are accepted and ignored. `device_map` is not supported: Matformer does not shard a model across devices, so use `device` or move the model afterwards.
+* `device_map` is accepted for API compatibility but does not shard across GPUs (Matformer does not implement model parallelism); pass `device="cuda"` or call `.to(...)`.
+* The default dtype is `torch.bfloat16` (including when `dtype="auto"`).
+* When loading a non-classification checkpoint with `MatformerForSequenceClassification` or `MatformerForTokenClassification`, `_apply_task` switches the model variant to Matformer's `classification` model and mounts `ClassificationPlugin` automatically.
+* `MatformerForCausalLM.generate()` delegates to Matformer's native `generate` implementation (sampling controls, streaming callbacks, and `output_scores` work; beam search and padded `attention_mask` during generation are not used).
 
-Classification over a non-classification checkpoint is handled by `_apply_task`: the model section switches to Matformer's `classification` variant, and the existing `ClassificationPlugin` provides the head.
+## Saving and publishing to the HuggingFace Hub
 
-## Publishing
+There are two ways to produce a self-contained, dual-loadable HuggingFace repository:
 
-`MatformerPreTrainedModel.save_pretrained(directory)` writes a self-contained HF repo:
+1. **From a loaded shell**: `model.save_pretrained("out/my-model")` exports the deduplicated CPU `stable_state_dict()` to `model.safetensors`, writes `matformer.yaml` (stripping training-only sections like `data`, `training`, `validation`, `task`, and `weights`), writes `config.json` with `model_type: "matformer"` and `auto_map`, generates the tiny `modeling_matformer.py` shim, and saves the tokenizer.
+2. **Directly from a checkpoint on disk (no GPU required)**: [[file:matformer/loading/huggingface_publish.py | huggingface_publish.py]] reads any checkpoint via `make_holder` straight on CPU, deduplicates tied weights, auto-detects the task type (`causal`, `masked`, `sequence`, or `token`), copies tokenizer files and `chat_template.jinja`, generates a `README.md`, and either writes a local folder (`build_hub_payload`) or uploads directly to the Hub (`push_to_hub`):
 
-* `model.safetensors`: the stable state dict, deduplicated and on CPU;
-* `matformer.yaml`: the Matformer configs;
-* `config.json`: the HF config, with `auto_map` pointing at the installed package;
-* `modeling_matformer.py`: a small shim generated by `create_modeling_file()`;
-* the tokenizer, when `save_tokenizer` is true.
-
-The folder is loadable by both frameworks: Matformer reads it with `MatformerCheckpointHolder`, HuggingFace reads it through `auto_map`. `huggingface_publish.py` contains the higher-level publishing helpers.
-
-## A minimal fine-tune
-
-```yaml
-model:
-  type: classification
-  base_model: "hf://sapienzanlp/Minerva-350M-base-v1.0"
-  base_model_hf: true
-  num_classes: 2
-  pooling_type: cls
-
-training:
-  data: train
-  optimizer: adamw
-  lr: 2e-5
-  max_epochs: 3
+```bash
+python3 -m matformer.loading.huggingface_publish \
+    --checkpoint latest://my_project/my_run \
+    --repo_id my-org/my-matformer-model
 ```
 
-`base_model` makes the trainer build a `HuggingFaceCheckpointHolder` and inherit the model and tokenizer sections from it. The classification head is added on top, and the freeze configuration decides whether the backbone is trained or only the head. The tutorial version is in [[tutorials/use-matformer-model | Use a Matformer model from HuggingFace]].
+The resulting repository works in both worlds:
+
+* **In Matformer**: `load_model("hf://my-org/my-matformer-model")` sees `model_type: "matformer"` in `config.json`, bypasses HF adapters, and loads `matformer.yaml` + `model.safetensors` natively through `MatformerCheckpointHolder`.
+* **In `transformers`**: `AutoModelForCausalLM.from_pretrained("my-org/my-matformer-model", trust_remote_code=True)` executes the `modeling_matformer.py` shim, which imports the shell classes from the installed `matformer` package (or `MATFORMER_ROOT`).
+
+> [!NOTE]
+> Neither `save_pretrained` nor `build_hub_payload` bundles custom Python files from `$PLUGIN_ASSETS` (`MATFORMER_ASSETS/extra_plugins`) into the Hub repository. If your published model relies on custom registered modules or plugins referenced in `matformer.yaml`, make sure those modules are installed or present in the consumer's `extra_plugins` folder.

@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>matformer/data/mdat/MULTIMODAL_PLAN.md · Source · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../../../assets/style.css">
+<link rel="stylesheet" href="../../../../assets/themes.css">
+<link rel="stylesheet" href="../../../../assets/pygments.css">
+</head>
+<body class="file-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../../../index.html">Docs</a><a class="nav-tab" href="../../../../registry/index.html">Registry</a><a class="nav-tab" href="../../../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../../../tools/commands.html">Commands</a><a class="nav-tab" href="../../../../wizards/index.html">Wizards</a><a class="nav-tab current" href="../../../index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../index.html">Matformer</a></li><li><a class="nav-link" href="../../../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../../../../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../../../../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../../../../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../../../../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../../../../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../../../index.html">Source</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">matformer/data/mdat/MULTIMODAL_PLAN.md</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../../index.html">repo</a> <span class="sep">/</span> <a href="../../index.html">matformer</a> <span class="sep">/</span> <a href="../index.html">data</a> <span class="sep">/</span> <a href="index.html">mdat</a></div><h1>MULTIMODAL_PLAN.md</h1><p class="page-subtitle">matformer/data/mdat/MULTIMODAL_PLAN.md · 419 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/data/mdat/MULTIMODAL_PLAN.md" class="action-btn">View on GitHub</a></div></header><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
+<span class="normal">  2</span>
+<span class="normal">  3</span>
+<span class="normal">  4</span>
+<span class="normal">  5</span>
+<span class="normal">  6</span>
+<span class="normal">  7</span>
+<span class="normal">  8</span>
+<span class="normal">  9</span>
+<span class="normal"> 10</span>
+<span class="normal"> 11</span>
+<span class="normal"> 12</span>
+<span class="normal"> 13</span>
+<span class="normal"> 14</span>
+<span class="normal"> 15</span>
+<span class="normal"> 16</span>
+<span class="normal"> 17</span>
+<span class="normal"> 18</span>
+<span class="normal"> 19</span>
+<span class="normal"> 20</span>
+<span class="normal"> 21</span>
+<span class="normal"> 22</span>
+<span class="normal"> 23</span>
+<span class="normal"> 24</span>
+<span class="normal"> 25</span>
+<span class="normal"> 26</span>
+<span class="normal"> 27</span>
+<span class="normal"> 28</span>
+<span class="normal"> 29</span>
+<span class="normal"> 30</span>
+<span class="normal"> 31</span>
+<span class="normal"> 32</span>
+<span class="normal"> 33</span>
+<span class="normal"> 34</span>
+<span class="normal"> 35</span>
+<span class="normal"> 36</span>
+<span class="normal"> 37</span>
+<span class="normal"> 38</span>
+<span class="normal"> 39</span>
+<span class="normal"> 40</span>
+<span class="normal"> 41</span>
+<span class="normal"> 42</span>
+<span class="normal"> 43</span>
+<span class="normal"> 44</span>
+<span class="normal"> 45</span>
+<span class="normal"> 46</span>
+<span class="normal"> 47</span>
+<span class="normal"> 48</span>
+<span class="normal"> 49</span>
+<span class="normal"> 50</span>
+<span class="normal"> 51</span>
+<span class="normal"> 52</span>
+<span class="normal"> 53</span>
+<span class="normal"> 54</span>
+<span class="normal"> 55</span>
+<span class="normal"> 56</span>
+<span class="normal"> 57</span>
+<span class="normal"> 58</span>
+<span class="normal"> 59</span>
+<span class="normal"> 60</span>
+<span class="normal"> 61</span>
+<span class="normal"> 62</span>
+<span class="normal"> 63</span>
+<span class="normal"> 64</span>
+<span class="normal"> 65</span>
+<span class="normal"> 66</span>
+<span class="normal"> 67</span>
+<span class="normal"> 68</span>
+<span class="normal"> 69</span>
+<span class="normal"> 70</span>
+<span class="normal"> 71</span>
+<span class="normal"> 72</span>
+<span class="normal"> 73</span>
+<span class="normal"> 74</span>
+<span class="normal"> 75</span>
+<span class="normal"> 76</span>
+<span class="normal"> 77</span>
+<span class="normal"> 78</span>
+<span class="normal"> 79</span>
+<span class="normal"> 80</span>
+<span class="normal"> 81</span>
+<span class="normal"> 82</span>
+<span class="normal"> 83</span>
+<span class="normal"> 84</span>
+<span class="normal"> 85</span>
+<span class="normal"> 86</span>
+<span class="normal"> 87</span>
+<span class="normal"> 88</span>
+<span class="normal"> 89</span>
+<span class="normal"> 90</span>
+<span class="normal"> 91</span>
+<span class="normal"> 92</span>
+<span class="normal"> 93</span>
+<span class="normal"> 94</span>
+<span class="normal"> 95</span>
+<span class="normal"> 96</span>
+<span class="normal"> 97</span>
+<span class="normal"> 98</span>
+<span class="normal"> 99</span>
+<span class="normal">100</span>
+<span class="normal">101</span>
+<span class="normal">102</span>
+<span class="normal">103</span>
+<span class="normal">104</span>
+<span class="normal">105</span>
+<span class="normal">106</span>
+<span class="normal">107</span>
+<span class="normal">108</span>
+<span class="normal">109</span>
+<span class="normal">110</span>
+<span class="normal">111</span>
+<span class="normal">112</span>
+<span class="normal">113</span>
+<span class="normal">114</span>
+<span class="normal">115</span>
+<span class="normal">116</span>
+<span class="normal">117</span>
+<span class="normal">118</span>
+<span class="normal">119</span>
+<span class="normal">120</span>
+<span class="normal">121</span>
+<span class="normal">122</span>
+<span class="normal">123</span>
+<span class="normal">124</span>
+<span class="normal">125</span>
+<span class="normal">126</span>
+<span class="normal">127</span>
+<span class="normal">128</span>
+<span class="normal">129</span>
+<span class="normal">130</span>
+<span class="normal">131</span>
+<span class="normal">132</span>
+<span class="normal">133</span>
+<span class="normal">134</span>
+<span class="normal">135</span>
+<span class="normal">136</span>
+<span class="normal">137</span>
+<span class="normal">138</span>
+<span class="normal">139</span>
+<span class="normal">140</span>
+<span class="normal">141</span>
+<span class="normal">142</span>
+<span class="normal">143</span>
+<span class="normal">144</span>
+<span class="normal">145</span>
+<span class="normal">146</span>
+<span class="normal">147</span>
+<span class="normal">148</span>
+<span class="normal">149</span>
+<span class="normal">150</span>
+<span class="normal">151</span>
+<span class="normal">152</span>
+<span class="normal">153</span>
+<span class="normal">154</span>
+<span class="normal">155</span>
+<span class="normal">156</span>
+<span class="normal">157</span>
+<span class="normal">158</span>
+<span class="normal">159</span>
+<span class="normal">160</span>
+<span class="normal">161</span>
+<span class="normal">162</span>
+<span class="normal">163</span>
+<span class="normal">164</span>
+<span class="normal">165</span>
+<span class="normal">166</span>
+<span class="normal">167</span>
+<span class="normal">168</span>
+<span class="normal">169</span>
+<span class="normal">170</span>
+<span class="normal">171</span>
+<span class="normal">172</span>
+<span class="normal">173</span>
+<span class="normal">174</span>
+<span class="normal">175</span>
+<span class="normal">176</span>
+<span class="normal">177</span>
+<span class="normal">178</span>
+<span class="normal">179</span>
+<span class="normal">180</span>
+<span class="normal">181</span>
+<span class="normal">182</span>
+<span class="normal">183</span>
+<span class="normal">184</span>
+<span class="normal">185</span>
+<span class="normal">186</span>
+<span class="normal">187</span>
+<span class="normal">188</span>
+<span class="normal">189</span>
+<span class="normal">190</span>
+<span class="normal">191</span>
+<span class="normal">192</span>
+<span class="normal">193</span>
+<span class="normal">194</span>
+<span class="normal">195</span>
+<span class="normal">196</span>
+<span class="normal">197</span>
+<span class="normal">198</span>
+<span class="normal">199</span>
+<span class="normal">200</span>
+<span class="normal">201</span>
+<span class="normal">202</span>
+<span class="normal">203</span>
+<span class="normal">204</span>
+<span class="normal">205</span>
+<span class="normal">206</span>
+<span class="normal">207</span>
+<span class="normal">208</span>
+<span class="normal">209</span>
+<span class="normal">210</span>
+<span class="normal">211</span>
+<span class="normal">212</span>
+<span class="normal">213</span>
+<span class="normal">214</span>
+<span class="normal">215</span>
+<span class="normal">216</span>
+<span class="normal">217</span>
+<span class="normal">218</span>
+<span class="normal">219</span>
+<span class="normal">220</span>
+<span class="normal">221</span>
+<span class="normal">222</span>
+<span class="normal">223</span>
+<span class="normal">224</span>
+<span class="normal">225</span>
+<span class="normal">226</span>
+<span class="normal">227</span>
+<span class="normal">228</span>
+<span class="normal">229</span>
+<span class="normal">230</span>
+<span class="normal">231</span>
+<span class="normal">232</span>
+<span class="normal">233</span>
+<span class="normal">234</span>
+<span class="normal">235</span>
+<span class="normal">236</span>
+<span class="normal">237</span>
+<span class="normal">238</span>
+<span class="normal">239</span>
+<span class="normal">240</span>
+<span class="normal">241</span>
+<span class="normal">242</span>
+<span class="normal">243</span>
+<span class="normal">244</span>
+<span class="normal">245</span>
+<span class="normal">246</span>
+<span class="normal">247</span>
+<span class="normal">248</span>
+<span class="normal">249</span>
+<span class="normal">250</span>
+<span class="normal">251</span>
+<span class="normal">252</span>
+<span class="normal">253</span>
+<span class="normal">254</span>
+<span class="normal">255</span>
+<span class="normal">256</span>
+<span class="normal">257</span>
+<span class="normal">258</span>
+<span class="normal">259</span>
+<span class="normal">260</span>
+<span class="normal">261</span>
+<span class="normal">262</span>
+<span class="normal">263</span>
+<span class="normal">264</span>
+<span class="normal">265</span>
+<span class="normal">266</span>
+<span class="normal">267</span>
+<span class="normal">268</span>
+<span class="normal">269</span>
+<span class="normal">270</span>
+<span class="normal">271</span>
+<span class="normal">272</span>
+<span class="normal">273</span>
+<span class="normal">274</span>
+<span class="normal">275</span>
+<span class="normal">276</span>
+<span class="normal">277</span>
+<span class="normal">278</span>
+<span class="normal">279</span>
+<span class="normal">280</span>
+<span class="normal">281</span>
+<span class="normal">282</span>
+<span class="normal">283</span>
+<span class="normal">284</span>
+<span class="normal">285</span>
+<span class="normal">286</span>
+<span class="normal">287</span>
+<span class="normal">288</span>
+<span class="normal">289</span>
+<span class="normal">290</span>
+<span class="normal">291</span>
+<span class="normal">292</span>
+<span class="normal">293</span>
+<span class="normal">294</span>
+<span class="normal">295</span>
+<span class="normal">296</span>
+<span class="normal">297</span>
+<span class="normal">298</span>
+<span class="normal">299</span>
+<span class="normal">300</span>
+<span class="normal">301</span>
+<span class="normal">302</span>
+<span class="normal">303</span>
+<span class="normal">304</span>
+<span class="normal">305</span>
+<span class="normal">306</span>
+<span class="normal">307</span>
+<span class="normal">308</span>
+<span class="normal">309</span>
+<span class="normal">310</span>
+<span class="normal">311</span>
+<span class="normal">312</span>
+<span class="normal">313</span>
+<span class="normal">314</span>
+<span class="normal">315</span>
+<span class="normal">316</span>
+<span class="normal">317</span>
+<span class="normal">318</span>
+<span class="normal">319</span>
+<span class="normal">320</span>
+<span class="normal">321</span>
+<span class="normal">322</span>
+<span class="normal">323</span>
+<span class="normal">324</span>
+<span class="normal">325</span>
+<span class="normal">326</span>
+<span class="normal">327</span>
+<span class="normal">328</span>
+<span class="normal">329</span>
+<span class="normal">330</span>
+<span class="normal">331</span>
+<span class="normal">332</span>
+<span class="normal">333</span>
+<span class="normal">334</span>
+<span class="normal">335</span>
+<span class="normal">336</span>
+<span class="normal">337</span>
+<span class="normal">338</span>
+<span class="normal">339</span>
+<span class="normal">340</span>
+<span class="normal">341</span>
+<span class="normal">342</span>
+<span class="normal">343</span>
+<span class="normal">344</span>
+<span class="normal">345</span>
+<span class="normal">346</span>
+<span class="normal">347</span>
+<span class="normal">348</span>
+<span class="normal">349</span>
+<span class="normal">350</span>
+<span class="normal">351</span>
+<span class="normal">352</span>
+<span class="normal">353</span>
+<span class="normal">354</span>
+<span class="normal">355</span>
+<span class="normal">356</span>
+<span class="normal">357</span>
+<span class="normal">358</span>
+<span class="normal">359</span>
+<span class="normal">360</span>
+<span class="normal">361</span>
+<span class="normal">362</span>
+<span class="normal">363</span>
+<span class="normal">364</span>
+<span class="normal">365</span>
+<span class="normal">366</span>
+<span class="normal">367</span>
+<span class="normal">368</span>
+<span class="normal">369</span>
+<span class="normal">370</span>
+<span class="normal">371</span>
+<span class="normal">372</span>
+<span class="normal">373</span>
+<span class="normal">374</span>
+<span class="normal">375</span>
+<span class="normal">376</span>
+<span class="normal">377</span>
+<span class="normal">378</span>
+<span class="normal">379</span>
+<span class="normal">380</span>
+<span class="normal">381</span>
+<span class="normal">382</span>
+<span class="normal">383</span>
+<span class="normal">384</span>
+<span class="normal">385</span>
+<span class="normal">386</span>
+<span class="normal">387</span>
+<span class="normal">388</span>
+<span class="normal">389</span>
+<span class="normal">390</span>
+<span class="normal">391</span>
+<span class="normal">392</span>
+<span class="normal">393</span>
+<span class="normal">394</span>
+<span class="normal">395</span>
+<span class="normal">396</span>
+<span class="normal">397</span>
+<span class="normal">398</span>
+<span class="normal">399</span>
+<span class="normal">400</span>
+<span class="normal">401</span>
+<span class="normal">402</span>
+<span class="normal">403</span>
+<span class="normal">404</span>
+<span class="normal">405</span>
+<span class="normal">406</span>
+<span class="normal">407</span>
+<span class="normal">408</span>
+<span class="normal">409</span>
+<span class="normal">410</span>
+<span class="normal">411</span>
+<span class="normal">412</span>
+<span class="normal">413</span>
+<span class="normal">414</span>
+<span class="normal">415</span>
+<span class="normal">416</span>
+<span class="normal">417</span>
+<span class="normal">418</span>
+<span class="normal">419</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="gh"># MDAT Multimodal Plan</span>
+<a id="L2" name="L2"></a>
+<a id="L3" name="L3"></a><span class="gu">## Verdict</span>
+<a id="L4" name="L4"></a>
+<a id="L5" name="L5"></a>The good news: MDAT already has most of the primitives you need. The missing part is not a new storage engine, it is a <span class="gs">**thin column and stream routing layer**</span>. Today three places hard-code <span class="sb">`data`</span> + <span class="sb">`meta`</span>:
+<a id="L6" name="L6"></a>
+<a id="L7" name="L7"></a><span class="k">-</span><span class="w"> </span><span class="sb">`_encode_record`</span> / <span class="sb">`_write_one`</span> / <span class="sb">`_write_documents`</span>
+<a id="L8" name="L8"></a><span class="k">-</span><span class="w"> </span><span class="sb">`_compose_return`</span> / <span class="sb">`set_default_wanted`</span>
+<a id="L9" name="L9"></a><span class="k">-</span><span class="w"> </span><span class="sb">`set_iteration_modality`</span> / <span class="sb">`__next__`</span>
+<a id="L10" name="L10"></a>
+<a id="L11" name="L11"></a>Everything else already generalizes:
+<a id="L12" name="L12"></a>
+<a id="L13" name="L13"></a><span class="k">-</span><span class="w"> </span><span class="sb">`db_types`</span> in <span class="sb">`create_submdat`</span> / <span class="sb">`add_submdat`</span> already creates arbitrary LMDB databases.
+<a id="L14" name="L14"></a><span class="k">-</span><span class="w"> </span><span class="sb">`submdat_database.is_extra`</span> already names extra storage roles.
+<a id="L15" name="L15"></a><span class="k">-</span><span class="w"> </span><span class="sb">`database_ref.extra_data`</span> is already a free-form JSON slot.
+<a id="L16" name="L16"></a><span class="k">-</span><span class="w"> </span>Strategies already declare arbitrary <span class="sb">`required_databases`</span> and <span class="sb">`returns`</span>.
+<a id="L17" name="L17"></a><span class="k">-</span><span class="w"> </span><span class="sb">`prepare_extra_data_for_storage`</span> already handles <span class="sb">`bytes`</span>, <span class="sb">`str`</span>, <span class="sb">`np.ndarray`</span>, and JSON.
+<a id="L18" name="L18"></a><span class="k">-</span><span class="w"> </span>The pretokenization worker already writes arbitrary extra output DBs.
+<a id="L19" name="L19"></a>
+<a id="L20" name="L20"></a>So the fastest path is to <span class="gs">**stop treating &quot;data&quot; and &quot;meta&quot; as special cases**</span> and expose a small <span class="sb">`ColumnSpec`</span> abstraction on top of what exists. The same abstraction then extends naturally to true multimodal streams.
+<a id="L21" name="L21"></a>
+<a id="L22" name="L22"></a><span class="gu">## 1. Labels: nearly free</span>
+<a id="L23" name="L23"></a>
+<a id="L24" name="L24"></a>Key insight: labels are already ingested. <span class="sb">`_write_documents`</span> pops only <span class="sb">`data_key`</span> and serializes every other field into <span class="sb">`meta`</span>. So a <span class="sb">`label`</span> field is already stored, with no ingestion or schema change.
+<a id="L25" name="L25"></a>
+<a id="L26" name="L26"></a>Fastest path:
+<a id="L27" name="L27"></a>
+<a id="L28" name="L28"></a><span class="k">1.</span> Move the label fields from <span class="sb">`LazyDataModuleConfig`</span> to the base <span class="sb">`DataConfig`</span>:
+<a id="L29" name="L29"></a><span class="w">   </span><span class="k">-</span><span class="w"> </span><span class="sb">`task`</span>
+<a id="L30" name="L30"></a><span class="w">   </span><span class="k">-</span><span class="w"> </span><span class="sb">`label_column`</span>
+<a id="L31" name="L31"></a><span class="w">   </span><span class="k">-</span><span class="w"> </span><span class="sb">`label2id`</span>
+<a id="L32" name="L32"></a><span class="w">   </span><span class="k">-</span><span class="w"> </span><span class="sb">`id2label`</span>
+<a id="L33" name="L33"></a><span class="w">   </span><span class="k">-</span><span class="w"> </span><span class="sb">`scan_labels`</span>
+<a id="L34" name="L34"></a><span class="w">   </span><span class="k">-</span><span class="w"> </span><span class="sb">`missing_label_values`</span>
+<a id="L35" name="L35"></a><span class="k">2.</span> Extract the label resolver from <span class="sb">`LazyIterableDataset`</span> into a small shared helper (<span class="sb">`LabelResolver`</span>), or reuse its methods directly.
+<a id="L36" name="L36"></a><span class="k">3.</span> In <span class="sb">`MDATDataModule.collate_fn`</span>, labels are already consumed via <span class="sb">`item.get(&#39;labels&#39;)`</span>; the only missing piece is producing that key.
+<a id="L37" name="L37"></a><span class="k">4.</span> In <span class="sb">`MDatContainer.__next__`</span>, attach labels to the returned dict:
+<a id="L38" name="L38"></a><span class="w">   </span><span class="k">-</span><span class="w"> </span>document-level label: repeat it on every chunk of that document;
+<a id="L39" name="L39"></a><span class="w">   </span><span class="k">-</span><span class="w"> </span>token-level label: later, slice it with the same chunk ranges.
+<a id="L40" name="L40"></a>
+<a id="L41" name="L41"></a>Bootstrap option, zero MDAT changes:
+<a id="L42" name="L42"></a>
+<a id="L43" name="L43"></a><span class="k">-</span><span class="w"> </span>set <span class="sb">`keep_metadata: true`</span>;
+<a id="L44" name="L44"></a><span class="k">-</span><span class="w"> </span>in <span class="sb">`MDATDataModule.collate_fn`</span>, read <span class="sb">`item[&#39;metadata&#39;][label_column]`</span>;
+<a id="L45" name="L45"></a><span class="k">-</span><span class="w"> </span>map it with the shared resolver.
+<a id="L46" name="L46"></a>
+<a id="L47" name="L47"></a>That works immediately for sentence-level/regression labels, but ships the whole metadata dict with every chunk. The cleaner version is a dedicated top-level <span class="sb">`labels`</span> key emitted by the container.
+<a id="L48" name="L48"></a>
+<a id="L49" name="L49"></a>Important: <span class="sb">`MDATDataModuleConfig`</span> currently does not inherit label fields, so step 1 is required either way.
+<a id="L50" name="L50"></a>
+<a id="L51" name="L51"></a><span class="gu">## 2. Files and float tensors: use extra LMDB columns</span>
+<a id="L52" name="L52"></a>
+<a id="L53" name="L53"></a>Do <span class="gs">**not**</span> put tensors in <span class="sb">`meta`</span>: <span class="sb">`orjson`</span> cannot serialize <span class="sb">`bytes`</span>/<span class="sb">`ndarray`</span>, and large float lists in JSON are slow.
+<a id="L54" name="L54"></a>
+<a id="L55" name="L55"></a>Fastest integration path:
+<a id="L56" name="L56"></a>
+<a id="L57" name="L57"></a><span class="gu">### 2.1 Add a `ColumnSpec`</span>
+<a id="L58" name="L58"></a>
+<a id="L59" name="L59"></a>Something like:
+<a id="L60" name="L60"></a>
+<a id="L61" name="L61"></a><span class="sb">```python</span>
+<a id="L62" name="L62"></a><span class="n">ColumnSpec</span><span class="p">(</span>
+<a id="L63" name="L63"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;vision_features&quot;</span><span class="p">,</span>
+<a id="L64" name="L64"></a>    <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;tensor&quot;</span><span class="p">,</span>        <span class="c1"># text | json | bytes | file | tensor</span>
+<a id="L65" name="L65"></a>    <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;float16&quot;</span><span class="p">,</span>
+<a id="L66" name="L66"></a>    <span class="n">shape</span><span class="o">=</span><span class="p">[</span><span class="mi">768</span><span class="p">],</span>
+<a id="L67" name="L67"></a>    <span class="n">storage</span><span class="o">=</span><span class="s2">&quot;vision_features&quot;</span><span class="p">,</span>   <span class="c1"># LMDB role name</span>
+<a id="L68" name="L68"></a>    <span class="n">source_key</span><span class="o">=</span><span class="s2">&quot;clip_features&quot;</span><span class="p">,</span>
+<a id="L69" name="L69"></a>    <span class="n">per_chunk</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<a id="L70" name="L70"></a><span class="p">)</span>
+<a id="L71" name="L71"></a><span class="sb">```</span>
+<a id="L72" name="L72"></a>
+<a id="L73" name="L73"></a>Store the spec JSON in <span class="sb">`database_ref.extra_data`</span> for raw and pretokenized databases. This reuses an existing field, needs no new table, and is backward compatible because it is normally <span class="sb">`NULL`</span>.
+<a id="L74" name="L74"></a>
+<a id="L75" name="L75"></a><span class="gu">### 2.2 Generalize ingestion</span>
+<a id="L76" name="L76"></a>
+<a id="L77" name="L77"></a>Replace the hard-coded data/meta write with a column loop:
+<a id="L78" name="L78"></a>
+<a id="L79" name="L79"></a><span class="k">-</span><span class="w"> </span><span class="sb">`data`</span> -&gt; text/blob as today;
+<a id="L80" name="L80"></a><span class="k">-</span><span class="w"> </span><span class="sb">`meta`</span> -&gt; scalar labels and JSON metadata as today;
+<a id="L81" name="L81"></a><span class="k">-</span><span class="w"> </span><span class="sb">`vision_features`</span> -&gt; <span class="sb">`np.asarray(...).tobytes(order=&quot;C&quot;)`</span>;
+<a id="L82" name="L82"></a><span class="k">-</span><span class="w"> </span><span class="sb">`image_bytes`</span> / <span class="sb">`file`</span> -&gt; raw bytes;
+<a id="L83" name="L83"></a><span class="k">-</span><span class="w"> </span><span class="sb">`image_path`</span> -&gt; string in meta, optional file DB.
+<a id="L84" name="L84"></a>
+<a id="L85" name="L85"></a>Touch points:
+<a id="L86" name="L86"></a>
+<a id="L87" name="L87"></a><span class="k">-</span><span class="w"> </span><span class="sb">`_encode_record`</span>
+<a id="L88" name="L88"></a><span class="k">-</span><span class="w"> </span><span class="sb">`_write_one`</span>
+<a id="L89" name="L89"></a><span class="k">-</span><span class="w"> </span><span class="sb">`_write_documents`</span>
+<a id="L90" name="L90"></a><span class="k">-</span><span class="w"> </span><span class="sb">`MDatWriter.write`</span>
+<a id="L91" name="L91"></a>
+<a id="L92" name="L92"></a><span class="gu">### 2.3 Generalize reading</span>
+<a id="L93" name="L93"></a>
+<a id="L94" name="L94"></a>Extend <span class="sb">`_compose_return`</span> and <span class="sb">`set_iteration_modality`</span> so requested extra columns are decoded from their <span class="sb">`ColumnSpec`</span>:
+<a id="L95" name="L95"></a>
+<a id="L96" name="L96"></a><span class="k">-</span><span class="w"> </span>tensor: <span class="sb">`np.frombuffer(value, dtype=spec.dtype).reshape(spec.shape)`</span>;
+<a id="L97" name="L97"></a><span class="k">-</span><span class="w"> </span>file/bytes: raw bytes;
+<a id="L98" name="L98"></a><span class="k">-</span><span class="w"> </span>text: decode UTF-8;
+<a id="L99" name="L99"></a><span class="k">-</span><span class="w"> </span>json: <span class="sb">`orjson.loads`</span>.
+<a id="L100" name="L100"></a>
+<a id="L101" name="L101"></a>Then <span class="sb">`__next__`</span> can return:
+<a id="L102" name="L102"></a>
+<a id="L103" name="L103"></a><span class="sb">```python</span>
+<a id="L104" name="L104"></a><span class="p">{</span>
+<a id="L105" name="L105"></a>    <span class="s2">&quot;object&quot;</span><span class="p">:</span> <span class="n">tokens</span><span class="p">,</span>
+<a id="L106" name="L106"></a>    <span class="s2">&quot;modality&quot;</span><span class="p">:</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span>
+<a id="L107" name="L107"></a>    <span class="s2">&quot;labels&quot;</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span>
+<a id="L108" name="L108"></a>    <span class="s2">&quot;vision_features&quot;</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span>
+<a id="L109" name="L109"></a>    <span class="s2">&quot;image_bytes&quot;</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span>
+<a id="L110" name="L110"></a>    <span class="s2">&quot;metadata&quot;</span><span class="p">:</span> <span class="o">...</span><span class="p">,</span>
+<a id="L111" name="L111"></a><span class="p">}</span>
+<a id="L112" name="L112"></a><span class="sb">```</span>
+<a id="L113" name="L113"></a>
+<a id="L114" name="L114"></a>No new storage concept: the extra DBs already exist in <span class="sb">`create_submdat(db_types=...)`</span>.
+<a id="L115" name="L115"></a>
+<a id="L116" name="L116"></a><span class="gu">### 2.4 Pretokenization</span>
+<a id="L117" name="L117"></a>
+<a id="L118" name="L118"></a>No engine change is needed:
+<a id="L119" name="L119"></a>
+<a id="L120" name="L120"></a><span class="k">-</span><span class="w"> </span>a splitter can return <span class="sb">`&quot;vision_features&quot;: np.ndarray(...)`</span>;
+<a id="L121" name="L121"></a><span class="k">-</span><span class="w"> </span><span class="sb">`prepare_extra_data_for_storage`</span> already serializes ndarrays;
+<a id="L122" name="L122"></a><span class="k">-</span><span class="w"> </span>the worker already writes arbitrary extra return DBs;
+<a id="L123" name="L123"></a><span class="k">-</span><span class="w"> </span>the strategy already supports <span class="sb">`required_databases=[&quot;tokens&quot;, &quot;chunks&quot;, &quot;vision_features&quot;]`</span>.
+<a id="L124" name="L124"></a>
+<a id="L125" name="L125"></a>You only need to record dtype/shape in the column spec and expose the extra column during iteration.
+<a id="L126" name="L126"></a>
+<a id="L127" name="L127"></a><span class="gu">### 2.5 Files</span>
+<a id="L128" name="L128"></a>
+<a id="L129" name="L129"></a>Two modes, choose per column:
+<a id="L130" name="L130"></a>
+<a id="L131" name="L131"></a><span class="k">-</span><span class="w"> </span><span class="sb">`file`</span> with storage <span class="sb">`blob`</span>: MDAT owns the bytes in an extra LMDB DB. Good for small media, self-contained datasets.
+<a id="L132" name="L132"></a><span class="k">-</span><span class="w"> </span><span class="sb">`file`</span> with storage <span class="sb">`path`</span>: MDAT stores only a path/URI in meta. Better for very large media and 1 TB corpora; the loader opens the file on demand.
+<a id="L133" name="L133"></a>
+<a id="L134" name="L134"></a>For true portability, path mode needs the same relative-root treatment you already use for linked datasets / assets.
+<a id="L135" name="L135"></a>
+<a id="L136" name="L136"></a><span class="gu">## 3. True multimodal datasets</span>
+<a id="L137" name="L137"></a>
+<a id="L138" name="L138"></a>This is the supplemental case. It does not require a different storage engine; it requires one more generalization: <span class="gs">**a document is a collection of named streams, not one text blob plus metadata**</span>.
+<a id="L139" name="L139"></a>
+<a id="L140" name="L140"></a><span class="gu">### 3.1 Dataset shapes to support</span>
+<a id="L141" name="L141"></a>
+<a id="L142" name="L142"></a><span class="k">1.</span> <span class="gs">**Monomodal**</span>: one stream only (<span class="sb">`text`</span> or <span class="sb">`audio`</span> or <span class="sb">`image`</span>).
+<a id="L143" name="L143"></a><span class="k">2.</span> <span class="gs">**Multi-monomodal**</span>: a view or batch contains documents from different single-modality datasets, for example a text submdat and an image submdat. Each sample still has one stream, but the batch can mix modalities.
+<a id="L144" name="L144"></a><span class="k">3.</span> <span class="gs">**True multimodal**</span>: one document has several streams, for example <span class="sb">`text + audio`</span>, <span class="sb">`text + image`</span>, <span class="sb">`text + audio + image`</span>, or video with frames and audio.
+<a id="L145" name="L145"></a>
+<a id="L146" name="L146"></a>The same manifest and iteration path should serve all three, with the simple cases being degenerate cases of the general one.
+<a id="L147" name="L147"></a>
+<a id="L148" name="L148"></a><span class="gu">### 3.2 Core abstraction: `StreamSpec`</span>
+<a id="L149" name="L149"></a>
+<a id="L150" name="L150"></a><span class="sb">`ColumnSpec`</span> from section 2 becomes the degenerate case of <span class="sb">`StreamSpec`</span>.
+<a id="L151" name="L151"></a>
+<a id="L152" name="L152"></a><span class="sb">```python</span>
+<a id="L153" name="L153"></a><span class="n">StreamSpec</span><span class="p">(</span>
+<a id="L154" name="L154"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;audio&quot;</span><span class="p">,</span>              <span class="c1"># stream name inside the document</span>
+<a id="L155" name="L155"></a>    <span class="n">modality</span><span class="o">=</span><span class="s2">&quot;audio&quot;</span><span class="p">,</span>          <span class="c1"># canonical modality name</span>
+<a id="L156" name="L156"></a>    <span class="n">modality_id</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>             <span class="c1"># compact integer used in masks</span>
+<a id="L157" name="L157"></a>    <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;discrete&quot;</span><span class="p">,</span>           <span class="c1"># text | discrete | continuous | file | raw_bytes</span>
+<a id="L158" name="L158"></a>    <span class="n">source</span><span class="o">=</span><span class="s2">&quot;audio_path&quot;</span><span class="p">,</span>       <span class="c1"># source field in the input record</span>
+<a id="L159" name="L159"></a>    <span class="n">storage</span><span class="o">=</span><span class="s2">&quot;audio_bytes&quot;</span><span class="p">,</span>     <span class="c1"># raw storage DB, if any</span>
+<a id="L160" name="L160"></a>    <span class="n">encoder</span><span class="o">=</span><span class="s2">&quot;encodec&quot;</span><span class="p">,</span>         <span class="c1"># pretokenizer / autoencoder name</span>
+<a id="L161" name="L161"></a>    <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;float32&quot;</span><span class="p">,</span>           <span class="c1"># for continuous streams</span>
+<a id="L162" name="L162"></a>    <span class="n">shape</span><span class="o">=</span><span class="p">[</span><span class="mi">80</span><span class="p">],</span>                <span class="c1"># per-element shape, for continuous streams</span>
+<a id="L163" name="L163"></a>    <span class="n">vocab_offset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>         <span class="c1"># optional, for a shared token id space</span>
+<a id="L164" name="L164"></a>    <span class="n">per_chunk</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>           <span class="c1"># document-level or chunk-aligned output</span>
+<a id="L165" name="L165"></a><span class="p">)</span>
+<a id="L166" name="L166"></a><span class="sb">```</span>
+<a id="L167" name="L167"></a>
+<a id="L168" name="L168"></a>A dataset manifest declares:
+<a id="L169" name="L169"></a>
+<a id="L170" name="L170"></a><span class="k">-</span><span class="w"> </span>the stream list;
+<a id="L171" name="L171"></a><span class="k">-</span><span class="w"> </span>the canonical modality vocabulary (<span class="sb">`text=0, audio=1, image=2, ...`</span>);
+<a id="L172" name="L172"></a><span class="k">-</span><span class="w"> </span>the mixing mode (<span class="sb">`single`</span>, <span class="sb">`concat`</span>, <span class="sb">`parallel`</span>, later <span class="sb">`interleave`</span>);
+<a id="L173" name="L173"></a><span class="k">-</span><span class="w"> </span>optional per-stream chunking and alignment rules.
+<a id="L174" name="L174"></a>
+<a id="L175" name="L175"></a>Example:
+<a id="L176" name="L176"></a>
+<a id="L177" name="L177"></a><span class="sb">```yaml</span>
+<a id="L178" name="L178"></a><span class="nt">modalities</span><span class="p">:</span>
+<a id="L179" name="L179"></a><span class="w">  </span><span class="nt">text</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<a id="L180" name="L180"></a><span class="w">  </span><span class="nt">audio</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="L181" name="L181"></a><span class="w">  </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<a id="L182" name="L182"></a>
+<a id="L183" name="L183"></a><span class="nt">streams</span><span class="p">:</span>
+<a id="L184" name="L184"></a><span class="w">  </span><span class="nt">text</span><span class="p">:</span>
+<a id="L185" name="L185"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
+<a id="L186" name="L186"></a><span class="w">    </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
+<a id="L187" name="L187"></a><span class="w">    </span><span class="nt">encoder</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">gettone</span>
+<a id="L188" name="L188"></a><span class="w">    </span><span class="nt">modality_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<a id="L189" name="L189"></a><span class="w">  </span><span class="nt">audio</span><span class="p">:</span>
+<a id="L190" name="L190"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file</span>
+<a id="L191" name="L191"></a><span class="w">    </span><span class="nt">source</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">audio_path</span>
+<a id="L192" name="L192"></a><span class="w">    </span><span class="nt">storage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">audio_bytes</span>
+<a id="L193" name="L193"></a><span class="w">    </span><span class="nt">encoder</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encodec</span>
+<a id="L194" name="L194"></a><span class="w">    </span><span class="nt">modality_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="L195" name="L195"></a>
+<a id="L196" name="L196"></a><span class="nt">mix</span><span class="p">:</span>
+<a id="L197" name="L197"></a><span class="w">  </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">concat</span><span class="w">          </span><span class="c1"># single | concat | parallel | interleave</span>
+<a id="L198" name="L198"></a><span class="w">  </span><span class="nt">order</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">text</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">audio</span><span class="p p-Indicator">]</span>
+<a id="L199" name="L199"></a><span class="sb">```</span>
+<a id="L200" name="L200"></a>
+<a id="L201" name="L201"></a><span class="gu">### 3.3 Storage model</span>
+<a id="L202" name="L202"></a>
+<a id="L203" name="L203"></a>Raw storage:
+<a id="L204" name="L204"></a>
+<a id="L205" name="L205"></a><span class="k">-</span><span class="w"> </span>primary text remains <span class="sb">`data`</span>;
+<a id="L206" name="L206"></a><span class="k">-</span><span class="w"> </span><span class="sb">`meta`</span> keeps labels, stream descriptions, lengths, file names, mime types, and other JSON-safe fields;
+<a id="L207" name="L207"></a><span class="k">-</span><span class="w"> </span>extra raw roles hold bytes or tensors:
+<a id="L208" name="L208"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span><span class="sb">`audio_bytes`</span>, <span class="sb">`image_bytes`</span>, <span class="sb">`video_frames`</span>;
+<a id="L209" name="L209"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span><span class="sb">`audio_features`</span>, <span class="sb">`vision_features`</span>, etc.;
+<a id="L210" name="L210"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>or path strings in <span class="sb">`meta`</span> when <span class="sb">`file`</span> mode is <span class="sb">`path`</span>.
+<a id="L211" name="L211"></a>
+<a id="L212" name="L212"></a>Pretokenized storage:
+<a id="L213" name="L213"></a>
+<a id="L214" name="L214"></a><span class="k">-</span><span class="w"> </span>unified discrete mode: <span class="sb">`tokens`</span>, <span class="sb">`chunks`</span>, <span class="sb">`token_modality_ids`</span>;
+<a id="L215" name="L215"></a><span class="k">-</span><span class="w"> </span>parallel stream mode: per-stream roles such as <span class="sb">`text_tokens`</span>, <span class="sb">`text_chunks`</span>, <span class="sb">`audio_tokens`</span>, <span class="sb">`audio_chunks`</span>;
+<a id="L216" name="L216"></a><span class="k">-</span><span class="w"> </span>optional document-level roles: <span class="sb">`modality_mask`</span>, <span class="sb">`stream_lengths`</span>;
+<a id="L217" name="L217"></a><span class="k">-</span><span class="w"> </span>optional continuous roles: <span class="sb">`audio_features`</span>, <span class="sb">`vision_features`</span>.
+<a id="L218" name="L218"></a>
+<a id="L219" name="L219"></a>The existing <span class="sb">`submdat_database.is_extra`</span> and <span class="sb">`database_ref.extra_data`</span> mechanisms are sufficient for all of these.
+<a id="L220" name="L220"></a>
+<a id="L221" name="L221"></a><span class="gu">### 3.4 Suitable input formats</span>
+<a id="L222" name="L222"></a>
+<a id="L223" name="L223"></a>Support three input shapes without changing the storage engine:
+<a id="L224" name="L224"></a>
+<a id="L225" name="L225"></a><span class="k">1.</span> <span class="gs">**Manifest JSONL**</span> (recommended for large corpora):
+<a id="L226" name="L226"></a>
+<a id="L227" name="L227"></a><span class="sb">```json</span>
+<a id="L228" name="L228"></a><span class="p">{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="s2">&quot;1&quot;</span><span class="p">,</span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="nt">&quot;audio_path&quot;</span><span class="p">:</span><span class="s2">&quot;/data/a/1.wav&quot;</span><span class="p">,</span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="s2">&quot;news&quot;</span><span class="p">}</span>
+<a id="L229" name="L229"></a><span class="p">{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="s2">&quot;2&quot;</span><span class="p">,</span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="s2">&quot;...&quot;</span><span class="p">,</span><span class="nt">&quot;image_path&quot;</span><span class="p">:</span><span class="s2">&quot;/data/i/2.png&quot;</span><span class="p">,</span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="s2">&quot;sport&quot;</span><span class="p">}</span>
+<a id="L230" name="L230"></a><span class="sb">```</span>
+<a id="L231" name="L231"></a>
+<a id="L232" name="L232"></a>The dataset manifest maps <span class="sb">`text`</span>, <span class="sb">`audio_path`</span>, <span class="sb">`image_path`</span> to streams and says which fields are files, which are text, and which encoders to use.
+<a id="L233" name="L233"></a>
+<a id="L234" name="L234"></a><span class="k">2.</span> <span class="gs">**Document bundle directories**</span>:
+<a id="L235" name="L235"></a>
+<a id="L236" name="L236"></a><span class="sb">```text</span>
+<a id="L237" name="L237"></a>doc_0001/
+<a id="L238" name="L238"></a>  text.txt
+<a id="L239" name="L239"></a>  audio.wav
+<a id="L240" name="L240"></a>  image.png
+<a id="L241" name="L241"></a>  meta.json
+<a id="L242" name="L242"></a><span class="sb">```</span>
+<a id="L243" name="L243"></a>
+<a id="L244" name="L244"></a>A bundle iterator can discover files by name convention and feed the same stream manifest.
+<a id="L245" name="L245"></a>
+<a id="L246" name="L246"></a><span class="k">3.</span> <span class="gs">**Already encoded inputs**</span>:
+<a id="L247" name="L247"></a>
+<a id="L248" name="L248"></a><span class="sb">```json</span>
+<a id="L249" name="L249"></a><span class="p">{</span><span class="nt">&quot;text_tokens&quot;</span><span class="p">:[</span><span class="err">...</span><span class="p">],</span><span class="nt">&quot;text_chunks&quot;</span><span class="p">:[[</span><span class="mi">0</span><span class="p">,</span><span class="mi">12</span><span class="p">]],</span><span class="nt">&quot;audio_tokens&quot;</span><span class="p">:[</span><span class="err">...</span><span class="p">],</span><span class="nt">&quot;audio_chunks&quot;</span><span class="p">:[[</span><span class="mi">0</span><span class="p">,</span><span class="mi">50</span><span class="p">]]}</span>
+<a id="L250" name="L250"></a><span class="sb">```</span>
+<a id="L251" name="L251"></a>
+<a id="L252" name="L252"></a>This is important for autoencoders: if features or audio tokens were computed offline, ingestion should be able to write them directly into the pretokenized-side roles, without re-running the encoder.
+<a id="L253" name="L253"></a>
+<a id="L254" name="L254"></a>For HuggingFace datasets, a small converter maps HF columns (including <span class="sb">`PIL.Image`</span>, <span class="sb">`Audio`</span>, arrays) onto the same stream manifest.
+<a id="L255" name="L255"></a>
+<a id="L256" name="L256"></a><span class="gu">### 3.5 Pretokenization for multimodal</span>
+<a id="L257" name="L257"></a>
+<a id="L258" name="L258"></a>Fastest path: <span class="gs">**one multi-stream strategy per dataset**</span>, not one strategy per stream.
+<a id="L259" name="L259"></a>
+<a id="L260" name="L260"></a>The strategy receives the document with all requested raw streams (<span class="sb">`wants_from_db = [&quot;data&quot;, &quot;audio_bytes&quot;, ...]`</span>) and returns all encoded streams in one pass:
+<a id="L261" name="L261"></a>
+<a id="L262" name="L262"></a><span class="sb">```python</span>
+<a id="L263" name="L263"></a><span class="p">{</span>
+<a id="L264" name="L264"></a>    <span class="s2">&quot;tokens&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">],</span>                    <span class="c1"># unified discrete sequence, concat mode</span>
+<a id="L265" name="L265"></a>    <span class="s2">&quot;chunks&quot;</span><span class="p">:</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span> <span class="o">...</span><span class="p">],</span>
+<a id="L266" name="L266"></a>    <span class="s2">&quot;token_modality_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">],</span>        <span class="c1"># aligned with tokens</span>
+<a id="L267" name="L267"></a>    <span class="s2">&quot;stream_lengths&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="mi">120</span><span class="p">,</span> <span class="s2">&quot;audio&quot;</span><span class="p">:</span> <span class="mi">300</span><span class="p">},</span>
+<a id="L268" name="L268"></a>    <span class="s2">&quot;modality_mask&quot;</span><span class="p">:</span> <span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">],</span>
+<a id="L269" name="L269"></a><span class="p">}</span>
+<a id="L270" name="L270"></a><span class="sb">```</span>
+<a id="L271" name="L271"></a>
+<a id="L272" name="L272"></a>Or, in parallel mode:
+<a id="L273" name="L273"></a>
+<a id="L274" name="L274"></a><span class="sb">```python</span>
+<a id="L275" name="L275"></a><span class="p">{</span>
+<a id="L276" name="L276"></a>    <span class="s2">&quot;text_tokens&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">],</span> <span class="s2">&quot;text_chunks&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">],</span>
+<a id="L277" name="L277"></a>    <span class="s2">&quot;audio_tokens&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">],</span> <span class="s2">&quot;audio_chunks&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">...</span><span class="p">],</span>
+<a id="L278" name="L278"></a>    <span class="s2">&quot;modality_mask&quot;</span><span class="p">:</span> <span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">],</span>
+<a id="L279" name="L279"></a><span class="p">}</span>
+<a id="L280" name="L280"></a><span class="sb">```</span>
+<a id="L281" name="L281"></a>
+<a id="L282" name="L282"></a>This reuses the existing strategy manifest, <span class="sb">`required_databases`</span>, <span class="sb">`returns`</span>, splitter registry, and worker. The splitter is simply multimodal-aware: it can hold several encoders and emit several named outputs.
+<a id="L283" name="L283"></a>
+<a id="L284" name="L284"></a>Per-stream strategies are more flexible but require coordinating several pretokenization databases and several chunk streams. That is a larger change and is not needed for the first multimodal implementation.
+<a id="L285" name="L285"></a>
+<a id="L286" name="L286"></a><span class="gu">### 3.6 Modality masks and ids</span>
+<a id="L287" name="L287"></a>
+<a id="L288" name="L288"></a>Use two compact representations, both requested only when needed:
+<a id="L289" name="L289"></a>
+<a id="L290" name="L290"></a><span class="k">1.</span> <span class="gs">**Per-sequence mask**</span>:
+<a id="L291" name="L291"></a>
+<a id="L292" name="L292"></a><span class="sb">```python</span>
+<a id="L293" name="L293"></a><span class="s2">&quot;modality_mask&quot;</span><span class="p">:</span> <span class="p">[</span><span class="kc">True</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">]</span>   <span class="c1"># over the dataset&#39;s modality registry</span>
+<a id="L294" name="L294"></a><span class="c1"># or, more compact:</span>
+<a id="L295" name="L295"></a><span class="s2">&quot;present_modalities&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
+<a id="L296" name="L296"></a><span class="sb">```</span>
+<a id="L297" name="L297"></a>
+<a id="L298" name="L298"></a><span class="k">2.</span> <span class="gs">**Per-element ids**</span> for a unified discrete sequence:
+<a id="L299" name="L299"></a>
+<a id="L300" name="L300"></a><span class="sb">```python</span>
+<a id="L301" name="L301"></a><span class="s2">&quot;token_modality_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
+<a id="L302" name="L302"></a><span class="sb">```</span>
+<a id="L303" name="L303"></a>
+<a id="L304" name="L304"></a>Rules:
+<a id="L305" name="L305"></a>
+<a id="L306" name="L306"></a><span class="k">-</span><span class="w"> </span><span class="sb">`token_modality_ids`</span> has exactly the same length as <span class="sb">`tokens`</span>;
+<a id="L307" name="L307"></a><span class="k">-</span><span class="w"> </span>it is chunked and sliced exactly like <span class="sb">`tokens`</span>;
+<a id="L308" name="L308"></a><span class="k">-</span><span class="w"> </span>it travels as a following attribute in <span class="sb">`UnpaddedTensor`</span>/<span class="sb">`PaddedTensor`</span>, so padding and unpadding stay aligned;
+<a id="L309" name="L309"></a><span class="k">-</span><span class="w"> </span><span class="sb">`modality_mask`</span> is a sample-level property and is repeated on every chunk of that document;
+<a id="L310" name="L310"></a><span class="k">-</span><span class="w"> </span><span class="sb">`stream_lengths`</span> and <span class="sb">`stream_offsets`</span> let the model split a concatenated sequence if it needs to;
+<a id="L311" name="L311"></a><span class="k">-</span><span class="w"> </span>for continuous streams, use <span class="sb">`feature_modality_ids`</span> per frame/vector or a per-stream presence mask.
+<a id="L312" name="L312"></a>
+<a id="L313" name="L313"></a>Do not store a dense one-hot <span class="sb">`[seq_len, num_modalities]`</span> mask by default. Store compact ids, and derive one-hot tensors in <span class="sb">`collate_fn`</span> if a model wants them.
+<a id="L314" name="L314"></a>
+<a id="L315" name="L315"></a><span class="gu">### 3.7 Chunking and alignment</span>
+<a id="L316" name="L316"></a>
+<a id="L317" name="L317"></a>The key reuse: <span class="gs">**unified discrete sequences keep the existing `tokens` / `chunks` machinery**</span>.
+<a id="L318" name="L318"></a>
+<a id="L319" name="L319"></a><span class="k">-</span><span class="w"> </span><span class="sb">`token_modality_ids`</span> is stored once per document and sliced with the same chunk ranges as <span class="sb">`tokens`</span>.
+<a id="L320" name="L320"></a><span class="k">-</span><span class="w"> </span>token-level labels get the same treatment.
+<a id="L321" name="L321"></a><span class="k">-</span><span class="w"> </span>document-level labels and <span class="sb">`modality_mask`</span> are repeated on every chunk.
+<a id="L322" name="L322"></a>
+<a id="L323" name="L323"></a>For parallel streams:
+<a id="L324" name="L324"></a>
+<a id="L325" name="L325"></a><span class="k">-</span><span class="w"> </span>each stream has its own <span class="sb">`tokens`</span> / <span class="sb">`chunks`</span>;
+<a id="L326" name="L326"></a><span class="k">-</span><span class="w"> </span>the container yields a dict of chunked streams plus <span class="sb">`modality_mask`</span>;
+<a id="L327" name="L327"></a><span class="k">-</span><span class="w"> </span>the data module pads and collates each stream independently.
+<a id="L328" name="L328"></a>
+<a id="L329" name="L329"></a>The current chunked iterator already knows how to slice one token sequence by chunk ranges. The multimodal work is to apply the same slicing to aligned columns (<span class="sb">`token_modality_ids`</span>, token labels) and to add a parallel-stream modality for independent streams.
+<a id="L330" name="L330"></a>
+<a id="L331" name="L331"></a><span class="gu">### 3.8 Token vocabularies</span>
+<a id="L332" name="L332"></a>
+<a id="L333" name="L333"></a>When concatenating discrete streams, token ids from different tokenizers can collide.
+<a id="L334" name="L334"></a>
+<a id="L335" name="L335"></a>Two valid designs:
+<a id="L336" name="L336"></a>
+<a id="L337" name="L337"></a><span class="k">1.</span> <span class="gs">**Local ids plus modality ids**</span> (recommended): each stream keeps its own local token ids; <span class="sb">`token_modality_ids`</span> tells the model which embedding table to use. No vocabulary rewriting is needed.
+<a id="L338" name="L338"></a><span class="k">2.</span> <span class="gs">**Global ids with offsets**</span>: assign disjoint ranges with <span class="sb">`vocab_offset`</span> per stream and add the offset at ingestion or in the model. This requires the model to know the global vocabulary layout.
+<a id="L339" name="L339"></a>
+<a id="L340" name="L340"></a>The data layer should support both, but store local ids plus modality ids by default. This keeps tokenizers independent and avoids silent collisions.
+<a id="L341" name="L341"></a>
+<a id="L342" name="L342"></a><span class="gu">### 3.9 Labels in multimodal datasets</span>
+<a id="L343" name="L343"></a>
+<a id="L344" name="L344"></a><span class="k">-</span><span class="w"> </span>Document-level labels live in <span class="sb">`meta`</span> and are repeated on every chunk.
+<a id="L345" name="L345"></a><span class="k">-</span><span class="w"> </span>Token-level labels live in an aligned column and are sliced with <span class="sb">`tokens`</span> and <span class="sb">`token_modality_ids`</span>.
+<a id="L346" name="L346"></a><span class="k">-</span><span class="w"> </span>Per-stream labels are just another stream or metadata field; for example, a transcript is a text stream, not a special case.
+<a id="L347" name="L347"></a><span class="k">-</span><span class="w"> </span>Missing labels continue to use the existing <span class="sb">`missing_label_values`</span> and <span class="sb">`IGNORE_INDEX`</span> behaviour.
+<a id="L348" name="L348"></a>
+<a id="L349" name="L349"></a><span class="gu">### 3.10 Reporting and validation</span>
+<a id="L350" name="L350"></a>
+<a id="L351" name="L351"></a>The dataset must be able to report, on request:
+<a id="L352" name="L352"></a>
+<a id="L353" name="L353"></a><span class="k">-</span><span class="w"> </span>per-stream token counts, chunk counts, and feature shapes;
+<a id="L354" name="L354"></a><span class="k">-</span><span class="w"> </span>the modality vocabulary and the mix mode;
+<a id="L355" name="L355"></a><span class="k">-</span><span class="w"> </span>how many documents contain each modality;
+<a id="L356" name="L356"></a><span class="k">-</span><span class="w"> </span>missing or malformed streams;
+<a id="L357" name="L357"></a><span class="k">-</span><span class="w"> </span>whether <span class="sb">`token_modality_ids`</span> length matches <span class="sb">`tokens`</span> length;
+<a id="L358" name="L358"></a><span class="k">-</span><span class="w"> </span>whether chunk ranges cover the sequence exactly;
+<a id="L359" name="L359"></a><span class="k">-</span><span class="w"> </span>whether <span class="sb">`stream_lengths`</span> sums to the unified length;
+<a id="L360" name="L360"></a><span class="k">-</span><span class="w"> </span>whether <span class="sb">`modality_mask`</span> agrees with <span class="sb">`present_modalities`</span>.
+<a id="L361" name="L361"></a>
+<a id="L362" name="L362"></a>Add these to <span class="sb">`stats`</span>, <span class="sb">`info_dataset`</span>, <span class="sb">`peek`</span>, and <span class="sb">`check`</span>. The existing <span class="sb">`check`</span> and <span class="sb">`stats`</span> commands are the natural homes.
+<a id="L363" name="L363"></a>
+<a id="L364" name="L364"></a><span class="gu">## 4. Recommended order</span>
+<a id="L365" name="L365"></a>
+<a id="L366" name="L366"></a><span class="k">1.</span> <span class="gs">**Labels bootstrap**</span>: move label fields to <span class="sb">`DataConfig`</span>, reuse the label resolver, emit <span class="sb">`labels`</span> from <span class="sb">`__next__`</span>. No storage change.
+<a id="L367" name="L367"></a><span class="k">2.</span> <span class="gs">**ColumnSpec and ingestion/reading routing**</span>: tensors and files as extra columns. No strategy engine change.
+<a id="L368" name="L368"></a><span class="k">3.</span> <span class="gs">**Iteration exposure**</span>: document-level extra columns and labels attached to chunks.
+<a id="L369" name="L369"></a><span class="k">4.</span> <span class="gs">**Unified multimodal**</span>: stream manifest, <span class="sb">`concat`</span> mode, <span class="sb">`token_modality_ids`</span>, <span class="sb">`modality_mask`</span>, per-stream stats.
+<a id="L370" name="L370"></a><span class="k">5.</span> <span class="gs">**Parallel and continuous streams**</span>: per-stream token/chunk columns, feature streams, independent collation.
+<a id="L371" name="L371"></a><span class="k">6.</span> <span class="gs">**File path mode / external media store**</span> when corpus size demands it.
+<a id="L372" name="L372"></a>
+<a id="L373" name="L373"></a><span class="gu">## 5. Main files and touchpoints</span>
+<a id="L374" name="L374"></a>
+<a id="L375" name="L375"></a><span class="k">-</span><span class="w"> </span><span class="sb">`matformer/dataclasses/data_dataclasses.py`</span>
+<a id="L376" name="L376"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>move label fields to <span class="sb">`DataConfig`</span>;
+<a id="L377" name="L377"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>add stream manifest fields to <span class="sb">`MDATDataModuleConfig`</span>.
+<a id="L378" name="L378"></a><span class="k">-</span><span class="w"> </span><span class="sb">`matformer/data/lazy_dataset.py`</span>
+<a id="L379" name="L379"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>extract reusable label resolution.
+<a id="L380" name="L380"></a><span class="k">-</span><span class="w"> </span><span class="sb">`matformer/data/matformer_data_module.py`</span>
+<a id="L381" name="L381"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>extend <span class="sb">`MDATDataModule.collate_fn`</span> for labels, <span class="sb">`token_modality_ids`</span>, and parallel streams.
+<a id="L382" name="L382"></a><span class="k">-</span><span class="w"> </span><span class="sb">`matformer/data/mdat/mdat.py`</span>
+<a id="L383" name="L383"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span><span class="sb">`_encode_record`</span>, <span class="sb">`_write_one`</span>, <span class="sb">`_write_documents`</span>;
+<a id="L384" name="L384"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span><span class="sb">`_compose_return`</span>, <span class="sb">`set_default_wanted`</span>;
+<a id="L385" name="L385"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span><span class="sb">`MDatWriter`</span>, <span class="sb">`MDatReader`</span>;
+<a id="L386" name="L386"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>validation helpers.
+<a id="L387" name="L387"></a><span class="k">-</span><span class="w"> </span><span class="sb">`matformer/data/mdat/container.py`</span>
+<a id="L388" name="L388"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span><span class="sb">`set_iteration_modality`</span>, <span class="sb">`__next__`</span>, <span class="sb">`load_next_document`</span>;
+<a id="L389" name="L389"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>parallel-stream chunking.
+<a id="L390" name="L390"></a><span class="k">-</span><span class="w"> </span><span class="sb">`matformer/data/mdat/sql_database.py`</span>
+<a id="L391" name="L391"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>optionally a <span class="sb">`columns`</span> or <span class="sb">`streams`</span> JSON field, or use <span class="sb">`database_ref.extra_data`</span> only.
+<a id="L392" name="L392"></a><span class="k">-</span><span class="w"> </span><span class="sb">`matformer/data/mdat/strategy.py`</span>
+<a id="L393" name="L393"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>already supports arbitrary <span class="sb">`returns`</span>; add stream and dtype validation.
+<a id="L394" name="L394"></a><span class="k">-</span><span class="w"> </span><span class="sb">`matformer/data/mdat/splitters/*`</span>
+<a id="L395" name="L395"></a><span class="w">  </span><span class="k">-</span><span class="w"> </span>add a multi-stream splitter and a passthrough/autoencoder-feature splitter.
+<a id="L396" name="L396"></a>
+<a id="L397" name="L397"></a><span class="gu">## 6. Main gotchas</span>
+<a id="L398" name="L398"></a>
+<a id="L399" name="L399"></a><span class="k">-</span><span class="w"> </span><span class="sb">`_write_documents`</span> currently requires a text field and skips records shorter than 10 bytes. Image-only and audio-only datasets need this relaxed.
+<a id="L400" name="L400"></a><span class="k">-</span><span class="w"> </span><span class="sb">`persist_progress`</span> hard-codes <span class="sb">`data.dat`</span> and <span class="sb">`meta.dat`</span> and raises on extra DBs. Generalize disk-size accounting per role.
+<a id="L401" name="L401"></a><span class="k">-</span><span class="w"> </span><span class="sb">`_load_next_document_inner`</span> delegates to <span class="sb">`MDat.__getitem__`</span>; that is the single best integration point for extra columns, labels, and modality ids.
+<a id="L402" name="L402"></a><span class="k">-</span><span class="w"> </span>The prefetch thread uses <span class="sb">`__getitem__`</span>; extra columns must be cheap and thread-safe.
+<a id="L403" name="L403"></a><span class="k">-</span><span class="w"> </span><span class="sb">`orjson`</span> cannot serialize bytes or ndarrays; keep them out of <span class="sb">`meta`</span>.
+<a id="L404" name="L404"></a><span class="k">-</span><span class="w"> </span>Extra DBs need their own map sizes. <span class="sb">`map_sizes`</span> already exists; the automatic input-size inference only knows about data/meta today.
+<a id="L405" name="L405"></a><span class="k">-</span><span class="w"> </span>Fixed-shape tensors should store shape/dtype once per column; variable shapes need a per-row header or shape in <span class="sb">`meta`</span>.
+<a id="L406" name="L406"></a><span class="k">-</span><span class="w"> </span>For concat mode, <span class="sb">`token_modality_ids`</span> must be sliced with the same chunk ranges as <span class="sb">`tokens`</span>.
+<a id="L407" name="L407"></a><span class="k">-</span><span class="w"> </span>For parallel streams, the current single <span class="sb">`chunked_tokens`</span> iterator is not enough; a multistream chunked modality is required.
+<a id="L408" name="L408"></a><span class="k">-</span><span class="w"> </span>For continuous features, decide whether they are document-level (repeat per chunk) or frame-level (slice with time chunks).
+<a id="L409" name="L409"></a><span class="k">-</span><span class="w"> </span>File path mode must resolve relative paths against the dataset root or assets root, like linked datasets already do.
+<a id="L410" name="L410"></a>
+<a id="L411" name="L411"></a><span class="gu">## 7. Open decisions</span>
+<a id="L412" name="L412"></a>
+<a id="L413" name="L413"></a><span class="k">-</span><span class="w"> </span>One multimodal submdat with several streams, or several linked submdats composed by a view? Recommended: one submdat with streams, because it keeps a single document key space and a single chunk space.
+<a id="L414" name="L414"></a><span class="k">-</span><span class="w"> </span>Mask representation: compact per-element ids plus a per-sample presence mask; one-hot is derived in collate.
+<a id="L415" name="L415"></a><span class="k">-</span><span class="w"> </span>Token vocabulary strategy: local ids plus modality ids, or global ids with offsets. Recommended: local ids plus modality ids first.
+<a id="L416" name="L416"></a><span class="k">-</span><span class="w"> </span>Where the canonical modality vocabulary lives: dataset manifest or strategy manifest. Recommended: dataset manifest, exposed by <span class="sb">`info`</span>.
+<a id="L417" name="L417"></a><span class="k">-</span><span class="w"> </span>File bytes versus file paths: bytes for small portable datasets, paths for large media.
+<a id="L418" name="L418"></a><span class="k">-</span><span class="w"> </span>Whether continuous features are pretokenized or read raw during iteration.
+<a id="L419" name="L419"></a><span class="k">-</span><span class="w"> </span>Whether the first multimodal version supports only <span class="sb">`concat`</span> mode, with <span class="sb">`parallel`</span> as a second phase. Recommended: yes.
+</code></pre></div></td></tr></table></div>
+</div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

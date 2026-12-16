@@ -1,16 +1,12 @@
 #matformer/matformer_registry.py
-# MATFORMER_ASSETS: the shared folder for datasets, checkpoints, configs, logs and plugins.
-# Declared by configuration.yaml in the repo root (or the MATFORMER_ASSETS env var); the folder
-# tree is created here if it is configured but missing. Everything is optional: no declaration,
-# no effect. Helpers and $ASSETS path expansion live in matformer/utils/matformer_assets.py.
+#@TODO: Considered that this no longer just instantiate the registry but also the server, the matformer_asset and, at this point, let's import also the env_variables 
+#@ Thus, this file could be renamed to matformer_globals, as it no longer just instantiate the registry and, for this reason, we no longer need to call the file in utils/ matformer_registry_implementation but just matformer_registry
+#@ Those are simply file name changes, but a good use of find and grep is required to avoid breaking imports
+
 from matformer.utils import matformer_assets
 matformer_assets.bootstrap()
-
 from matformer.utils.matformer_registry_implementation import MatformerRegistry
 registry = MatformerRegistry()
 registry.populate_registry()
-
-# The Matformer server rides on the registry: wherever the framework is imported, it is up.
-# Quietly skips when disabled (MATFORMER_SERVER=0) or when another process already holds the port.
-from matformer.server import start_server
+from matformer.interface.server import start_server
 start_server()

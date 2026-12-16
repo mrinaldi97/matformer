@@ -1,0 +1,417 @@
+# Vectors & Steering: unified vector store workbench, interactive 2D/3D scatter explorer,
+# contrastive extraction (from labeled store, dataset, or prompts), and live multi-vector steering.
+
+[page]
+id = "steering"
+title = "Vectors & Steering"
+subtitle = "explore embeddings, extract directions, and combine live steering"
+
+[source.banks]
+local = "store.banks"
+
+[source.vectors]
+rpc = "vectors.list"
+params = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", kind = "{store.kind}" }
+when = { field = "store.filename", truthy = true }
+on_answer = "vectors_state"
+
+[source.active]
+rpc = "plugin.list"
+when_model = true
+on_answer = "steering_only"
+
+# ── Store bar ─────────────────────────────────────────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "label", text = "Store" },
+  { type = "pathentry", id = "store_filename", exts = [".lmdb", ".duckdb", ".db"], title = "Choose a vector store", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] } },
+  { type = "label", text = "Backend", layout = { side = "left", pad = [[6, 0], 0] } },
+  { type = "combo", id = "store_backend", values = ["lmdb", "duckdb"], width = 8, default = "lmdb", layout = { pad = [3, 0] } },
+  { type = "label", text = "Databank" },
+  { type = "combo", id = "store_databank", searchable = true, readonly = false, values_source = "banks", value_column = "databank", default = "", width = 18, layout = { pad = [3, 0] }, do = [{ handler = "store_publish" }, { refresh = ["vectors"] }] },
+  { type = "button", text = "Open", variant = "primary", layout = { pad = [3, 0] }, do = [ { handler = "store_open" } ] },
+  { type = "button", text = "Refresh", variant = "ghost", layout = { pad = [2, 0] }, do = [ { handler = "store_refresh" } ] },
+]
+
+# ── Action bar ────────────────────────────────────────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "menubutton", text = "Extract contrastive ▾", variant = "primary", items = [
+    { label = "From labeled store (existing vectors / activations)…", do = [{ handler = "need_store" }, { dialog = "contrastive_store" }] },
+    { label = "From dataset file (JSONL / CSV)…", do = [{ handler = "need_store" }, { dialog = "contrastive_dataset" }] },
+    { label = "From manual prompt pairs…", do = [{ handler = "need_store" }, { dialog = "contrastive_manual" }] },
+    { sep = true },
+    { label = "Guided contrastive wizard…", do = [{ wizard = { id = "steering_contrastive", initial = { store_file = "{store.filename}", store_backend = "{store.backend}", store_databank = "{store.databank}" } } }] },
+  ] },
+  { type = "button", text = "Apply to sockets…", layout = { pad = [4, 0] }, from_table = "vectors_table", enable_if = "{row.name}", do = [{ handler = "need_store" }, { dialog = "apply_steering" }] },
+  { type = "button", text = "Word embeddings…", variant = "ghost", layout = { pad = [2, 0] }, do = [{ wizard = "word_embeddings" }] },
+  { type = "menubutton", text = "More ▾", variant = "ghost", layout = { pad = [2, 0] }, items = [
+    { label = "Manual steering (vector / file)…", do = [{ dialog = "manual_steering" }] },
+    { label = "Save custom vector…", do = [{ handler = "need_store" }, { dialog = "save" }] },
+    { label = "Classify selected…", do = [{ handler = "need_store" }, { dialog = "classify" }] },
+    { label = "Find nearest…", do = [{ handler = "need_store" }, { dialog = "nearest" }] },
+    { sep = true },
+    { label = "Export vectors JSON…", do = [{ handler = "need_store" }, { dialog = "export" }] },
+    { label = "Import vectors JSON…", do = [{ handler = "need_store" }, { dialog = "import_json" }] },
+  ] },
+]
+
+# ── Two clean tabs: Vectors & Steering + Scatter & 3D Explorer ────────────────────────────
+[[view]]
+type = "tabs"
+id = "vec_tabs"
+layout = { stretch = "both", grow = true }
+children = [
+  { tab = "Vectors & Steering", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "label", text = "Filter:" },
+      { type = "entry", id = "vec_filter", filter_on = "vectors_table", layout = { side = "left", stretch = "x", grow = true, pad = [6, 0] } },
+      { type = "label", text = "Kind:", layout = { pad = [[6, 2], 0] } },
+      { type = "combo", id = "kind", values = ["all", "steering", "embedding", "prototype", "probe", "vector"], width = 11, default = "all", do = [{ handler = "store_publish" }, { refresh = ["vectors"] }] },
+    ] },
+    { type = "paned", orient = "vertical", layout = { stretch = "both", grow = true }, children = [
+      { type = "box", weight = 3, children = [
+        { type = "table", id = "vectors_table", source = "vectors", at = "vectors", columns = ["name", "kind", "label", "address", "pooling", "alpha", "dim", "description"], height = 11, empty = "open a vector store above or extract your first vector", filter_by = "{value.vec_filter}", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ handler = "need_store" }, { dialog = "apply_steering" }], menu = [
+          { label = "Apply to sockets…", do = [{ handler = "need_store" }, { dialog = "apply_steering" }] },
+          { label = "Find nearest…", do = [{ handler = "need_store" }, { dialog = "nearest" }] },
+          { label = "Classify…", do = [{ handler = "need_store" }, { dialog = "classify" }] },
+          { label = "Inspect details", do = [{ rpc = "vectors.get", params = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", name = "{row.name}", kind = "{row.kind}" }, window = "Vector — {row.name}" }] },
+          { sep = true },
+          { label = "Copy name", do = [{ copy = "{row.name}" }] },
+          { label = "Copy socket address", do = [{ copy = "{row.address}" }] },
+          { sep = true },
+          { label = "Delete", do = [{ confirm = "Delete vector '{row.name}'?" }, { rpc = "vectors.delete", params = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", name = "{row.name}", kind = "{row.kind}" }, toast = "deleted {row.name}", refresh = ["vectors"] }] },
+        ] },
+      ] },
+      { type = "box", weight = 2, children = [
+        { type = "slider_list", id = "steering_panel", title = "Mounted steering vectors (live intensity)", empty = "No active steering vectors. Use 'Apply to sockets…' or 'Paste / Manual…' to combine vectors.", label_key = "id", sub_key = "socket", value_key = "alpha", min = -5.0, max = 5.0, on_change = [{ handler = "steer_set_alpha" }], on_remove = [{ rpc = "plugin.detach", params = { id = "{row.id}" }, refresh = ["active"] }], actions = [
+          { text = "Paste / Manual…", variant = "ghost", do = [{ dialog = "manual_steering" }] },
+          { text = "Clear all", variant = "danger", do = [{ rpc = "steer.clear", toast = "steering cleared", refresh = ["active"] }] },
+        ], layout = { stretch = "both", grow = true, pad = [0, [4, 0]] } },
+      ] },
+    ] },
+  ] },
+  { tab = "Scatter & 3D Explorer", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+      { type = "label", text = "Address:" },
+      { type = "button", text = "<", width = 3, variant = "ghost", tip = "Previous address", layout = { pad = [[4, 1], 0] }, do = [{ handler = "store_step_address", delta = -1 }] },
+      { type = "combo", id = "address", searchable = true, width = 24, layout = { side = "left", stretch = "x", grow = true, pad = [2, 0] } },
+      { type = "button", text = ">", width = 3, variant = "ghost", tip = "Next address", layout = { pad = [[1, 4], 0] }, do = [{ handler = "store_step_address", delta = 1 }] },
+      { type = "combo", id = "viz_method", values = ["pca", "umap", "tsne"], default = "pca", width = 7, layout = { pad = [[4, 2], 0] } },
+      { type = "combo", id = "viz_dims", values = ["2D", "3D"], default = "2D", width = 4, layout = { pad = [2, 0] } },
+      { type = "button", text = "Plot", variant = "primary", layout = { pad = [4, 0] }, do = [{ handler = "store_reduce" }] },
+      { type = "menubutton", text = "Tools ▾", variant = "ghost", layout = { pad = [2, 0] }, items = [
+        { label = "Plot ALL addresses combined (whole model)", do = [{ handler = "store_reduce_all_addresses" }] },
+        { sep = true },
+        { label = "Reduction parameters…", do = [{ dialog = "reduce_params" }] },
+        { label = "Save reduction…", do = [{ dialog = "save_reduction" }] },
+        { label = "Load reduction…", do = [{ dialog = "load_reduction" }] },
+        { sep = true },
+        { label = "Compute cluster / selection centroid…", do = [{ dialog = "centroid" }] },
+        { label = "Export selected vectors…", do = [{ dialog = "export_selection" }] },
+        { sep = true },
+        { label = "Embedding geometry stats", do = [{ handler = "store_geometry" }] },
+        { label = "High-D nearest neighbors", do = [{ handler = "store_highd_neighbors" }] },
+        { label = "Switch to Activations Explorer", do = [{ nav = "activations" }] },
+      ] },
+      { type = "menubutton", text = "Live ▾", variant = "ghost", layout = { pad = [2, 0] }, items = [
+        { label = "Project prompt(s)…", do = [{ dialog = "project_live_text" }] },
+        { label = "Project dataset…", do = [{ dialog = "project_live_dataset" }] },
+        { sep = true },
+        { label = "Replay generation trajectory…", do = [{ dialog = "replay_trajectory" }] },
+        { label = "Export trajectory GIF…", do = [{ handler = "store_export_gif" }] },
+      ] },
+    ] },
+    { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+      { type = "label", text = "Color:", tone = "muted" },
+      { type = "combo", id = "viz_color_by", values = ["(none)", "label", "kind", "lemma"], default = "label", width = 12, readonly = false, layout = { pad = [3, 0] } },
+      { type = "label", text = "Text:", tone = "muted", layout = { pad = [[6, 2], 0] } },
+      { type = "entry", id = "viz_text_filter", width = 14, layout = { side = "left", stretch = "x", grow = true, pad = [2, 0] }, keys = "return", do = [{ handler = "store_reduce" }] },
+      { type = "label", text = "Label:", tone = "muted", layout = { pad = [[6, 2], 0] } },
+      { type = "entry", id = "viz_label_filter", width = 12, layout = { pad = [2, 0] }, keys = "return", do = [{ handler = "store_reduce" }] },
+      { type = "label", text = "Max:", tone = "muted", layout = { pad = [[6, 2], 0] } },
+      { type = "entry", id = "viz_max_points", default = "2000", width = 6, layout = { pad = [2, 0] } },
+      { type = "check", id = "viz_group_avg", text = "Group avg", default = false, layout = { pad = [4, 0] } },
+      { type = "check", id = "viz_live", text = "Live", default = false, layout = { pad = [4, 0] } },
+    ] },
+    { type = "interactive_plot", id = "scatter_plot", height = 360, layout = { stretch = "both", grow = true }, on_point_click = [{ handler = "store_point_clicked" }], on_coord_click = [{ handler = "store_coord_clicked" }], on_region_select = [{ handler = "store_region_selected" }], on_export_gif = [{ handler = "store_export_gif" }], on_detach = [{ handler = "store_detach_plot" }], menu = [
+      { label = "Export selected vectors…", do = [{ dialog = "export_selection" }] },
+      { label = "Compute centroid (plot / steer)…", do = [{ dialog = "centroid" }] },
+      { sep = true },
+      { label = "High-D nearest neighbors", do = [{ handler = "store_highd_neighbors" }] },
+      { label = "Embedding geometry stats", do = [{ handler = "store_geometry" }] },
+      { sep = true },
+      { label = "Clear selection", do = [{ handler = "store_scatter_clear_sel" }] },
+      { label = "Reset view", do = [{ handler = "store_scatter_reset" }] },
+    ] },
+  ] },
+]
+
+[on]
+open = [{ handler = "seed_store" }, { handler = "store_publish" }, { refresh = ["vectors", "active"] }]
+server = [{ handler = "seed_store" }, { handler = "store_publish" }, { refresh = ["vectors", "active"] }]
+
+[on.event.task_state]
+do = [{ refresh = ["active"] }]
+
+[dialog.reduce_params]
+title = "Dimensionality reduction parameters"
+accept = "Apply & Recompute"
+min_width = 480
+fields = [
+  { name = "perplexity", label = "t-SNE perplexity", kind = "float", default = 30.0 },
+  { name = "n_neighbors", label = "UMAP n_neighbors", kind = "int", default = 15 },
+  { name = "min_dist", label = "UMAP min_dist", kind = "float", default = 0.1 },
+  { name = "metric", label = "Distance metric", kind = "choice", default = "euclidean", options = ["euclidean", "cosine", "manhattan"] },
+  { name = "normalize", label = "L2 normalize vectors", kind = "bool", default = false },
+  { name = "seed", label = "Random seed", kind = "int", default = 42 },
+  { name = "as_job", label = "Always run as background job (abortable)", kind = "bool", default = false },
+]
+do = [{ handler = "store_set_reduce_params" }]
+
+[dialog.project_live_text]
+title = "Project live prompt(s) onto frozen vector space"
+accept = "Project prompts"
+min_width = 560
+fields = [
+  { name = "texts", label = "Prompt texts (one per line)", kind = "textarea", rows = 5, doc = "Each prompt is projected as a distinct black cross without recomputing store statistics." },
+  { name = "pooling", label = "Token pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
+  { name = "socket", label = "Socket address", kind = "text", default = "{value.address}" },
+]
+require = ["texts"]
+do = [{ handler = "store_project_live" }]
+
+[dialog.project_live_dataset]
+title = "Project dataset onto frozen vector space"
+accept = "Project dataset"
+min_width = 580
+fields = [
+  { name = "dataset_path", label = "Lazy dataset file", kind = "path", exts = [".jsonl", ".csv", ".json"] },
+  { name = "text_column", label = "Text column", kind = "text", default = "text" },
+  { name = "label_column", label = "Label column (optional)", kind = "text" },
+  { name = "aggregate_by_label", label = "Aggregate one cross per label", kind = "bool", default = false },
+  { name = "limit", label = "Sample limit", kind = "int", default = 64 },
+  { name = "pooling", label = "Token pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
+  { name = "socket", label = "Socket address", kind = "text", default = "{value.address}" },
+]
+require = ["dataset_path"]
+do = [{ handler = "store_project_live" }]
+
+[dialog.save_reduction]
+title = "Save computed reduction on server"
+accept = "Save"
+min_width = 480
+fields = [
+  { name = "name", label = "Name", kind = "text", default = "reduction" },
+  { name = "path", label = "Custom file path (optional)", kind = "path" },
+]
+do = [{ handler = "store_save_reduction" }]
+
+[dialog.load_reduction]
+title = "Load saved reduction"
+accept = "Load"
+min_width = 480
+fields = [
+  { name = "path", label = "Saved reduction file", kind = "path", exts = [".pt", ".pkl", ".json"] },
+]
+require = ["path"]
+do = [{ handler = "store_load_reduction" }]
+
+[dialog.centroid]
+title = "Compute cluster / selection centroid"
+accept = "Compute"
+min_width = 500
+fields = [
+  { name = "label", label = "Label value (blank = selected region)", kind = "text" },
+  { name = "save_as", label = "Save centroid as vector name (optional)", kind = "text" },
+  { name = "vector_store", label = "Target vector store (optional)", kind = "path", default = "{store.filename}", exts = [".lmdb"] },
+]
+do = [{ handler = "store_centroid" }]
+
+[dialog.export_selection]
+title = "Export selected vectors / documents"
+accept = "Export"
+min_width = 520
+fields = [
+  { name = "output_path", label = "Output path", kind = "path" },
+  { name = "format", label = "Format", kind = "choice", default = "jsonl", options = ["jsonl", "csv"] },
+  { name = "assign_label", label = "Assign new label (optional)", kind = "text" },
+  { name = "label_column", label = "Label column name", kind = "text", default = "label" },
+]
+require = ["output_path"]
+do = [{ handler = "store_export_selection" }]
+
+[dialog.replay_trajectory]
+title = "Replay generation trajectory"
+accept = "Load trajectory"
+min_width = 480
+fields = [
+  { name = "generation_id", label = "Generation ID (blank = latest live)", kind = "text" },
+]
+do = [{ handler = "store_replay_trajectory" }]
+
+[dialog.manual_steering]
+title = "Manual steering"
+accept = "Mount steering"
+min_width = 760
+min_height = 520
+explicit = true
+fetch = [ { rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "socket" } ]
+fields = [
+  { name = "name", label = "Label (optional)", kind = "text", default = "manual" },
+  { name = "direction", label = "Direction (JSON list of floats)", kind = "json" },
+  { name = "direction_file", label = "Or direction file (.json / .pt)", kind = "path", exts = [".json", ".pt"] },
+  { name = "socket", label = "Target sockets", kind = "dual_list", height = 9, left_title = "Model sockets", right_title = "Steered sockets" },
+  { name = "alpha", label = "Alpha", kind = "float", default = 1.0 },
+  { name = "positions", label = "Token positions", kind = "choice", default = "all", options = ["all", "last", "first"] },
+]
+require = [ "socket" ]
+do = [ { rpc = "steer.apply", params = { name = "{answers.name}", direction = "{answers.direction}", direction_file = "{answers.direction_file}", socket = "{answers.socket}", alpha = "{answers.alpha}", positions = "{answers.positions}" }, toast = "steering mounted", refresh = ["active"] } ]
+
+[dialog.apply_steering]
+title = "Apply steering — {row.name}"
+accept = "Mount steering"
+min_width = 760
+min_height = 460
+explicit = true
+fetch = [ { rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "socket" } ]
+fields = [
+  { name = "socket", label = "Target sockets", kind = "dual_list", default = "{row.address}", height = 9, left_title = "Model sockets", right_title = "Steered sockets" },
+  { name = "alpha", label = "Alpha (intensity)", kind = "float", default = "{row.alpha|1.0}" },
+  { name = "positions", label = "Token positions", kind = "choice", default = "all", options = ["all", "last", "first"] },
+]
+require = [ "socket" ]
+do = [ { rpc = "steer.apply", params = { vector = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", name = "{row.name}", kind = "{row.kind}" }, socket = "{answers.socket}", alpha = "{answers.alpha}", positions = "{answers.positions}" }, toast = "steering mounted", refresh = ["active"] } ]
+
+[dialog.contrastive_store]
+title = "Extract contrastive vector from labeled store"
+accept = "Extract & save"
+min_width = 640
+explicit = true
+fields = [
+  { name = "name", label = "Output steering vector name", kind = "text", doc = "Computes mean(positive_label) - mean(negative_label) from stored activations/vectors." },
+  { name = "source_file", label = "Source labeled store", kind = "path", default = "{store.filename}", exts = [".lmdb", ".duckdb", ".db"] },
+  { name = "source_databank", label = "Source databank", kind = "text", default = "{store.databank|vectors}" },
+  { name = "address", label = "Socket address", kind = "text", default = "{value.address}" },
+  { name = "label_key", label = "Metadata label key", kind = "text", default = "label" },
+  { name = "positive_label", label = "Positive class label", kind = "text" },
+  { name = "negative_label", label = "Negative class label", kind = "text" },
+  { name = "alpha", label = "Default alpha", kind = "float", default = 1.0 },
+  { name = "normalize", label = "Normalize unit norm", kind = "bool", default = true },
+  { name = "apply", label = "Mount steering immediately", kind = "bool", default = false },
+]
+require = [ "name", "source_file", "positive_label", "negative_label" ]
+do = [ { rpc = "vectors.contrastive", params = { mode = "store", store = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}" }, source_store = { filename = "{answers.source_file}", backend = "{store.backend}", databank = "{answers.source_databank}" }, name = "{answers.name}", address = "{answers.address}", label_key = "{answers.label_key}", positive_label = "{answers.positive_label}", negative_label = "{answers.negative_label}", alpha = "{answers.alpha}", normalize = "{answers.normalize}", apply = "{answers.apply}" }, toast = true, refresh = ["vectors", "active"] } ]
+
+[dialog.contrastive_dataset]
+title = "Extract contrastive vector from dataset"
+accept = "Extract & save"
+min_width = 640
+explicit = true
+fetch = [ { rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "address" } ]
+fields = [
+  { name = "name", label = "Output steering vector name", kind = "text", doc = "Runs the loaded model on positive vs negative dataset rows and saves mean(pos) - mean(neg)." },
+  { name = "dataset_path", label = "Dataset file", kind = "path", exts = [".jsonl", ".csv", ".json", ".tsv", ".parquet"] },
+  { name = "text_column", label = "Text column", kind = "text", default = "text" },
+  { name = "label_column", label = "Label column", kind = "text", default = "label" },
+  { name = "positive_label", label = "Positive class label", kind = "text" },
+  { name = "negative_label", label = "Negative class label", kind = "text" },
+  { name = "address", label = "Socket address", kind = "choice", editable = true },
+  { name = "pool", label = "Token pooling", kind = "choice", default = "last", options = ["last", "mean", "first", "max"] },
+  { name = "limit", label = "Max rows per class", kind = "int", default = 128 },
+  { name = "alpha", label = "Default alpha", kind = "float", default = 1.0 },
+  { name = "normalize", label = "Normalize unit norm", kind = "bool", default = true },
+  { name = "apply", label = "Mount steering immediately", kind = "bool", default = false },
+]
+require = [ "name", "dataset_path", "positive_label", "negative_label", "address" ]
+do = [ { rpc = "vectors.contrastive", params = { mode = "dataset", store = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}" }, name = "{answers.name}", dataset_path = "{answers.dataset_path}", text_column = "{answers.text_column}", label_column = "{answers.label_column}", positive_label = "{answers.positive_label}", negative_label = "{answers.negative_label}", address = "{answers.address}", pool = "{answers.pool}", limit = "{answers.limit}", alpha = "{answers.alpha}", normalize = "{answers.normalize}", apply = "{answers.apply}" }, toast = true, refresh = ["vectors", "active"] } ]
+
+[dialog.contrastive_manual]
+title = "Extract contrastive vector from prompt pairs"
+accept = "Extract & save"
+min_width = 720
+explicit = true
+fetch = [ { rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "address" } ]
+fields = [
+  { name = "name", label = "Output steering vector name", kind = "text", doc = "Computes mean(positive prompts) - mean(negative prompts) at the chosen socket." },
+  { name = "address", label = "Socket address", kind = "choice", editable = true },
+  { name = "positive_texts", label = "Positive prompts (one per line)", kind = "textarea", rows = 4 },
+  { name = "negative_texts", label = "Negative prompts (one per line)", kind = "textarea", rows = 4 },
+  { name = "pool", label = "Token pooling", kind = "choice", default = "last", options = ["last", "mean", "first", "max"] },
+  { name = "alpha", label = "Default alpha", kind = "float", default = 1.0 },
+  { name = "normalize", label = "Normalize unit norm", kind = "bool", default = true },
+  { name = "apply", label = "Mount steering immediately", kind = "bool", default = false },
+]
+require = [ "name", "address", "positive_texts", "negative_texts" ]
+do = [ { rpc = "vectors.contrastive", params = { store = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}" }, name = "{answers.name}", address = "{answers.address}", positive_texts = "{answers.positive_texts}", negative_texts = "{answers.negative_texts}", pool = "{answers.pool}", alpha = "{answers.alpha}", normalize = "{answers.normalize}", apply = "{answers.apply}" }, toast = true, refresh = ["vectors", "active"] } ]
+
+[dialog.save]
+title = "Save a vector"
+accept = "Save"
+min_width = 680
+explicit = true
+fetch = [ { rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "address" } ]
+fields = [
+  { name = "name", label = "Name", kind = "text" },
+  { name = "kind", label = "Kind", kind = "choice", default = "steering", options = ["steering", "embedding", "prototype", "probe", "vector"] },
+  { name = "label", label = "Label (optional)", kind = "text" },
+  { name = "address", label = "Address (socket)", kind = "choice", editable = true },
+  { name = "alpha", label = "Alpha", kind = "float", default = 1.0 },
+  { name = "description", label = "Description", kind = "text" },
+  { name = "vector", label = "Direction (JSON list of floats)", kind = "json" },
+]
+require = [ "name", "vector" ]
+do = [ { rpc = "vectors.save", params = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", name = "{answers.name}", kind = "{answers.kind}", label = "{answers.label}", address = "{answers.address}", alpha = "{answers.alpha}", description = "{answers.description}", vector = "{answers.vector}" }, toast = "vector saved", refresh = ["vectors"] } ]
+
+[dialog.nearest]
+title = "Find nearest vectors"
+accept = "Search"
+min_width = 560
+explicit = true
+fields = [
+  { name = "name", label = "Vector", kind = "text", default = "{row.name}" },
+  { name = "search_kind", label = "Search kind", kind = "choice", default = "all", options = ["all", "steering", "embedding", "prototype", "probe", "vector"] },
+  { name = "k", label = "Top k", kind = "int", default = 10 },
+  { name = "metric", label = "Metric", kind = "choice", default = "cosine", options = ["cosine", "dot", "l2"] },
+]
+require = [ "name" ]
+do = [ { rpc = "vectors.nearest", params = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", name = "{answers.name}", k = "{answers.k}", metric = "{answers.metric}" }, window = "Nearest — {answers.name}" } ]
+
+[dialog.classify]
+title = "Classify a vector by similarity"
+accept = "Run"
+min_width = 560
+explicit = true
+fields = [
+  { name = "name", label = "Vector", kind = "text", default = "{row.name}" },
+  { name = "k", label = "k", kind = "int", default = 5 },
+  { name = "metric", label = "Metric", kind = "choice", default = "cosine", options = ["cosine", "dot", "l2"] },
+]
+require = [ "name" ]
+do = [ { rpc = "vectors.classify", params = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", name = "{answers.name}", k = "{answers.k}", metric = "{answers.metric}" }, window = "Classify — {answers.name}" } ]
+
+[dialog.export]
+title = "Export vectors to JSON"
+accept = "Export"
+min_width = 560
+explicit = true
+fields = [
+  { name = "path", label = "Output JSON path", kind = "path" },
+]
+require = [ "path" ]
+do = [ { rpc = "vectors.export", params = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", path = "{answers.path}" }, toast = "exported vectors" } ]
+
+[dialog.import_json]
+title = "Import vectors from JSON"
+accept = "Import"
+min_width = 560
+explicit = true
+fields = [
+  { name = "path", label = "Source JSON path", kind = "path", exts = [".json"] },
+]
+require = [ "path" ]
+do = [ { rpc = "vectors.import", params = { filename = "{store.filename}", backend = "{store.backend}", databank = "{store.databank}", path = "{answers.path}" }, toast = "imported vectors", refresh = ["vectors"] } ]

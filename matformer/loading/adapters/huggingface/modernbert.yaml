@@ -20,7 +20,7 @@
 #    and decoder.weight is tied to the token embeddings (decoder ships only decoder.bias).
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: false
     training_objective: masked
     bias: false

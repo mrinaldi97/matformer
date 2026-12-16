@@ -1,0 +1,468 @@
+[page]
+id = "mdat"
+title = "Data & MDAT"
+via = "mdat.call"
+on_open = ["datasets", "views", "strategies", "transforms", "docs"]
+
+[source.datasets]
+cmd = "ls_datasets"
+when = { field = "opened", truthy = true }
+
+[source.views]
+cmd = "views"
+when = { field = "opened", truthy = true }
+
+[source.strategies]
+cmd = "strategies"
+when = { field = "opened", truthy = true }
+
+[source.transforms]
+cmd = "transforms"
+when = { field = "opened", truthy = true }
+
+[source.docs]
+cmd = "peek"
+after = "datasets"
+when = { field = "dataset ?? value.ds_pick", truthy = true }
+args = { dataset = "{dataset ?? value.ds_pick}", n = "{value.page_size:int}", offset = "{offset|0}", mode = "{value.browse_mode|documents}" }
+
+[source.lazy_docs]
+cmd = "lazy_peek"
+when = { field = "lazy_loaded", truthy = true }
+args = { path = "{value.lazy_path}", file_format = "{value.lazy_format|auto}", split = "{value.lazy_split|train}", n = "{value.lazy_page_size:int}", offset = "{lazy_offset|0}", text_column = "{value.lazy_text_col|text}", label_column = "{value.lazy_label_col}" }
+
+[source.lazy_info]
+cmd = "lazy_info"
+when = { field = "lazy_loaded", truthy = true }
+args = { path = "{value.lazy_path}", file_format = "{value.lazy_format|auto}", split = "{value.lazy_split|train}", text_column = "{value.lazy_text_col|text}", label_column = "{value.lazy_label_col}" }
+
+# ── Tabbed workbench: MDAT Corpus + Lazy Dataset Explorer ─────────────────────
+
+[[view]]
+type = "tabs"
+id = "data_tabs"
+layout = { stretch = "both", grow = true }
+
+[[view.children]]
+tab = "MDAT Corpus"
+type = "box"
+
+[[view.children.children]]
+type = "row"
+layout = { stretch = "x", pad = [0, [4, 2]] }
+children = [
+  { type = "label", text = "Path:" },
+  { type = "pathentry", id = "container", title = "Choose an MDAT container or standalone folder", layout = { side = "left", stretch = "x", grow = true, pad = [[4, 4], 0] } },
+  { type = "button", text = "Open", variant = "primary", do = [ { set = { opened = true, offset = 0, dataset = "" } }, { cmd = "open", args = { path = "{value.container}", readonly = "{value.readonly}" }, as = "open_result", toast = "corpus opened", refresh = ["datasets", "views", "strategies", "transforms"] } ] },
+  { type = "button", text = "Close", variant = "ghost", layout = { pad = [[3, 0], 0] }, do = [ { set = { opened = false, open_result = "", dataset = "", offset = 0, datasets = [], views = [], strategies = [], transforms = [], docs = [] } }, { clear = "doc" }, { cmd = "close" } ] },
+  { type = "check", id = "readonly", text = "read-only", layout = { side = "left", pad = [6, 0] } },
+]
+
+[[view.children.children]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "menubutton", text = "New / Wizards…", variant = "primary", items = [ { label = "New standalone MDAT…", do = [ { dialog = "new_standalone" } ] }, { label = "New container…", do = [ { wizard = { id = "mdat_create", initial = { container = "{value.container}" } } } ] }, { label = "Create linked dataset…", do = [ { wizard = { id = "mdat_dataset", initial = { container = "{value.container}" } } } ] }, { label = "Import / append data…", do = [ { wizard = { id = "mdat_ingest", initial = { container = "{value.container}", dataset_path = "{value.container}" } } } ] }, { label = "Convert from Lazy Dataset…", do = [ { dialog = "lazy_to_mdat" } ] }, { sep = true }, { label = "Pretokenize wizard…", do = [ { wizard = { id = "mdat_pretokenize", initial = { container = "{value.container}" } } } ] }, { label = "View wizard…", do = [ { wizard = { id = "mdat_view", initial = { container = "{value.container}" } } } ] }, { label = "Prepare for training…", do = [ { wizard = { id = "mdat_prepare", initial = { container = "{value.container}" } } } ] }, { label = "Maintenance wizard…", do = [ { wizard = { id = "mdat_manage", initial = { container = "{value.container}" } } } ] }, { label = "Pretokenize lazy dataset…", do = [ { wizard = { id = "mdat_pretokenize_lazy", initial = { source = "{value.lazy_path}" } } } ] } ] },
+  { type = "button", text = "Prepare", variant = "ghost", layout = { pad = [[4, 0], 0] }, tip = "Prepare strategy, view and distributed lengths for training", do = [ { wizard = { id = "mdat_prepare", initial = { container = "{value.container}" } } } ] },
+  { type = "menubutton", text = "Health", variant = "ghost", layout = { pad = [[4, 0], 0] }, items = [ { label = "Health check", do = [ { cmd = "check", window = "MDAT Health Check" } ] }, { label = "Corpus summary", do = [ { cmd = "summary", window = "MDAT Summary" } ] }, { label = "Token & chunk stats", do = [ { cmd = "stats", window = "MDAT Stats" } ] }, { label = "Desynced strategies", do = [ { cmd = "desync", window = "Desynced Strategies" } ] }, { sep = true }, { label = "Repair views & links", do = [ { confirm = "Re-sync linked datasets and rebuild stale view shuffle files?", do = [ { cmd = "repair", toast = true, refresh = ["datasets", "views", "strategies"] } ] } ] } ] },
+  { type = "button", text = "Refresh all", variant = "ghost", right = true, do = [ { refresh = ["datasets", "views", "strategies", "transforms", "docs"] } ] },
+]
+
+[[view.children.children]]
+type = "paned"
+orient = "horizontal"
+layout = { stretch = "both", grow = true }
+
+# Left pane: Tabbed Datasets / Views / Strategies (prevents vertical/horizontal overflow)
+[[view.children.children.children]]
+type = "tabs"
+id = "corpus_tabs"
+weight = 2
+children = [
+  { tab = "Datasets", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "button", text = "+ Import…", variant = "primary", do = [ { wizard = { id = "mdat_ingest", initial = { container = "{value.container}", dataset_path = "{value.container}" } } } ] },
+      { type = "button", text = "+ Link…", variant = "ghost", layout = { pad = [4, 0] }, do = [ { dialog = "link_dataset" } ] },
+      { type = "button", text = "⟳", width = 3, variant = "ghost", right = true, tip = "Refresh datasets", do = [ { refresh = ["datasets"] } ] },
+    ] },
+    { type = "table", id = "datasets", source = "datasets", columns = ["name", "docs", "size", "transform", "strategies"], height = 14, empty = "Open a corpus to list datasets.", layout = { stretch = "both", grow = true }, on_double = [ { set = { dataset = "{row.name}", offset = 0 } }, { refresh = ["docs"] } ], menu = [ { label = "Browse records", do = [ { set = { dataset = "{row.name}", offset = 0 } }, { refresh = ["docs"] } ] }, { label = "Dataset info", do = [ { cmd = "info_dataset", args = { name = "{row.name}" }, window = "Dataset · {row.name}" } ] }, { label = "Ingestion history", do = [ { cmd = "history", args = { dataset = "{row.name}" }, window = "History · {row.name}" } ] }, { sep = true }, { label = "Set transform…", do = [ { dialog = "set_transform" } ] }, { label = "Preview transform…", do = [ { dialog = "preview_transform" } ] }, { sep = true }, { label = "Import / append…", do = [ { wizard = { id = "mdat_ingest", initial = { container = "{value.container}", dataset_path = "{value.container}" } } } ] }, { label = "Pretokenize…", do = [ { dialog = "pretok_dataset" } ] }, { label = "Sync missing rows…", do = [ { dialog = "sync_strategy" } ] }, { sep = true }, { label = "Relink path…", do = [ { dialog = "relink_dataset" } ] }, { label = "Unlink", do = [ { confirm = "Unlink '{row.name}'? External files stay intact.", do = [ { cmd = "unlink", args = { alias = "{row.name}", auto_repair = true }, toast = true, refresh = ["datasets", "views"] } ] } ] }, { label = "Remove…", do = [ { dialog = "remove_dataset" } ] } ] },
+  ] },
+  { tab = "Views", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "button", text = "+ New view…", variant = "primary", do = [ { dialog = "new_view" } ] },
+      { type = "button", text = "Shuffle", variant = "ghost", from_table = "views", layout = { pad = [4, 0] }, do = [ { dialog = "shuffle_view" } ] },
+      { type = "button", text = "⟳", width = 3, variant = "ghost", right = true, tip = "Refresh views", do = [ { refresh = ["views"] } ] },
+    ] },
+    { type = "table", id = "views", source = "views", columns = ["view", "docs", "shuffle", "active"], height = 14, empty = "Open a corpus to list views.", layout = { stretch = "both", grow = true }, on_double = [ { cmd = "use", args = { view = "{row.view}" }, toast = true, refresh = ["views", "datasets"] } ], menu = [ { label = "Activate view", do = [ { cmd = "use", args = { view = "{row.view}" }, toast = true, refresh = ["views", "datasets"] } ] }, { label = "Shuffle view…", do = [ { dialog = "shuffle_view" } ] }, { label = "Precompute distributed…", do = [ { dialog = "precompute_dist" } ] }, { label = "Export view…", do = [ { dialog = "export_view" } ] }, { sep = true }, { label = "Copy view name", do = [ { copy = "{row.view}" } ] }, { label = "Delete view", do = [ { confirm = "Delete view '{row.view}'?", do = [ { cmd = "view_del", args = { name = "{row.view}" }, toast = true, refresh = ["views"] } ] } ] } ] },
+  ] },
+  { tab = "Strategies", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "button", text = "+ Add strategy…", variant = "primary", do = [ { dialog = "new_strategy" } ] },
+      { type = "button", text = "Pretokenize all", variant = "ghost", from_table = "strategies", layout = { pad = [4, 0] }, do = [ { dialog = "pretok_all" } ] },
+      { type = "button", text = "⟳", width = 3, variant = "ghost", right = true, tip = "Refresh strategies", do = [ { refresh = ["strategies"] } ] },
+    ] },
+    { type = "table", id = "strategies", source = "strategies", columns = ["strategy", "tokenizer", "chunk_size", "transform_fn", "active"], height = 14, empty = "No pretokenization strategies.", layout = { stretch = "both", grow = true }, on_double = [ { cmd = "set_strategy", args = { name = "{row.strategy}" }, toast = true, refresh = ["strategies"] } ], menu = [ { label = "Set active strategy", do = [ { cmd = "set_strategy", args = { name = "{row.strategy}" }, toast = true, refresh = ["strategies"] } ] }, { label = "Run on dataset…", do = [ { dialog = "pretok_dataset" } ] }, { label = "Run on all datasets…", do = [ { dialog = "pretok_all" } ] }, { label = "Sync strategy…", do = [ { dialog = "sync_strategy" } ] }, { sep = true }, { label = "Delete strategy", do = [ { confirm = "Delete strategy '{row.strategy}'?", do = [ { cmd = "strat_del", args = { name = "{row.strategy}" }, toast = true, refresh = ["strategies", "datasets"] } ] } ] } ] },
+  ] },
+  { tab = "Transforms", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "button", text = "+ Add transform…", variant = "primary", do = [ { dialog = "add_transform" } ] },
+      { type = "button", text = "Preview…", variant = "ghost", layout = { pad = [4, 0] }, do = [ { dialog = "preview_transform" } ] },
+      { type = "button", text = "⟳", width = 3, variant = "ghost", right = true, tip = "Refresh transforms", do = [ { refresh = ["transforms"] } ] },
+    ] },
+    { type = "table", id = "transforms", source = "transforms", columns = ["name", "kind", "description", "source"], height = 14, empty = "No transform functions registered.", layout = { stretch = "both", grow = true }, on_double = [ { dialog = "preview_transform" } ], menu = [ { label = "Preview on sample…", do = [ { dialog = "preview_transform" } ] }, { label = "Set on dataset…", do = [ { dialog = "set_transform" } ] }, { label = "Copy name", do = [ { copy = "{row.name}" } ] }, { sep = true }, { label = "Delete transform", do = [ { confirm = "Delete transform '{row.name}'?", do = [ { cmd = "transform_del", args = { name = "{row.name}" }, toast = true, refresh = ["transforms", "datasets"] } ] } ] } ] },
+  ] },
+]
+
+# Right pane: Record Browser & Serif Reader
+[[view.children.children.children]]
+type = "box"
+weight = 3
+children = [
+  { type = "row", layout = { stretch = "x", pad = [0, [2, 2]] }, children = [ { type = "label", text = "Dataset:" }, { type = "combo", id = "ds_pick", values_source = "datasets", value_column = "name", auto = true, width = 18, layout = { side = "left", pad = [4, 0] }, do = [ { set = { dataset = "{value.ds_pick}", offset = 0 } }, { refresh = ["docs"] } ] }, { type = "label", text = "Show:", layout = { side = "left", pad = [[6, 0], 0] } }, { type = "combo", id = "browse_mode", values = ["documents", "documents+meta", "raw", "chunks", "chunks+meta"], default = "documents", width = 15, layout = { side = "left", pad = [4, 0] }, do = [ { refresh = ["docs"] } ] }, { type = "label", text = "Rows:", layout = { side = "left", pad = [[6, 2], 0] } }, { type = "combo", id = "page_size", values = [10, 25, 50, 100], width = 4, default = 25, layout = { side = "left" }, do = [ { refresh = ["docs"] } ] } ] },
+  { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [ { type = "button", text = "|<", width = 3, variant = "ghost", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "offset", size = "page_size", mode = "first", refresh = "docs" } ] }, { type = "button", text = "<", width = 3, variant = "ghost", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "offset", size = "page_size", mode = "prev", refresh = "docs" } ] }, { type = "label", source = "docs", text = "offset {offset|0}", tone = "muted", layout = { side = "left", pad = [6, 0] } }, { type = "button", text = ">", width = 3, variant = "ghost", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "offset", size = "page_size", mode = "next", refresh = "docs" } ] }, { type = "entry", id = "jump", width = 7, layout = { side = "left", pad = [[8, 2], 0] }, keys = "return", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "offset", size = "page_size", mode = "jump", from_entry = "jump", refresh = "docs" } ] }, { type = "button", text = "Jump", variant = "ghost", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "offset", size = "page_size", mode = "jump", from_entry = "jump", refresh = "docs" } ] } ] },
+  { type = "paned", orient = "vertical", layout = { stretch = "both", grow = true }, children = [ { type = "table", id = "docs", source = "docs", height = 10, weight = 3, empty = "Open a corpus and pick a dataset to browse records.", on_select = [ { cmd = "doc", args = { dataset = "{dataset ?? value.ds_pick}", key = "{row.key}" }, into = "doc", replace = true, line = "{result}" } ], on_double = [ { cmd = "doc", args = { dataset = "{dataset ?? value.ds_pick}", key = "{row.key}", full = true }, window = "Record #{row.key}" } ], menu = [ { label = "Inspect record", do = [ { cmd = "doc", args = { dataset = "{dataset ?? value.ds_pick}", key = "{row.key}" }, into = "doc", replace = true, line = "{result}" } ] }, { label = "View full document (untruncated)…", do = [ { python = "matformer.interface.gui.core.mdat:open_full_doc", mode = "mdat" } ] }, { label = "Run in Task", do = [ { python = "matformer.interface.gui.core.mdat:run_in_task", mode = "mdat" } ] }, { sep = true }, { label = "Copy key", do = [ { copy = "{row.key}" } ] }, { label = "Copy row", do = [ { copy_row = true } ] } ] }, { type = "box", weight = 2, children = [ { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [ { type = "head", text = "Record Detail" }, { type = "button", text = "Full doc…", variant = "ghost", right = true, do = [ { python = "matformer.interface.gui.core.mdat:open_full_doc", mode = "mdat" } ] }, { type = "button", text = "Open in window…", variant = "ghost", right = true, layout = { pad = [2, 0] }, do = [ { python = "matformer.interface.gui.core.mdat:open_reader", from = "doc", title = "MDAT Record Reader" } ] }, { type = "button", text = "Export", variant = "ghost", right = true, layout = { pad = [2, 0] }, do = [ { export_text = true, from = "doc", filename = "record.txt" } ] }, { type = "button", text = "Clear", variant = "ghost", right = true, do = [ { clear = "doc" } ] } ] }, { type = "console", id = "doc", font = "serif", rows = 8, layout = { stretch = "both", grow = true } }, { type = "row", layout = { stretch = "x", pad = [0, [4, 0]] }, children = [ { type = "label", text = "MDAT>", tone = "muted" }, { type = "entry", id = "cmdline", layout = { side = "left", stretch = "x", grow = true, pad = [6, 0] }, keys = "return", do = [ { rpc = "mdat.line", params = { line = "{value.cmdline}" }, into = "doc", replace = true, line = "{result}" } ] } ] } ] } ] },
+]
+
+# ── Tab 2: Lazy Dataset Explorer ──────────────────────────────────────────────
+
+[[view.children]]
+tab = "Lazy Dataset Explorer"
+type = "box"
+
+[[view.children.children]]
+type = "row"
+layout = { stretch = "x", pad = [0, [4, 2]] }
+children = [
+  { type = "label", text = "Source:" },
+  { type = "pathentry", id = "lazy_path", title = "Choose a dataset file or type hf://repo", exts = [".jsonl", ".json", ".csv", ".tsv", ".conll", ".conllu"], layout = { side = "left", stretch = "x", grow = true, pad = [[4, 4], 0] } },
+  { type = "label", text = "Format:" },
+  { type = "combo", id = "lazy_format", values = ["auto", "jsonl", "json", "csv", "tsv", "conll", "conllu", "hf", "mdat"], default = "auto", width = 8, layout = { side = "left", pad = [4, 0] } },
+  { type = "label", text = "Split:" },
+  { type = "entry", id = "lazy_split", default = "train", width = 8, layout = { side = "left", pad = [4, 0] } },
+  { type = "button", text = "Inspect", variant = "primary", layout = { pad = [[4, 0], 0] }, do = [ { set = { lazy_loaded = true, lazy_offset = 0 } }, { clear = "lazy_doc" }, { refresh = ["lazy_docs", "lazy_info"] } ] },
+]
+
+[[view.children.children]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "label", text = "Text col:" },
+  { type = "entry", id = "lazy_text_col", default = "text", width = 10, layout = { side = "left", pad = [4, 0] } },
+  { type = "label", text = "Label col:", layout = { side = "left", pad = [[6, 0], 0] } },
+  { type = "entry", id = "lazy_label_col", width = 10, layout = { side = "left", pad = [4, 0] } },
+  { type = "button", text = "|<", width = 3, variant = "ghost", layout = { pad = [[8, 0], 0] }, do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "lazy_offset", size = "lazy_page_size", mode = "first", refresh = "lazy_docs" } ] },
+  { type = "button", text = "<", width = 3, variant = "ghost", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "lazy_offset", size = "lazy_page_size", mode = "prev", refresh = "lazy_docs" } ] },
+  { type = "label", source = "lazy_docs", text = "offset {lazy_offset|0}", tone = "muted", layout = { side = "left", pad = [4, 0] } },
+  { type = "button", text = ">", width = 3, variant = "ghost", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "lazy_offset", size = "lazy_page_size", mode = "next", refresh = "lazy_docs" } ] },
+  { type = "entry", id = "lazy_jump", width = 6, layout = { side = "left", pad = [[6, 2], 0] }, keys = "return", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "lazy_offset", size = "lazy_page_size", mode = "jump", from_entry = "lazy_jump", refresh = "lazy_docs" } ] },
+  { type = "button", text = "Jump", variant = "ghost", do = [ { python = "matformer.interface.gui.core.mdat:step_offset", key = "lazy_offset", size = "lazy_page_size", mode = "jump", from_entry = "lazy_jump", refresh = "lazy_docs" } ] },
+  { type = "combo", id = "lazy_page_size", values = [10, 25, 50, 100], width = 4, default = 25, layout = { side = "left", pad = [[4, 0], 0] }, do = [ { refresh = ["lazy_docs"] } ] },
+  { type = "menubutton", text = "Actions…", variant = "ghost", right = true, items = [ { label = "Convert to MDAT…", do = [ { dialog = "lazy_to_mdat" } ] }, { label = "Pretokenize…", do = [ { wizard = { id = "mdat_pretokenize_lazy", initial = { source = "{value.lazy_path}", text_column = "{value.lazy_text_col}" } } } ] }, { label = "Annotate…", do = [ { wizard = { id = "annotate", initial = { input = "{value.lazy_path}" } } } ] } ] },
+]
+
+[[view.children.children]]
+type = "paned"
+orient = "horizontal"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "box", weight = 1, children = [ { type = "row", layout = { stretch = "x", pad = [0, [2, 2]] }, children = [ { type = "head", text = "Schema & Stats" }, { type = "button", text = "Refresh", variant = "ghost", right = true, tip = "Refresh dataset info", do = [ { refresh = ["lazy_info"] } ] } ] }, { type = "table", id = "lazy_summary", source = "lazy_info", columns = ["property", "value"], height = 14, empty = "Choose a file or hf:// URI and click Inspect.", layout = { stretch = "both", grow = true }, menu = [ { label = "Copy row", do = [ { copy_row = true } ] } ] } ] },
+  { type = "paned", orient = "vertical", weight = 3, children = [ { type = "table", id = "lazy_docs", source = "lazy_docs", columns = ["row", "bytes", "text", "label", "fields"], height = 10, weight = 3, empty = "Click Inspect to preview records.", on_select = [ { cmd = "lazy_doc", args = { path = "{value.lazy_path}", row = "{row.row}", file_format = "{value.lazy_format|auto}", split = "{value.lazy_split|train}", text_column = "{value.lazy_text_col|text}", label_column = "{value.lazy_label_col}" }, into = "lazy_doc", replace = true, line = "{result}" } ], on_double = [ { cmd = "lazy_doc", args = { path = "{value.lazy_path}", row = "{row.row}", file_format = "{value.lazy_format|auto}", split = "{value.lazy_split|train}", text_column = "{value.lazy_text_col|text}", label_column = "{value.lazy_label_col}", full = true }, window = "Record #{row.row}" } ], menu = [ { label = "Inspect record", do = [ { cmd = "lazy_doc", args = { path = "{value.lazy_path}", row = "{row.row}", file_format = "{value.lazy_format|auto}", split = "{value.lazy_split|train}", text_column = "{value.lazy_text_col|text}", label_column = "{value.lazy_label_col}" }, into = "lazy_doc", replace = true, line = "{result}" } ] }, { label = "View full document (untruncated)…", do = [ { python = "matformer.interface.gui.core.mdat:open_full_doc", mode = "lazy" } ] }, { label = "Run in Task", do = [ { python = "matformer.interface.gui.core.mdat:run_in_task", mode = "lazy" } ] }, { sep = true }, { label = "Copy row", do = [ { copy_row = true } ] } ] }, { type = "box", weight = 2, children = [ { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [ { type = "head", text = "Record Detail" }, { type = "button", text = "Full doc…", variant = "ghost", right = true, do = [ { python = "matformer.interface.gui.core.mdat:open_full_doc", mode = "lazy" } ] }, { type = "button", text = "Open in window…", variant = "ghost", right = true, layout = { pad = [2, 0] }, do = [ { python = "matformer.interface.gui.core.mdat:open_reader", from = "lazy_doc", title = "Dataset Record Reader" } ] }, { type = "button", text = "Export", variant = "ghost", right = true, layout = { pad = [2, 0] }, do = [ { export_text = true, from = "lazy_doc", filename = "lazy_record.txt" } ] }, { type = "button", text = "Clear", variant = "ghost", right = true, do = [ { clear = "lazy_doc" } ] } ] }, { type = "console", id = "lazy_doc", font = "serif", rows = 8, layout = { stretch = "both", grow = true } } ] } ] },
+]
+
+[action.open]
+do = [
+  { set = { opened = true, offset = 0, dataset = "" } },
+  { cmd = "open", args = { path = "{path ?? value.container}", readonly = "{value.readonly}" }, as = "open_result", toast = "corpus opened", refresh = ["datasets", "views", "strategies", "transforms"] },
+]
+
+# ── Structured dialogs (no raw JSON files) ────────────────────────────────────
+
+[dialog.new_standalone]
+title = "New standalone MDAT"
+accept = "Create"
+min_width = 520
+fields = [
+  { name = "path", label = "Folder path", kind = "path", doc = "New folder to create." },
+  { name = "compression", label = "Compression level", kind = "int", default = 0 },
+  { name = "raw", label = "Store raw structured dicts", kind = "bool", default = false, doc = "Archive original dicts without extracting a text column." },
+]
+require = ["path"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "new_dataset", args = { path = "{answers.path}", compression = "{answers.compression}", raw = "{answers.raw}" }, open_path = "{answers.path}" },
+]
+
+[dialog.link_dataset]
+title = "Link standalone MDAT dataset"
+accept = "Link"
+min_width = 540
+fields = [
+  { name = "path", label = "Dataset folder", kind = "path", doc = "Existing standalone MDAT folder." },
+  { name = "alias", label = "Alias (optional)", kind = "text", doc = "Leave empty to use the dataset folder name." },
+]
+require = ["path"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "link", args = { path = "{answers.path}", alias = "{answers.alias}" }, refresh = ["datasets", "views"] },
+]
+
+[dialog.relink_dataset]
+title = "Relink dataset path"
+accept = "Relink"
+min_width = 540
+fields = [
+  { name = "alias", label = "Dataset alias", kind = "text", default = "{row.name}" },
+  { name = "new_path", label = "New folder path", kind = "path" },
+]
+require = ["alias", "new_path"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "relink", args = { alias = "{answers.alias}", new_path = "{answers.new_path}" }, refresh = ["datasets"] },
+]
+
+[dialog.remove_dataset]
+title = "Remove dataset"
+accept = "Remove"
+min_width = 480
+fields = [
+  { name = "name", label = "Dataset", kind = "text", default = "{row.name}" },
+  { name = "delete_data", label = "Delete data files on disk", kind = "bool", default = false },
+  { name = "auto_repair", label = "Repair views after removal", kind = "bool", default = true },
+]
+require = ["name"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "remove", args = { name = "{answers.name}", delete_data = "{answers.delete_data}", auto_repair = "{answers.auto_repair}" }, refresh = ["datasets", "views"] },
+]
+
+[dialog.new_view]
+title = "Create view"
+accept = "Create view"
+min_width = 620
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "ls_datasets" }, value_key = "name", into_field = "datasets" },
+  { rpc = "mdat.call", params = { cmd = "views" }, value_key = "view", into_field = "source" },
+]
+fields = [
+  { name = "name", label = "View name", kind = "text", doc = "Unique name for this subset or ordering." },
+  { name = "mode", label = "Mode", kind = "choice", default = "all", options = ["all", "head", "range"], doc = "all: select datasets; head: first N docs; range: [start, end) slice." },
+  { name = "datasets", label = "Datasets (mode = all)", kind = "dual_list", height = 5, left_title = "Available", right_title = "Included", doc = "Leave right side empty to include all datasets." },
+  { name = "action", label = "Per-dataset quota", kind = "text", default = "preserved", doc = "preserved, document count (1000), fraction (0.2), or bytes (100M)." },
+  { name = "source", label = "Source view (head/range)", kind = "choice", editable = true, default = "default" },
+  { name = "count", label = "Document count (head)", kind = "int" },
+  { name = "start", label = "Start index (range)", kind = "int", default = 0 },
+  { name = "end", label = "End index (range)", kind = "int" },
+  { name = "auto_shuffle", label = "Shuffle automatically", kind = "bool", default = true },
+  { name = "activate", label = "Activate after creation", kind = "bool", default = true },
+]
+require = ["name"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "view_create", args = { name = "{answers.name}", mode = "{answers.mode}", datasets = "{answers.datasets}", action = "{answers.action}", source = "{answers.source}", count = "{answers.count}", start = "{answers.start}", end = "{answers.end}", auto_shuffle = "{answers.auto_shuffle}", activate = "{answers.activate}" }, refresh = ["views", "datasets"] },
+]
+
+[dialog.shuffle_view]
+title = "Shuffle view"
+accept = "Shuffle"
+min_width = 480
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "views" }, value_key = "view", into_field = "view" },
+]
+fields = [
+  { name = "view", label = "View", kind = "choice", editable = true, default = "{row.view}" },
+]
+require = ["view"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "shuffle", args = { view = "{answers.view}" }, refresh = ["views", "datasets"] },
+]
+
+[dialog.precompute_dist]
+title = "Precompute distributed lengths"
+accept = "Precompute"
+min_width = 500
+check = "Run as background job"
+fields = [
+  { name = "num_workers", label = "World size (workers)", kind = "int", default = 4 },
+  { name = "chunk_multiplier", label = "Chunk multiplier", kind = "int", default = 1, doc = "Chunks combined per training sample." },
+]
+require = ["num_workers"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "precompute_dist", args = { num_workers = "{answers.num_workers}", chunk_multiplier = "{answers.chunk_multiplier}" } },
+]
+
+[dialog.export_view]
+title = "Export view"
+accept = "Export"
+min_width = 560
+check = "Run as background job"
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "views" }, value_key = "view", into_field = "view" },
+]
+fields = [
+  { name = "view", label = "View", kind = "choice", editable = true, default = "{row.view}" },
+  { name = "output", label = "Output path", kind = "path" },
+  { name = "format", label = "Format", kind = "choice", default = "jsonl", options = ["jsonl", "txt"] },
+  { name = "wanted", label = "Modality (jsonl)", kind = "choice", default = "document", options = ["document", "tokens", "chunks", "chunked_tokens"] },
+  { name = "limit", label = "Row limit (optional)", kind = "int" },
+]
+require = ["view", "output"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "export", args = { view = "{answers.view}", output = "{answers.output}", format = "{answers.format}", wanted = "{answers.wanted}", limit = "{answers.limit}" } },
+]
+
+[dialog.new_strategy]
+title = "Add pretokenization strategy"
+accept = "Register strategy"
+min_width = 580
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "ls_datasets" }, value_key = "name", into_field = "dataset" },
+  { rpc = "mdat.call", params = { cmd = "transforms" }, value_key = "name", into_field = "transform_fn" },
+]
+fields = [
+  { name = "name", label = "Strategy name", kind = "text", doc = "Short identifier (e.g. llama3_512)." },
+  { name = "tokenizer", label = "Tokenizer", kind = "text", doc = "HuggingFace repo or local path (leave empty for continuous tensors)." },
+  { name = "chunk_size", label = "Chunk size", kind = "int", default = 512 },
+  { name = "splitter", label = "Splitter", kind = "choice", default = "split_and_tokenize_by_nltk_sentences", options = ["split_and_tokenize_by_nltk_sentences", "chunk_continuous_tensors"] },
+  { name = "language", label = "Sentence language", kind = "text", default = "english" },
+  { name = "transform_fn", label = "Transform function (optional)", kind = "choice", editable = true, doc = "Registered Jinja2 or Python transform to render raw dicts before tokenizing." },
+  { name = "dataset", label = "Target dataset (optional)", kind = "choice", editable = true, doc = "Used only when Run pretokenization now is checked." },
+  { name = "run_now", label = "Run pretokenization now", kind = "bool", default = false },
+]
+require = ["name"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "strat_create", args = { name = "{answers.name}", tokenizer = "{answers.tokenizer}", chunk_size = "{answers.chunk_size}", splitter = "{answers.splitter}", language = "{answers.language}", transform_fn = "{answers.transform_fn}", dataset = "{answers.dataset}", run_now = "{answers.run_now}" }, refresh = ["strategies", "datasets"] },
+]
+
+[dialog.pretok_dataset]
+title = "Pretokenize dataset"
+accept = "Pretokenize"
+min_width = 540
+check = "Run as background job"
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "ls_datasets" }, value_key = "name", into_field = "dataset" },
+  { rpc = "mdat.call", params = { cmd = "strategies" }, value_key = "strategy", into_field = "strategy" },
+  { rpc = "mdat.call", params = { cmd = "transforms" }, value_key = "name", into_field = "transform_fn" },
+]
+fields = [
+  { name = "dataset", label = "Dataset", kind = "choice", editable = true, default = "{row.name}" },
+  { name = "strategy", label = "Strategy", kind = "choice", editable = true, default = "{row.strategy}" },
+  { name = "transform_fn", label = "Transform override (optional)", kind = "choice", editable = true, doc = "Leave empty to use the strategy or dataset default transform." },
+  { name = "parallel", label = "Parallel workers", kind = "bool", default = true },
+  { name = "resume", label = "Resume interrupted run", kind = "bool", default = true },
+]
+require = ["strategy"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "pretok", args = { dataset = "{answers.dataset}", strategy = "{answers.strategy}", transform_fn = "{answers.transform_fn}", parallel = "{answers.parallel}", resume = "{answers.resume}" }, refresh = ["datasets", "strategies"] },
+]
+
+[dialog.pretok_all]
+title = "Pretokenize all datasets"
+accept = "Pretokenize all"
+min_width = 520
+check = "Run as background job"
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "strategies" }, value_key = "strategy", into_field = "strategy" },
+  { rpc = "mdat.call", params = { cmd = "transforms" }, value_key = "name", into_field = "transform_fn" },
+]
+fields = [
+  { name = "strategy", label = "Strategy", kind = "choice", editable = true, default = "{row.strategy}" },
+  { name = "transform_fn", label = "Transform override (optional)", kind = "choice", editable = true, doc = "Leave empty to use each dataset's default transform." },
+  { name = "parallel", label = "Parallel workers", kind = "bool", default = true },
+  { name = "resume", label = "Resume interrupted run", kind = "bool", default = true },
+]
+require = ["strategy"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "pretok_all", args = { strategy = "{answers.strategy}", transform_fn = "{answers.transform_fn}", parallel = "{answers.parallel}", resume = "{answers.resume}" }, refresh = ["datasets", "strategies"] },
+]
+
+[dialog.sync_strategy]
+title = "Sync pretokenization strategy"
+accept = "Sync"
+min_width = 520
+check = "Run as background job"
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "ls_datasets" }, value_key = "name", into_field = "dataset" },
+  { rpc = "mdat.call", params = { cmd = "strategies" }, value_key = "strategy", into_field = "strategy" },
+]
+fields = [
+  { name = "dataset", label = "Dataset (optional)", kind = "choice", editable = true, default = "{row.name}", doc = "Leave empty to sync all datasets." },
+  { name = "strategy", label = "Strategy", kind = "choice", editable = true, default = "{row.strategy}" },
+  { name = "parallel", label = "Parallel workers", kind = "bool", default = true },
+]
+require = ["strategy"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "sync", args = { dataset = "{answers.dataset}", strategy = "{answers.strategy}", parallel = "{answers.parallel}" }, refresh = ["datasets", "strategies"] },
+]
+
+[dialog.lazy_to_mdat]
+title = "Convert Lazy Dataset to MDAT"
+accept = "Convert"
+min_width = 600
+check = "Run as background job"
+fields = [
+  { name = "source_path", label = "Source path or hf:// URI", kind = "path", default = "{value.lazy_path}" },
+  { name = "output_dir", label = "Output MDAT folder", kind = "path" },
+  { name = "file_format", label = "Input format", kind = "choice", default = "{value.lazy_format|auto}", options = ["auto", "jsonl", "json", "csv", "tsv", "conll", "conllu", "hf", "mdat"] },
+  { name = "split", label = "Split (hf)", kind = "text", default = "{value.lazy_split|train}" },
+  { name = "name", label = "Dataset name (optional)", kind = "text" },
+  { name = "text_column", label = "Text column", kind = "text", default = "{value.lazy_text_col|text}" },
+  { name = "label_column", label = "Label column (optional)", kind = "text", default = "{value.lazy_label_col}" },
+  { name = "raw", label = "Archive raw dicts", kind = "bool", default = false, doc = "Store full record dicts unchanged for lazy transform evaluation." },
+  { name = "tokenizer", label = "Tokenizer (if pretokenizing)", kind = "text" },
+  { name = "chunk_size", label = "Chunk size", kind = "int", default = 512 },
+  { name = "pretokenize", label = "Pretokenize immediately", kind = "bool", default = false },
+  { name = "shuffle", label = "Shuffle default view", kind = "bool", default = true },
+  { name = "limit", label = "Row limit (optional)", kind = "int" },
+]
+require = ["source_path", "output_dir"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "lazy_to_mdat", open_container = false, args = { source_path = "{answers.source_path}", output_dir = "{answers.output_dir}", file_format = "{answers.file_format}", split = "{answers.split}", name = "{answers.name}", text_column = "{answers.text_column}", label_column = "{answers.label_column}", raw = "{answers.raw}", tokenizer = "{answers.tokenizer}", chunk_size = "{answers.chunk_size}", pretokenize = "{answers.pretokenize}", shuffle = "{answers.shuffle}", limit = "{answers.limit}" } },
+]
+
+[dialog.add_transform]
+title = "Register transform function"
+accept = "Save transform"
+min_width = 620
+fields = [
+  { name = "name", label = "Transform name", kind = "text", doc = "Identifier stored in the MDAT (e.g. stringify_posts)." },
+  { name = "kind", label = "Kind", kind = "choice", default = "auto", options = ["auto", "jinja", "python"], doc = "Jinja2 template is recommended for small transforms." },
+  { name = "description", label = "Description (optional)", kind = "text" },
+  { name = "source", label = "Template / Python source (or .jinja/.py path)", kind = "textarea", rows = 8 },
+]
+require = ["name", "source"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "transform_add", args = { name = "{answers.name}", kind = "{answers.kind}", description = "{answers.description}", source = "{answers.source}" }, refresh = ["transforms"] },
+]
+
+[dialog.set_transform]
+title = "Assign transform to dataset"
+accept = "Apply"
+min_width = 520
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "ls_datasets" }, value_key = "name", into_field = "dataset" },
+  { rpc = "mdat.call", params = { cmd = "transforms" }, value_key = "name", into_field = "name" },
+]
+fields = [
+  { name = "dataset", label = "Dataset", kind = "choice", editable = true, default = "{row.name}" },
+  { name = "name", label = "Transform function (empty clears)", kind = "choice", editable = true, default = "{row.transform}" },
+  { name = "default", label = "Persist as dataset default", kind = "bool", default = true, doc = "Uncheck for a temporary session-only override." },
+]
+require = ["dataset"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "transform_set", args = { dataset = "{answers.dataset}", name = "{answers.name}", default = "{answers.default}" }, keep = ["name"], refresh = ["datasets", "docs"] },
+]
+
+[dialog.preview_transform]
+title = "Preview transform on row"
+accept = "Render"
+min_width = 600
+fetch = [
+  { rpc = "mdat.call", params = { cmd = "ls_datasets" }, value_key = "name", into_field = "dataset" },
+  { rpc = "mdat.call", params = { cmd = "transforms" }, value_key = "name", into_field = "name" },
+]
+fields = [
+  { name = "dataset", label = "Dataset", kind = "choice", editable = true, default = "{dataset ?? value.ds_pick}" },
+  { name = "name", label = "Registered transform", kind = "choice", editable = true, default = "{row.name}" },
+  { name = "key", label = "Row index", kind = "int", default = 0 },
+  { name = "kind", label = "Inline source kind", kind = "choice", default = "auto", options = ["auto", "jinja", "python"] },
+  { name = "source", label = "Or test inline template / Python", kind = "textarea", rows = 5 },
+]
+require = ["dataset"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:submit", cmd_name = "transform_preview", args = { dataset = "{answers.dataset}", name = "{answers.name}", key = "{answers.key}", kind = "{answers.kind}", source = "{answers.source}" }, window = "Transform Preview · {answers.dataset} #{answers.key}", toast = false },
+]

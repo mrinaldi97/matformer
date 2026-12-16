@@ -116,6 +116,10 @@ def train_hf_tokenizer(cfg: dict, dataset: MatformerDataset, save_path: Path, in
 
     unicode_cfg = cfg.get('unicode_filtering', {})
     if unicode_cfg.get('enabled', False):
+        # gigatoken: this emits a Replace(Regex(...)) normalizer. gigatoken
+        # (<0.12) cannot load arbitrary regex normalizers in its
+        # SentencePiece path; prefer literal Replace / sentencepiece
+        # normalizers, or pre-normalize text if you need this filter.
         pattern = UnicodeRangeHelper.build_unicode_pattern(
             unicode_cfg.get('ranges', []),
             unicode_cfg.get('include_whitespace', True),
@@ -124,12 +128,18 @@ def train_hf_tokenizer(cfg: dict, dataset: MatformerDataset, save_path: Path, in
         )
         normalizer_list.append(normalizers.Replace(Regex(f'[^{pattern}]'), ''))
     if cfg.get('normalization', {}).get('nfc', True):
+        # gigatoken: NFC is only understood by the ByteLevel path; the
+        # SentencePiece path rejects it before 0.12.
         normalizer_list.append(normalizers.NFC())
 
     tokenizer.normalizer = normalizers.Sequence(normalizer_list)
 
     specials = cfg.get("special_extra_tokens", [])
     if specials:
+        # gigatoken: this Split(Regex(...), isolated) is unsupported by
+        # gigatoken and redundant, because HF already isolates added/special
+        # tokens. Keep specials in special_tokens and skip this Split when
+        # the tokenizer must load in gigatoken.
         escaped = [re.escape(t) for t in specials]
         pattern = "(" + "|".join(escaped) + ")"
         tokenizer.pre_tokenizer = pre_tokenizers.Sequence([
@@ -137,6 +147,10 @@ def train_hf_tokenizer(cfg: dict, dataset: MatformerDataset, save_path: Path, in
             pre_tokenizers.Metaspace(replacement="▁", prepend_scheme="always")
         ])
     else:
+        # gigatoken: Metaspace + BPE is a SentencePiece-style tokenizer. It
+        # only loads in gigatoken >=0.12; before that the model needs
+        # byte_fallback=True, otherwise gigatoken tries the ByteLevel path
+        # and fails on Metaspace.
         tokenizer.pre_tokenizer = pre_tokenizers.Metaspace(replacement='▁', prepend_scheme='always')
 
     tokenizer.decoder = decoders.Metaspace(replacement='▁', prepend_scheme='always')
@@ -170,6 +184,9 @@ def train_sentencepiece(cfg: dict, dataset: MatformerDataset, save_path: Path):
     tokenizer_type = cfg['tokenizer_type'].lower()
     model_type = 'bpe' if tokenizer_type == 'bpe' else 'unigram'
 
+    # gigatoken: byte_fallback defaults to False, and gigatoken <0.12 then
+    # routes the exported tokenizer to its ByteLevel backend and fails. Pass
+    # byte_fallback=True for tokenizers intended to be loaded by gigatoken.
     spm.SentencePieceTrainer.Train(
         sentence_iterator=(
             doc if isinstance(doc, str) else str(doc)

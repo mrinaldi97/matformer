@@ -1,0 +1,156 @@
+id = "train_multiprobe"
+title = "Train linear / MLP probes (MultiProbe)"
+description = "Train parallel probes across multiple sockets on a live model or an activation store."
+category = "Interpretability"
+order = 25
+includes = ["_fragments/presets.toml", "_fragments/training_rules.toml"]
+
+[[steps]]
+include = "_fragments/live_or_virtual_source.toml"
+description = "Train probes on a live model or replay activations from a collected store via VirtualModel."
+
+[[steps]]
+id = "probes"
+title = "Probe targets and head"
+description = "Sockets to attach probes to and target task shape."
+[[steps.fields]]
+name = "probe_targets"
+kind = "choice"
+label = "Target sockets"
+source = "model.sockets"
+editable = true
+default = "*.layers.*.layer_output,*final_norm"
+required = true
+doc = "Glob pattern or comma-separated list of sockets."
+[[steps.fields]]
+name = "probe_task"
+kind = "radio"
+label = "Probe task"
+default = "classification"
+required = true
+options = [
+  { value = "classification", label = "Classification", doc = "Predict discrete class labels." },
+  { value = "regression", label = "Regression", doc = "Predict continuous scalar targets." },
+]
+[[steps.fields]]
+name = "probe_scope"
+kind = "choice"
+label = "Scope"
+default = "sequence"
+options = ["sequence", "token"]
+[[steps.fields]]
+name = "num_classes"
+kind = "int"
+label = "Number of labels"
+default = 2
+required = true
+when = { field = "probe_task", is = "classification" }
+[[steps.fields]]
+name = "pooling_type"
+kind = "choice"
+label = "Token pooling"
+default = "mean"
+options = ["mean", "cls", "last", "max", "attention"]
+when = { field = "probe_scope", is = "sequence" }
+[[steps.fields]]
+name = "head_type"
+kind = "choice"
+label = "Probe head"
+default = "linear"
+options = ["linear", "mlp"]
+advanced = true
+[[steps.fields]]
+name = "classifier_dropout_p"
+kind = "float"
+label = "Dropout"
+default = 0.1
+advanced = true
+[[steps.fields]]
+name = "l1_penalty"
+kind = "float"
+label = "L1 weight penalty"
+default = 0.0
+advanced = true
+[[steps.fields]]
+name = "do_rms_norm"
+kind = "bool"
+label = "Apply RMSNorm before probe"
+default = false
+advanced = true
+
+[[steps]]
+id = "data"
+title = "Labelled dataset"
+description = "Dataset providing inputs and supervision labels."
+when = { field = "source_mode", is = "live" }
+include_fields = ["_fragments/data_source.toml"]
+preset = "multiprobe_train"
+sections = ["data"]
+variant_by = { data = { field = "data_kind", map = { lazy = "lazy", mdat = "mdat", generative = "generative" } } }
+
+[[steps]]
+id = "training"
+title = "Training"
+description = "Optimizer, budget, and run identity."
+generator = "config"
+preset = "multiprobe_train"
+sections = ["training"]
+
+[[steps]]
+include = { path = "_fragments/validation.toml", exclude = ["val_masking", "val_masking_data", "val_masking_ratio", "val_masking_mode", "val_activation_analysis", "val_activation_data", "val_static_analysis", "val_sandbox_configs"], labels = { val_eval = "Evaluation (loss, accuracy per probe)" } }
+description = "Optional periodic evaluation on a held-out test set (generative datasets automatically get a separate random seed)."
+
+[[steps]]
+include = { path = "_fragments/launch.toml", defaults = { save_model = false, save_plugins = true }, labels = { save_plugins = "Save trained probe plugins", save_model = "Save full model" } }
+
+# -- MultiProbe model & task assembly --
+[[config_rules]]
+when = { field = "probe_targets", truthy = true }
+merge = { model = { type = "multiprobe", probe_targets = "${probe_targets | list}", scope = "${probe_scope ?? 'sequence'}", num_classes = "${num_classes ?? 2 | int}", head_type = "${head_type | nonempty}", classifier_dropout_p = "${classifier_dropout_p | float}", l1_penalty = "${l1_penalty | float}", do_rms_norm = "${do_rms_norm | bool}" } }
+set = { "training.learning_signals" = ["multiprobe_ls"], "training.freeze_config" = { freeze = ["backbone"] } }
+
+[[config_rules]]
+when = { all = [{ field = "probe_targets", truthy = true }, { field = "probe_task", is = "regression" }] }
+set = { "model.num_classes" = 1 }
+
+[[config_rules]]
+when = { all = [{ field = "probe_targets", truthy = true }, { field = "probe_scope", is = "sequence" }] }
+set = { "model.pooling_type" = "${pooling_type ?? 'mean'}" }
+
+[[config_rules]]
+when = { all = [{ field = "probe_targets", truthy = true }, { field = "data.0", exists = true }, { field = "probe_task", is = "regression" }] }
+set = { "data.0.task" = "regression" }
+
+[[config_rules]]
+when = { all = [{ field = "probe_targets", truthy = true }, { field = "data.0", exists = true }, { not = { field = "probe_task", is = "regression" } }] }
+set = { "data.0.task" = "${probe_scope ?? 'sequence' | map(token=token-level, sequence=sentence-level)}" }
+
+[[config_rules]]
+when = { not = { field = "training.save_what", exists = true } }
+set = { "training.save_what" = "plugins" }
+
+[action]
+kind = "train"
+name = "${training.run_name}"
+project = "${training.project_name}"
+options = { device = "${device}", gpus = "${gpus}", save_model = "${save_model}", save_plugins = "${save_plugins}" }
+
+[presets.multiprobe_train]
+extends = "training_base"
+focus = ["data.label_column", "training.batch_size"]
+required = ["data.label_column"]
+[presets.multiprobe_train.values]
+"data.batch_size" = 16
+"data.max_seq_len" = 512
+"data.label_column" = "label"
+"data.task" = "sentence-level"
+"training.learning_signals" = ["multiprobe_ls"]
+"training.lr" = 0.001
+"training.max_steps" = 1000
+"training.max_epochs" = 3
+"training.batch_size" = 16
+"training.save_what" = "plugins"
+"training.run_name" = "multiprobe-run"
+"training.project_name" = "interpretability"
+"training.checkpoint_name" = "multiprobe-run"
+"training.save_dir" = "./checkpoints/multiprobe-run"

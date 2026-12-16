@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracking emergent capabilities during pretraining · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="add-a-task.html">Add a task</a></li><li><a class="nav-link" href="custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link current" href="developmental-probing-and-early-exit.html" aria-current="page">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Tutorials</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Tracking emergent capabilities during pretraining</span></nav>
+    <div class="sync-warning" role="note"><strong>Out of sync with repository:</strong> listed source file(s) no longer exist: <code>matformer/utils/run_db.py</code>.</div>
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/tasks/sandbox_train.py.html"><code>matformer/tasks/sandbox_train.py</code></a> <a href="../file/matformer/transformer_blocks/models/classification_models.py.html"><code>matformer/transformer_blocks/models/classification_models.py</code></a> <a href="../file/matformer/matformer_wrapper.py.html"><code>matformer/matformer_wrapper.py</code></a> <code>matformer/utils/run_db.py</code></div>
+    
+<a id="top"></a><h1 id="tracking-emergent-capabilities-during-pretraining">Tracking emergent capabilities during pretraining<a class="headerlink" href="#tracking-emergent-capabilities-during-pretraining" title="Permanent link"></a></h1>
+<p>A classic question in mechanistic and developmental interpretability is <em>when</em> during pretraining a capability emerges, and <em>at which layer</em> it first becomes linearly readable. The usual workaround is painful: dump dozens of checkpoints, wait for pretraining to finish, and orchestrate hundreds of separate downstream fine-tuning or probing jobs by hand, trying to line up their logs afterward.</p>
+<p>Matformer lets you run the entire developmental study inside the pretraining loop itself by composing three features that were built to talk to each other: [[registry:task.sandbox_train | <code>sandbox_train</code>]], [[interpretability/probing | <code>MultiProbeClassifier</code>]], and <a href="../components/wrapper.html#live-structural-editing-and-probes">early-exit model packing</a>.</p>
+<h2 id="1-define-the-downstream-probe-config-probe_sandboxyaml"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>1. Define the downstream probe config (<code>probe_sandbox.yaml</code>)<a class="headerlink" href="#1-define-the-downstream-probe-config-probe_sandboxyaml" title="Permanent link"></a></h2>
+<p>First, write the self-contained training YAML for the downstream probe (or full fine-tune) you want to run at each developmental checkpoint. Notice that <code>model.base_model</code> is intentionally omitted: <code>sandbox_train</code> injects the temporary snapshot path automatically and forces <code>training.start_from_scratch: true</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">multiprobe</span>
+<span class="w">  </span><span class="nt">num_classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">  </span><span class="nt">pooling_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mean</span>
+<span class="w">  </span><span class="nt">probe_targets</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;*.layers.*.layer_output&quot;</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;*final_norm&quot;</span>
+
+<span class="nt">data</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">probe_train</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lazy</span>
+<span class="w">    </span><span class="nt">data_root</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data/syntax_agreement_train.jsonl</span>
+<span class="w">    </span><span class="nt">file_format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jsonl</span>
+<span class="w">    </span><span class="nt">text_column</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
+<span class="w">    </span><span class="nt">label_column</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">label</span>
+<span class="w">    </span><span class="nt">task</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sentence-level</span>
+<span class="w">    </span><span class="nt">precompute_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">probe_val</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lazy</span>
+<span class="w">    </span><span class="nt">data_root</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data/syntax_agreement_val.jsonl</span>
+<span class="w">    </span><span class="nt">file_format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jsonl</span>
+<span class="w">    </span><span class="nt">text_column</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
+<span class="w">    </span><span class="nt">label_column</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">label</span>
+<span class="w">    </span><span class="nt">task</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sentence-level</span>
+
+<span class="nt">task</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">probe_eval</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">evaluation</span>
+<span class="w">    </span><span class="nt">ref_data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">probe_val</span>
+<span class="w">    </span><span class="nt">learning_signal</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">multiprobe_ls</span>
+
+<span class="nt">validation</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">end_eval</span>
+<span class="w">    </span><span class="nt">ref_task</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">probe_eval</span>
+<span class="w">    </span><span class="nt">every_n_epochs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+
+<span class="nt">training</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ref_data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">probe_train</span>
+<span class="w">  </span><span class="nt">run_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">syntax_probe</span>
+<span class="w">  </span><span class="nt">learning_signals</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">multiprobe_ls</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">freeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;backbone&quot;</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">unfreeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;plugins&quot;</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">optimizer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adamw</span>
+<span class="w">  </span><span class="nt">lr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2e-3</span>
+<span class="w">  </span><span class="nt">max_epochs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">  </span><span class="nt">batch_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span>
+</code></pre></div>
+
+<p>Because <code>sandbox_train</code> gives the inner trainer a <a href="../training/logger.html#scoped-loggers">scoped logger</a> (<code>sandbox/syntax_probe</code>), every metric and validation summary from this inner run is prefixed cleanly and written to the <em>same</em> <code>RunDB</code> run without advancing the outer pretraining step counter or closing the parent logger.</p>
+<h2 id="2-wire-sandbox_train-into-your-pretraining-yaml"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>2. Wire <code>sandbox_train</code> into your pretraining YAML<a class="headerlink" href="#2-wire-sandbox_train-into-your-pretraining-yaml" title="Permanent link"></a></h2>
+<p>In your main pretraining config, declare a <code>sandbox_train</code> task pointing at one or more sandbox YAMLs and schedule it through <code>validation:</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">task</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dev_probes</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sandbox_train</span>
+<span class="w">    </span><span class="nt">sandbox_configs</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">probe_sandbox.yaml</span>
+<span class="w">    </span><span class="nt">keep_snapshot</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+
+<span class="nt">validation</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">developmental_check</span>
+<span class="w">    </span><span class="nt">ref_task</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dev_probes</span>
+<span class="w">    </span><span class="nt">every_n_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000</span>
+</code></pre></div>
+
+<p>Here is what happens every 1,000 pretraining steps without touching your training loop:</p>
+<ol>
+<li><code>SandboxTrain</code> saves a temporary snapshot of the current model into the checkpoint folder (scoped by run name and step so sweeps never collide).</li>
+<li>It clears <code>.grad</code>, offloads the outer model and optimizer states to CPU, drops the DDP wrapper, and frees CUDA memory so the inner run has the full GPU to itself.</li>
+<li>For each YAML in <code>sandbox_configs</code>, it spawns a nested <code>MatformerTrainer</code> starting from the snapshot, trains the probes across every layer, runs <code>probe_eval</code>, and flushes the scoped summaries to <code>RunDB</code>.</li>
+<li>Finally, it moves the outer model and optimizer states back onto the GPU, rebuilds DDP, deletes the temporary snapshot (unless <code>keep_snapshot: true</code>), and resumes pretraining from step 1,001.</li>
+</ol>
+<p>Even better: if you realize halfway through a pretraining run that you want to probe a <em>new</em> capability you did not anticipate before launch, you can fire <code>sandbox_train</code> on the live job via <a href="../training/control.html">Control</a> (<code>train.task</code>) without restarting pretraining.</p>
+<h2 id="3-read-the-developmental-trajectory-from-rundb"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>3. Read the developmental trajectory from <code>RunDB</code><a class="headerlink" href="#3-read-the-developmental-trajectory-from-rundb" title="Permanent link"></a></h2>
+<p>Every <code>sandbox_train</code> invocation is recorded under the parent run in <code>RunDB</code>, making it a five-line script to pull out the <code>(pretraining_step, layer) -&gt; accuracy</code> surface:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.utils.run_db</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunDB</span>
+
+<span class="k">with</span> <span class="n">RunDB</span><span class="p">(</span><span class="s2">&quot;$LOG_ASSETS/matformer.db&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="s2">&quot;my_project/my_pretrain&quot;</span><span class="p">)</span>
+    <span class="n">summaries</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">summaries</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">summaries</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;sandbox/syntax_probe/probe_eval&quot;</span><span class="p">,</span> <span class="p">[]):</span>
+        <span class="k">if</span> <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;key&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">&quot;/accuracy&quot;</span><span class="p">):</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">&quot;step&quot;</span><span class="p">],</span> <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;key&quot;</span><span class="p">],</span> <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">])</span>
+</code></pre></div>
+
+<h2 id="4-turn-the-winning-layers-probe-into-a-truncated-early-exit-model"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>4. Turn the winning layer's probe into a truncated early-exit model<a class="headerlink" href="#4-turn-the-winning-layers-probe-into-a-truncated-early-exit-model" title="Permanent link"></a></h2>
+<p>Suppose your developmental curves show that layer 6 of a 12-layer model already reaches 96% accuracy on the task, matching layer 12 at half the depth. Once you train (or load) a <code>MultiProbe</code> on your final checkpoint, you can test early exit live and export a standalone, half-depth <code>ClassificationModel</code> checkpoint in three lines:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_model</span>
+
+<span class="n">loaded</span> <span class="o">=</span> <span class="n">load_model</span><span class="p">(</span><span class="s2">&quot;latest://my_project/my_pretrain&quot;</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span> <span class="n">inference</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">wrapper</span> <span class="o">=</span> <span class="n">loaded</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span>
+
+<span class="c1"># Mount the saved probes and activate layer 6 with early exit (stops after layer 6, skips lm_head)</span>
+<span class="n">chosen</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">load_probe_as_classifier</span><span class="p">(</span>
+    <span class="s2">&quot;path/to/probe_plugins_dir&quot;</span><span class="p">,</span>
+    <span class="n">target</span><span class="o">=</span><span class="s2">&quot;*layers.6.layer_output&quot;</span><span class="p">,</span>
+    <span class="n">early_exit</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Export layers 0..6 + the chosen probe as a standalone ClassificationModel .ckpt</span>
+<span class="n">report</span> <span class="o">=</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">pack_classification_model</span><span class="p">(</span>
+    <span class="n">chosen</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+    <span class="n">output_path</span><span class="o">=</span><span class="s2">&quot;out/syntax_early_exit_l6.ckpt&quot;</span><span class="p">,</span>
+    <span class="n">truncate_layers</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">&quot;msg&quot;</span><span class="p">])</span>
+</code></pre></div>
+
+<p><code>pack_classification_model</code> builds a zero-memory meta model to align stable keys, drops layers 7–11 from the state dict, updates <code>num_hidden_layers</code> and <code>classification_target</code>, and saves a clean <code>.ckpt</code> that loads anywhere in Matformer (and can be published straight to HuggingFace with [[loading/huggingface | <code>huggingface_publish</code>]]).</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#1-define-the-downstream-probe-config-probe_sandboxyaml">1. Define the downstream probe config (probe_sandbox.yaml)</a></li><li><a href="#2-wire-sandbox_train-into-your-pretraining-yaml">2. Wire sandbox_train into your pretraining YAML</a></li><li><a href="#3-read-the-developmental-trajectory-from-rundb">3. Read the developmental trajectory from RunDB</a></li><li><a href="#4-turn-the-winning-layers-probe-into-a-truncated-early-exit-model">4. Turn the winning layer&#x27;s probe into a truncated early-exit model</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

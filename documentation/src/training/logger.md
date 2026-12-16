@@ -1,109 +1,71 @@
 ---
 title: Logging
+short_description: Unified logging architecture, custom logger backends, scoped loggers, and the SQLite RunDB.
 sources:
-  - matformer/training/logger.py
-  - matformer/training/sqlite_logger.py
+  - matformer/training/logger/base.py
+  - matformer/training/logger/sqlite.py
+  - matformer/training/logger/writers.py
   - matformer/utils/run_db.py
+category_docs: [logger]
 ---
 # Logging
 
-`MatformerLogger` collects the metrics of one optimizer step and sends the row to every backend.
-Backends are registered in the `logger` category.
+Logging in Matformer follows the same modular philosophy as the rest of the framework: neither [[training/trainer | MatformerTrainer]], [[components/wrapper | MatformerModelWrapper]], nor [[tasks/index | MatformerTask]] knows where metrics, task summaries, or per-item records end up. Everything flows through a single dispatcher, [[file:matformer/training/logger/base.py:MatformerLogger | MatformerLogger]], which fans out to whatever backends are enabled in the configuration (and registered in the [[registry_category:logger | `logger`]] category of the registry).
 
 ```yaml
 training:
   logger: [sqlite, tqdm]
 ```
 
-## The run database
+## MatformerLogger and the step lifecycle
 
-The default backend is `sqlite`: every run is written to one SQLite database, and the framework
-reads it from there (server, GUI, scripts). The location defaults to `$LOG_ASSETS/matformer.db`;
-`training.log_db` picks another path:
+`MatformerLogger` separates its attached components into two kinds: **backends** (persistent or in-memory writers) and **progress bars** (anything exposing a `buffer` method, such as `tqdm`).
 
-```yaml
-training:
-  log_db: "$LOG_ASSETS/my_runs.db"   # optional; $LOG_ASSETS or an absolute path
-```
+During a training step, the wrapper, learning signals, plugins (via `cache.additional_logs`), and the trainer all call `logger.log(key, value, step=..., prog_bar=...)`. Values are accumulated into a single row for the current step (detaching tensors automatically) and, when `prog_bar=True`, forwarded to the progress bar buffer. When the optimizer step finishes, `advance()` flushes the complete row to every backend in one shot and increments the step counter. `flush()` emits the current row without advancing, `drain()` additionally flushes each backend's internal buffers to disk, `reset()` resets progress bars between epochs, and `close()` flushes and closes everything cleanly.
 
-Writes are buffered and committed in batches (1024 rows, or at most once per second), with WAL
-enabled, so a log step costs a list append instead of a disk round-trip. The queue and the GUI read
-the same file while the training writes it.
+The same logger also owns **task execution logging**: when a [[tasks/index | MatformerTask]] runs (either during validation or standalone), it brackets its work with `start_task(task, step=..., epoch=..., phase=...)` and `finish_task(handle)`, writes end-of-task metrics via `log_summary(...)`, and, when `save_batch: true`, emits per-item outputs via `log_records(...)`. That keeps training curves, periodic evaluations, model diagnostics, and dataset annotations aligned under a single interface.
 
-The schema has five tables:
+### Scoped loggers
 
-| Table | Holds |
-|-------|-------|
-| `runs` | identity: project, run name, version, checkpoint, host, start/end, elapsed, status, sweep |
-| `parameters` | flattened hyperparameters, one row per `section/entry/field` key |
-| `metrics` | step metrics: run, step, key, value (numbers only) |
-| `task_runs` | one row per task execution: training run, task, phase, step, epoch, start/end, elapsed |
-| `task_summaries` | the end-of-task result, linked to its `task_runs` row: key, JSON value |
-| `task_records` | per-item task output when `save_batch: true`, linked to its `task_runs` row |
+Sometimes a training run launches nested inner runs, for instance, [[registry:task.sandbox_train | `sandbox_train`]] running probe fine-tunes inside a validation step. Calling `logger.scoped("prefix")` returns a lightweight `_ScopedLogger` that prefixes every logged key and task name with `prefix/` and tracks its own `prefix/step`, without advancing the parent trainer's step counter or closing the parent backends when the inner run finishes.
 
-A run is identified by `project/name`, with `@vN` appended when it is not version 1. Resuming the
-same run reopens its row and keeps the original start time.
+## Writing a custom backend (`LoggerBackend`)
 
-A task executed during training (the validation/evaluation tasks) opens one `task_runs` row with
-`phase='training'` and the step and epoch it ran at; every summary and record it produces points
-there. A task driven by a script with a logger uses `phase='standalone'`. This is what makes an
-evaluation inside a training run unambiguous: one execution, one step, one epoch.
+Every persistent backend inherits from [[file:matformer/training/logger/base.py:LoggerBackend | LoggerBackend]] and registers itself with `@registry.register("logger", "<name>", "default")`.
 
-## Reading runs
+`LoggerBackend` handles two recurring distributed-training concerns for you:
 
-`matformer.utils.run_db.RunDB` is the read and write API. The server uses it for every run
-command: `runs.list`, `runs.query`, `runs.config`, `runs.metrics`, `runs.get`, `runs.tasks`, `runs.summaries`,
-`runs.records`, `runs.watch`, plus the management commands `runs.delete`, `projects.delete`, `projects.list`,
-`sweeps.list` and `runs.plot`. Nothing parses log files.
+* **Rank-0 gating**: `self._zero` is `True` only on global rank 0 (or in non-distributed runs), so backends avoid duplicate writes automatically.
+* **Distributed record gathering**: `LoggerBackend.gather_records(records)` gathers per-rank record lists onto rank 0 via `torch.distributed.gather_object` before writing, returning `None` on non-zero ranks.
+
+A subclass only needs to override the hooks it cares about, `log(metrics, step)`, `log_hyperparameters(configs)` (using `flatten_configs(configs)` to turn a `MatformerConfigs` tree into `section/entry/field` keys), `log_summary(...)`, `log_records(...)`, `flush()`, and `close()`. Backends that integrate with Lightning Fabric can also implement `build_fabric_logger(training_configs)`.
+
+## Built-in backends and the RunDB
+
+Out of the box, Matformer registers six backends under [[registry_category:logger | `logger`]]:
+
+* **`sqlite`** (default): writes runs, flattened hyperparameters, step metrics, task executions, task summaries, and per-item records into a single WAL-mode SQLite database (`$LOG_ASSETS/matformer.db`, or `training.log_db`). Writes are buffered in memory and committed in batches so logging adds negligible overhead, while the server, CLI, GUI, and [[intro/agents_mcp | MCP]] can read live runs concurrently through [[file:matformer/utils/run_db.py:RunDB | RunDB]] without parsing ad-hoc log files.
+* **`tqdm`**: terminal progress bar (rank 0 only) displaying buffered `prog_bar=True` metrics.
+* **`wandb`**: integrates Weights & Biases through Fabric's `WandbLogger`, including scoped step metrics for nested runs.
+* **`jsonl`**: writes plain-text JSONL (`run.jsonl`, `meta.json`, `config.json`, `summary.jsonl`, `records.jsonl`) in training mode, or streams task annotations to an explicit file path.
+* **`mdat`**: writes task records directly into an [[data/mdat | MDAT]] dataset (including compact `keys_only` label outputs).
+* **`memory`**: keeps task summaries and records in Python memory for programmatic scripts and tests.
+
+### Reading runs programmatically
+
+When using the default `sqlite` backend, `RunDB` provides a clean read API over the database (covering the `runs`, `parameters`, `metrics`, `task_runs`, `task_summaries`, and `task_records` tables):
 
 ```python
 from matformer.utils.run_db import RunDB
 
 with RunDB("$LOG_ASSETS/matformer.db") as db:
     run = db.resolve("my-project/my-run")
-    print(db.parameters(run["id"]))
-    print(db.metrics(run["id"]))          # {key: [[step, value], ...]}
-    print(db.task_runs(run["id"]))        # one row per evaluation, with step and epoch
-    print(db.summaries(run["id"]))        # {task: [{task_run_id, phase, step, epoch, key, value}]}
+    params = db.parameters(run["id"])
+    curves = db.metrics(run["id"])        # {key: [[step, value], ...]}
+    tasks = db.task_runs(run["id"])       # every validation / analysis execution
+    summaries = db.summaries(run["id"])   # structured end-of-task summaries
 ```
 
-## MatformerLogger
+### Standard metric namespaces
 
-`log(key, value, step=None, prog_bar=False)` writes to the current row. `advance()` sends the row
-to the backends and advances the step. `flush()` sends the row without advancing. `reset()` clears
-the bars, and `close()` flushes and closes the backends.
-
-A backend with a `buffer` method is treated as a progress bar. It receives `buffer`, `advance`,
-`reset` and `close`. Other backends receive `log(row, step)`, and the optional `log_summary` and
-`log_records` calls used by tasks.
-
-## Backends
-
-| Variant | Output |
-|---------|--------|
-| `sqlite` | the run database: runs, parameters, metrics, task summaries and records |
-| `wandb` | a Fabric `WandbLogger`; hyperparameters and one row per step |
-| `tqdm` | a progress bar, disabled on every rank except 0 |
-| `memory` | task summaries kept in the process, for experiments that want Python objects |
-
-`flatten_configs(configs)` converts a `MatformerConfigs` object to `section/entry/field` keys. It is
-used by the backends that store hyperparameters.
-
-## Scoped logging
-
-`logger.scoped(prefix)` returns a logger that prefixes each key with `prefix/` and uses its own
-`prefix/step`. It does not advance the parent step or close the parent backends. `sandbox_train`
-uses it for the training runs it starts inside a validation step.
-
-## Logged metrics
-
-The wrapper logs `train/loss`, `train/aux_loss`, the learning-signal metrics (`train/accuracy` from
-`post_loss`), `train/skipped_oom`, `train/EXCEPTIONS`, and `lr0`, `lr1`, ... for the schedulers. The
-trainer adds `speed/*`: tokens per second, sequences per second, TFLOPs, MFU and step time, measured
-over `log_speed_every_n_steps` steps. Tasks log their summary under `<task name>/<metric>`, and the
-rich summary goes to `task_summaries`.
-
-The analysis tasks add `weights/*`, `activations/*`, `gradients/*`, `diagnostics/*` and, when
-component profiling is enabled, `profile/*`. They use the same logger and the same `task_runs`
-row as any other validation task, so no separate log file or reader is involved. See
-[[training/analysis | model and activation analysis]].
+During training, the wrapper logs `train/loss`, `train/aux_loss` (plus individual `train/<name>` terms from `cache.additional_losses` and `cache.additional_logs`), learning-signal metrics from `post_loss`, `lr` / `lr0`..., and exception counters (`train/skipped_oom`, `train/EXCEPTIONS`). The trainer adds throughput metrics under `speed/*` every `log_speed_every_n_steps` steps. Validation and [[training/analysis | analysis tasks]] log their summaries under their task name (`weights/*`, `activations/*`, `gradients/*`, `diagnostics/*`, `profile/*`) linked to the exact `(step, epoch)` row in `task_runs`.

@@ -1,0 +1,167 @@
+id = "top_activating"
+title = "Top-activating examples"
+description = "Find sequences and tokens that most strongly activate a neuron channel, steering direction, or SAE latent."
+category = "Interpretability"
+order = 36
+
+[[steps]]
+id = "source"
+title = "Source"
+description = "Scan an existing activation store or score prompts live on the loaded model."
+include_fields = [
+  { path = "_fragments/store_fields.toml", rename = { file = "store_path" }, when = { field = "source_mode", is = "store" }, labels = { backend = "Backend" }, docs = { file = "LMDB or DuckDB store containing activations." } },
+]
+[[steps.fields]]
+name = "source_mode"
+kind = "radio"
+label = "Input source"
+default = "store"
+position = "before"
+options = [
+  { value = "store", label = "Activation store", doc = "Scan stored activations from an LMDB or DuckDB file." },
+  { value = "live", label = "Live texts", doc = "Run texts through the loaded model and inspect activations." },
+]
+[[steps.fields]]
+name = "texts"
+kind = "textarea"
+label = "Texts (one per line)"
+default = ""
+rows = 6
+when = { field = "source_mode", is = "live" }
+required = true
+doc = "Prompts or sentences to pass through the active model."
+[[steps.fields]]
+name = "address"
+kind = "choice"
+label = "Socket address"
+default = ""
+source = "model.sockets"
+editable = true
+required = true
+doc = "Socket address to inspect, for example encoder.blocks.layers.5.layer_output."
+
+[[steps]]
+id = "target"
+title = "Feature target"
+description = "Select the neuron channel, stored direction vector, or SAE latent to score."
+[[steps.fields]]
+name = "target_mode"
+kind = "radio"
+label = "Target kind"
+default = "channel"
+options = [
+  { value = "channel", label = "Channel / neuron index", doc = "Score activation of one hidden dimension." },
+  { value = "vector", label = "Stored vector direction", doc = "Project activations onto a named vector in a vector store." },
+  { value = "sae", label = "SAE latent", doc = "Encode activations through an SAE and score one latent feature." },
+]
+[[steps.fields]]
+name = "channel"
+kind = "int"
+label = "Channel index"
+default = 0
+when = { field = "target_mode", is = "channel" }
+required = true
+[[steps.fields]]
+name = "vector_store"
+kind = "path"
+label = "Vector store"
+default = "$STORE_ASSETS/steering.lmdb"
+when = { field = "target_mode", is = "vector" }
+required = true
+[[steps.fields]]
+name = "vector_name"
+kind = "text"
+label = "Vector name"
+default = ""
+when = { field = "target_mode", is = "vector" }
+required = true
+[[steps.fields]]
+name = "sae_path"
+kind = "path"
+label = "SAE checkpoint or URI (optional if mounted)"
+default = ""
+when = { field = "target_mode", is = "sae" }
+[[steps.fields]]
+name = "latent"
+kind = "int"
+label = "SAE latent index"
+default = 0
+when = { field = "target_mode", is = "sae" }
+required = true
+
+[[steps]]
+id = "options"
+title = "Scoring and filters"
+description = "Configure sequence aggregation, result count, and optional scan filters."
+[[steps.fields]]
+name = "score_mode"
+kind = "choice"
+label = "Sequence score"
+default = "max"
+options = ["max", "mean", "abs_max", "last"]
+[[steps.fields]]
+name = "k"
+kind = "int"
+label = "Top-K examples"
+default = 20
+[[steps.fields]]
+name = "bottom_k"
+kind = "int"
+label = "Bottom-K examples"
+default = 0
+advanced = true
+[[steps.fields]]
+name = "label_filter"
+kind = "text"
+label = "Label filter (optional)"
+default = ""
+when = { field = "source_mode", is = "store" }
+advanced = true
+[[steps.fields]]
+name = "search"
+kind = "text"
+label = "Text filter (optional)"
+default = ""
+when = { field = "source_mode", is = "store" }
+advanced = true
+[[steps.fields]]
+name = "limit_scan"
+kind = "int"
+label = "Max sequences to scan"
+default = ""
+optional = true
+when = { field = "source_mode", is = "store" }
+advanced = true
+
+[action]
+kind = "top_activating"
+source_mode = "${source_mode}"
+store_path = "${store_path}"
+backend = "${backend}"
+databank = "${databank}"
+texts = "${texts}"
+address = "${address}"
+target_mode = "${target_mode}"
+channel = "${channel}"
+vector_store = "${vector_store}"
+vector_name = "${vector_name}"
+sae_path = "${sae_path}"
+latent = "${latent}"
+score_mode = "${score_mode}"
+k = "${k}"
+bottom_k = "${bottom_k}"
+label_filter = "${label_filter}"
+search = "${search}"
+limit_scan = "${limit_scan | positive}"
+
+[plan]
+lines = [
+  "Action: find top-activating examples",
+  { when = { field = "source_mode", is = "store" }, text = "Store: ${store_path ?? '(not set)'} [${databank ?? 'activations'}]" },
+  { when = { field = "source_mode", is = "live" }, text = "Source: live texts on active model" },
+  "Address: ${address ?? '(not set)'}",
+  { when = { field = "target_mode", is = "vector" }, text = "Target: vector '${vector_name}' from ${vector_store}" },
+  { when = { field = "target_mode", is = "sae" }, text = "Target: SAE latent ${latent} (${sae_path ?? 'mounted SAE'})" },
+  { when = { field = "target_mode", is = "channel" }, text = "Target: channel ${channel}" },
+  "Scoring: ${score_mode ?? 'max'}, top_k=${k ?? 20}",
+]

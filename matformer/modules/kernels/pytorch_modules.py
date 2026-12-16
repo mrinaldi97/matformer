@@ -4,11 +4,10 @@ import torch.nn as nn
 import torch
 import torch.nn.functional as F
 from torch.nn import RMSNorm, LayerNorm
-from matformer.dataclasses.tensors_dataclasses import apply_kernel
-from matformer.utils.kernel_tests import kernel_runs
+from matformer.dataclasses.tensors_dataclasses import NormalTensor, apply_kernel
 
 
-@registry.register("norm", "identity", "default", constraints={'is_interpretable': False})
+@registry.register("norm", "identity", "default")
 class Identity:
     def __call__(self, x, **kw): return x
 
@@ -18,8 +17,7 @@ class Identity:
     "torch",
     requires=["torch"],
     priority=0,
-    params_names={'inner.weight': 'weight', 'inner.bias': 'bias'},
-    constraints={'is_interpretable': False}
+    params_names={'inner.weight': 'weight', 'inner.bias': 'bias'}
 )
 class TorchLinear(nn.Module):
     inner: "transparent"
@@ -29,7 +27,8 @@ class TorchLinear(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchLinear(16, 8), torch.randn(2, 3, 16))
+        TorchLinear(16, 8)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x, *args, **kwargs):
         return apply_kernel(self.inner, x, *args, **kwargs)
@@ -41,8 +40,7 @@ class TorchLinear(nn.Module):
     "torch",
     requires=["torch"],
     priority=0,
-    params_names={'inner.weight': 'weight', 'inner.bias': 'bias'},
-    constraints={'is_interpretable': False}
+    params_names={'inner.weight': 'weight', 'inner.bias': 'bias'}
 )
 class TorchEmbedding(nn.Module):
     inner: "transparent"
@@ -57,7 +55,8 @@ class TorchEmbedding(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchEmbedding(8, 16), torch.randint(0, 8, (2, 3)))
+        TorchEmbedding(8, 16)(NormalTensor(tensor=torch.randint(0, 8, (2, 3))))
+        return True
 
     def forward(self, x, *args, **kwargs):
         return apply_kernel(self.inner, x, *args, **kwargs)
@@ -88,11 +87,36 @@ class TorchCrossEntropyLoss(nn.Module):
 
 
 @registry.register(
+    "loss",
+    "mse_loss",
+    "torch",
+    requires=["torch"],
+    priority=10
+)
+class TorchMSELoss(nn.Module):
+    def __init__(self, *args, **kwargs):
+        super().__init__()
+        self._args = args
+        self._kwargs = kwargs
+
+    @staticmethod
+    def _test():
+        TorchMSELoss()(torch.randn(2, 4), torch.randn(2, 4))
+        return True
+
+    def forward(self, predictions, targets, **extra_kwargs):
+        kw = dict(self._kwargs)
+        kw.update(extra_kwargs)
+        return F.mse_loss(predictions, targets, *self._args, **kw)
+
+
+@registry.register(
     "mlp",
     "swiglu",
     "torch",
     requires=["torch"],
-    priority=0
+    priority=0,
+    metadata={'is_interpretable': True}
 )
 class TorchSwiGLU(MatformerModule):
     inner: "transparent"
@@ -111,7 +135,8 @@ class TorchSwiGLU(MatformerModule):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchSwiGLU(hidden_size=16, ffn_factor=2), torch.randn(2, 3, 16))
+        TorchSwiGLU(hidden_size=16, ffn_factor=2)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x):
         self.stream.init(apply_kernel(lambda t: F.silu(self.gate_proj(t)) * self.up_proj(t), x))
@@ -124,7 +149,8 @@ class TorchSwiGLU(MatformerModule):
     "geglu",
     "torch",
     requires=["torch"],
-    priority=0
+    priority=0,
+    metadata={'is_interpretable': True}
 )
 class TorchGEGLU(MatformerModule):
     inner: "transparent"
@@ -144,7 +170,8 @@ class TorchGEGLU(MatformerModule):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchGEGLU(hidden_size=16, ffn_factor=2), torch.randn(2, 3, 16))
+        TorchGEGLU(hidden_size=16, ffn_factor=2)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x):
         self.stream.init(apply_kernel(lambda t: F.gelu(self.gate_proj(t)) * self.up_proj(t), x))
@@ -156,7 +183,8 @@ class TorchGEGLU(MatformerModule):
     "gelu",
     "torch",
     requires=["torch"],
-    priority=0
+    priority=0,
+    metadata={'is_interpretable': True}
 )
 class TorchGELU(MatformerModule):
     inner: "transparent"
@@ -173,7 +201,8 @@ class TorchGELU(MatformerModule):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchGELU(hidden_size=16, ffn_factor=2), torch.randn(2, 3, 16))
+        TorchGELU(hidden_size=16, ffn_factor=2)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x):
         self.stream.init(apply_kernel(lambda t: F.gelu(self.up_proj(t)), x))
@@ -185,13 +214,15 @@ class TorchGELU(MatformerModule):
     "gelu_tanh",
     "torch",
     requires=["torch"],
-    priority=0
+    priority=0,
+    metadata={'is_interpretable': True}
 )
 class TorchGELUTanh(TorchGELU):
     """2-matrix MLP with the tanh-approximated GELU (HF gelu_pytorch_tanh, e.g. GPT-2, Gemma)."""
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchGELUTanh(hidden_size=16, ffn_factor=2), torch.randn(2, 3, 16))
+        TorchGELUTanh(hidden_size=16, ffn_factor=2)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x):
         self.stream.init(apply_kernel(lambda t: F.gelu(self.up_proj(t), approximate="tanh"), x))
@@ -204,13 +235,15 @@ class TorchGELUTanh(TorchGELU):
     "geglu_tanh",
     "torch",
     requires=["torch"],
-    priority=0
+    priority=0,
+    metadata={'is_interpretable': True}
 )
 class TorchGEGLUTanh(TorchGEGLU):
     """Gated 3-matrix MLP with tanh-GELU — HF Gemma's hidden_activation gelu_pytorch_tanh."""
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchGEGLUTanh(hidden_size=16, ffn_factor=2), torch.randn(2, 3, 16))
+        TorchGEGLUTanh(hidden_size=16, ffn_factor=2)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x):
         self.stream.init(apply_kernel(lambda t: F.gelu(self.gate_proj(t), approximate="tanh") * self.up_proj(t), x))
@@ -224,8 +257,7 @@ class TorchGEGLUTanh(TorchGEGLU):
     "torch",
     requires=["torch"],
     priority=0,
-    params_names={'inner.weight': 'weight'},
-    constraints={'is_interpretable': False}
+    params_names={'inner.weight': 'weight'}
 )
 class TorchRMSNorm(nn.Module):
     inner: "transparent"
@@ -239,10 +271,13 @@ class TorchRMSNorm(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchRMSNorm(16), torch.randn(2, 3, 16))
+        TorchRMSNorm(16)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x):
-        return apply_kernel(self.inner, x)
+        # torch.nn.RMSNorm computes in fp32 and returns fp32 under autocast; the model's dtype must
+        # survive the norm, or a bf16 model hands fp32 queries to a flash kernel that rejects them.
+        return apply_kernel(lambda t: self.inner(t).to(t.dtype), x)
 
 @registry.register(
     "norm",
@@ -250,8 +285,7 @@ class TorchRMSNorm(nn.Module):
     "torch",
     requires=["torch"],
     priority=0,
-    params_names={'weight': 'weight'},
-    constraints={'is_interpretable': False}
+    params_names={'weight': 'weight'}
 )
 class TorchRMSNormZC(nn.Module):
     """RMSNorm with an optional zero-centered scale (1+weight, Gemma/Qwen3-style, weight
@@ -265,11 +299,18 @@ class TorchRMSNormZC(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchRMSNormZC(16), torch.randn(2, 3, 16))
+        TorchRMSNormZC(16)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x):
-        return apply_kernel(lambda t: t * torch.rsqrt(t.float().pow(2).mean(-1, keepdim=True) + self.eps).to(t.dtype)
-                            * (1 + self.weight if self.zero_centered else self.weight), x)
+        # Compute in fp32 (matching HF Gemma3RMSNorm / torch.nn.RMSNorm) and cast back to t.dtype:
+        # bf16 (1 + weight) loses mantissa precision near -1 and compounds across deep sandwich norms.
+        def _norm(t):
+            tf = t.float()
+            w = self.weight.float()
+            return (tf * torch.rsqrt(tf.pow(2).mean(-1, keepdim=True) + self.eps)
+                    * (1.0 + w if self.zero_centered else w)).to(t.dtype)
+        return apply_kernel(_norm, x)
 
 
 
@@ -279,8 +320,7 @@ class TorchRMSNormZC(nn.Module):
     "torch",
     requires=["torch"],
     priority=0,
-    params_names={'inner.weight': 'weight', 'inner.bias': 'bias'},
-    constraints={'is_interpretable': False}
+    params_names={'inner.weight': 'weight', 'inner.bias': 'bias'}
 )
 class TorchLayerNorm(nn.Module):
     inner: "transparent"
@@ -295,7 +335,8 @@ class TorchLayerNorm(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchLayerNorm(16), torch.randn(2, 3, 16))
+        TorchLayerNorm(16)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x):
         return apply_kernel(self.inner, x)
@@ -305,9 +346,8 @@ class TorchLayerNorm(nn.Module):
     "dropout",
     "torch",
     requires=["torch"],
-    priority=0,
-    constraints={'is_interpretable': False}
-    )
+    priority=0
+)
 class TorchDropout(nn.Module):
     inner: "transparent"
     def __init__(self, p=0.5, inplace=False, *args, **kwargs):
@@ -316,7 +356,8 @@ class TorchDropout(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TorchDropout(p=0.1), torch.randn(2, 3, 16))
+        TorchDropout(p=0.1)(NormalTensor(tensor=torch.randn(2, 3, 16)))
+        return True
 
     def forward(self, x, *args, **kwargs):
         return apply_kernel(self.inner, x, *args, **kwargs)

@@ -3,9 +3,9 @@ Registry: components/registry
 MatformerConfigs: components/configuration
 MatformerConfig: components/configuration
 MatformerMultiConfig: components/configuration
-MatformerWrapper: training/wrapper
-MatformerModelWrapper: training/wrapper
-Wrapper: training/wrapper
+MatformerWrapper: components/wrapper
+MatformerModelWrapper: components/wrapper
+Wrapper: components/wrapper
 MatformerTrainer: training/trainer
 Trainer: training/trainer
 LearningSignals: training/learning-signals
@@ -28,7 +28,7 @@ MatformerDataModule: data/data-module
 CheckpointHolder: loading/checkpoint-holder
 Control: training/control
 Limitations: intro/limitations
-freezing: training/wrapper#freezing
+freezing: components/wrapper#freezing
 Attention: components/transformer#attention
 MatformerModule: components/matformer-module
 ParameterRenamer: components/matformer-module#parameterrenamer
@@ -47,7 +47,15 @@ MatformerTask: tasks/index
 MatformerTasks: tasks/index
 MatformerLogger: training/logger
 CheckpointDirectoryManager: training/checkpointing
-AdditionalWeights: loading/checkpoint-holder#additional-weights
+CheckpointManager: training/checkpointing
+AdditionalWeights: loading/pretrained-models#additional-weights-and-model-stitching
+PretrainedModels: loading/pretrained-models
+ActivationStore: components/stores
+VectorStore: components/stores#vector-stores
+Probing: interpretability/probing
+SAE: interpretability/sae
+Steering: interpretability/steering
+LoggerBackend: training/logger#writing-a-custom-backend-loggerbackend
 MDAT: data/mdat
 LazyDataset: data/lazy-dataset
 MASKERATOR: components/maskerator
@@ -58,3 +66,17 @@ registry:normalization: registry:norm
 registry:models: registry:model
 class documentation: components/matformer-module#class-annotations
 dataclass:TaskConfig: dataclass:task.generation
+MatformerAssets: intro/preferences
+matformer_assets: intro/preferences
+intro/env-vars: intro/preferences#environment-variables
+env_vars: intro/preferences#environment-variables
+learning signals: training/learning-signals
+training/wrapper: components/wrapper
+training/wrapper#freezing: components/wrapper#freezing
+training/wrapper#training-step: components/wrapper#training-step
+loading/checkpoint-holder#additional-weights: loading/pretrained-models#additional-weights-and-model-stitching
+GUI: tools/gui
+sweeps: components/configuration#sweeps
+commands/cli_entry_points: tools/cli-entry-points
+tasks/built-in-tasks: registry_category:task
+tasks/built-in-tasks#masking: registry:task.masking

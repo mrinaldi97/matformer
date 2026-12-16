@@ -1,0 +1,12 @@
+# Modular parametrization step for fine-tuning wizards.
+# Adding a new decorated parametrization (e.g. DoRA) only requires adding a fragment here and an option in `finetune_method`.
+id = "parametrization"
+title = "Parametrization"
+description = "Configure weight-space adapters (LoRA or custom parametrizations) and which layers they target."
+when = { all = [{ field = "mode", is = "finetune" }, { field = "finetune_method", in = ["lora", "dora", "other_parametrization"] }] }
+include_fields = [
+  { path = "_fragments/param_lora.toml", when = { field = "finetune_method", is = "lora" } },
+  { path = "_fragments/param_dora.toml", when = { field = "finetune_method", is = "dora" } },
+  { path = "_fragments/param_other.toml", when = { field = "finetune_method", is = "other_parametrization" } },
+  { path = "_fragments/parametrization_targets.toml" },
+]

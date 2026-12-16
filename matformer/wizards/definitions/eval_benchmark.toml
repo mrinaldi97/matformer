@@ -1,0 +1,170 @@
+id = "eval_benchmark"
+title = "Evaluate a model on a dataset"
+description = "Run evaluation or masked cloze scoring over a lazy dataset or MDAT view and log loss, accuracy, and perplexity."
+category = "Tasks"
+order = 20
+includes = ["_fragments/presets.toml"]
+
+[[steps]]
+id = "model"
+title = "Model and task"
+description = "Choose the model checkpoint and evaluation objective."
+[[steps.fields]]
+name = "model"
+kind = "path"
+label = "Checkpoint or model"
+default = ""
+required = true
+prefill = "model"
+doc = "Matformer .ckpt, local folder, or hf://org/model."
+[[steps.fields]]
+name = "task_type"
+kind = "radio"
+label = "Task"
+default = "evaluation"
+required = true
+options = [
+  { value = "evaluation", label = "Evaluation", doc = "Compute loss, accuracy, and perplexity under a learning signal." },
+  { value = "masking", label = "Masked cloze", doc = "Mask tokens and measure reconstruction accuracy and perplexity." },
+]
+[[steps.fields]]
+name = "probe_plugin"
+kind = "path"
+label = "Probe / classification plugin (optional)"
+default = ""
+doc = "Optional saved MultiProbe .pt file (or plugins/ folder) to mount as classification head."
+[[steps.fields]]
+name = "probe_target"
+kind = "text"
+label = "Probe socket filter (optional)"
+default = ""
+when = { field = "probe_plugin", truthy = true }
+doc = "Socket pattern when pointing at a folder of probes, e.g. *.layers.14.layer_output"
+[[steps.fields]]
+name = "early_exit"
+kind = "bool"
+label = "Early exit at probe layer"
+default = true
+when = { field = "probe_plugin", truthy = true }
+[[steps.fields]]
+name = "device"
+kind = "choice"
+label = "Accelerator"
+default = "auto"
+options = ["auto", "cuda", "cpu"]
+[[steps.fields]]
+name = "name"
+kind = "text"
+label = "Job name"
+default = "eval-benchmark"
+advanced = true
+[[steps.fields]]
+name = "cfg"
+kind = "paths"
+label = "Extra config files (optional)"
+default = []
+advanced = true
+
+[[steps]]
+id = "data"
+title = "Dataset"
+description = "Evaluation dataset (lazy file, HuggingFace split, or MDAT container)."
+include_fields = ["_fragments/data_source.toml"]
+preset = "eval_data"
+sections = ["data"]
+variant_by = { data = { field = "data_kind", map = { lazy = "lazy", mdat = "mdat", generative = "generative" } } }
+
+[[steps]]
+id = "options"
+title = "Scoring options"
+description = "Configure task-specific metrics and optional summary output."
+[[steps.fields]]
+name = "learning_signal"
+kind = "choice"
+label = "Learning signal"
+default = "autoregressive"
+editable = true
+options = ["autoregressive", "sequence_classification", "token_classification", "masked"]
+when = { field = "task_type", is = "evaluation" }
+[[steps.fields]]
+name = "compute_confusion_matrix"
+kind = "bool"
+label = "Compute confusion matrix"
+default = false
+when = { field = "task_type", is = "evaluation" }
+[[steps.fields]]
+name = "compute_perplexity_by_token"
+kind = "bool"
+label = "Compute perplexity by token"
+default = false
+advanced = true
+when = { field = "task_type", is = "evaluation" }
+[[steps.fields]]
+name = "masking_mode"
+kind = "choice"
+label = "Masking mode"
+default = "auto"
+options = ["auto", "maskerator", "manual"]
+when = { field = "task_type", is = "masking" }
+[[steps.fields]]
+name = "masking_ratio"
+kind = "float"
+label = "Masking ratio"
+default = 0.15
+when = { field = "task_type", is = "masking" }
+[[steps.fields]]
+name = "bidirectional"
+kind = "bool"
+label = "Bidirectional attention"
+default = true
+advanced = true
+when = { field = "task_type", is = "masking" }
+[[steps.fields]]
+name = "save_summary"
+kind = "path"
+label = "Save summary JSON (optional)"
+default = ""
+doc = "Optional file path for exported summary metrics."
+
+# -- Task & optional probe plugin assembly --
+[[config_rules]]
+when = { field = "task_type", is = "evaluation" }
+set = { task = [{ name = "evaluation", type = "evaluation", ref_data = "${data_name ?? 'train'}", learning_signal = "${learning_signal | nonempty}", compute_confusion_matrix = "${compute_confusion_matrix | flag}", compute_perplexity_by_token = "${compute_perplexity_by_token | flag}", save_summary = "${save_summary | trim | nonempty}" }] }
+
+[[config_rules]]
+when = { field = "task_type", is = "masking" }
+set = { task = [{ name = "masking", type = "masking", ref_data = "${data_name ?? 'train'}", mode = "${masking_mode ?? 'auto'}", masking_ratio = "${masking_ratio ?? 0.15 | float}", bidirectional = "${bidirectional | bool}", save_summary = "${save_summary | trim | nonempty}" }] }
+
+[[config_rules]]
+when = { field = "probe_plugin", truthy = true }
+append = { path = "plugin", item = { type = "classification", name = "probe_classifier", path = "${probe_plugin | trim}", as_probe = false, early_exit = "${early_exit | bool}", only_first = true, targets = "${probe_target | list | nonempty}" } }
+
+[[config_rules]]
+when = { all = [{ field = "probe_plugin", truthy = true }, { field = "task.0.type", is = "evaluation" }, { field = "task.0.learning_signal", in = ["", "autoregressive"] }] }
+set = { "task.0.learning_signal" = "sequence_classification" }
+
+[action]
+kind = "eval"
+name = "${name}"
+model = "${model}"
+probe_plugin = "${probe_plugin}"
+probe_target = "${probe_target}"
+early_exit = "${early_exit}"
+task_type = "${task_type}"
+device = "${device}"
+cfg = "${cfg}"
+
+[plan]
+yaml = true
+name = "${name ?? 'eval-benchmark'}"
+lines = [
+  "Action: queue an evaluation benchmark job",
+  "Model: ${model ?? '(not set)'}",
+  "Task: ${task_type ?? 'evaluation'}",
+  "Dataset: ${data.0.data_root ?? '(not set)'}",
+]
+
+[presets.eval_data]
+extends = "data_base"
+[presets.eval_data.values]
+"data.batch_size" = 16

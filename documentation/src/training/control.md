@@ -1,66 +1,45 @@
 ---
-title: Control
+title: Live training control
+short_description: Supervise, pause, retune, or diagnose a running training loop without restarting it.
 sources:
   - matformer/training/control.py
-  - matformer/slurm.py
 ---
-# Control
+# Live training control
 
-`Control` lets an external process send commands to a running training through the filesystem.
+Long training runs, especially on shared GPU servers or time-bounded [[tools/cluster | SLURM]] allocations, often need intervention while they are in flight: lowering a learning rate that started spiking, grabbing an extra checkpoint before a wall-time cutoff, pausing briefly, or running an [[training/analysis | activation analysis]] you forgot to put in the original YAML.
 
-## Files
+[[file:matformer/training/control.py:Control | Control]] attaches a lightweight, filesystem-based supervision channel directly to [[training/trainer | MatformerTrainer]]. Because it works through atomic JSON files in the run's directory rather than open sockets or heavy IPC, it works identically on a local workstation, behind the [[tools/server | Matformer server]], or on an isolated compute node inside a cluster job.
 
-The mailbox is a JSON file. A supervisor writes a command into it; every rank reads the command at its next optimizer step. Reading the same command on every rank keeps a distributed checkpoint consistent.
+## Mailbox and heartbeat
 
-The heartbeat is written by rank 0. It contains the step, the epoch, the host and the memory. A server can use it to describe a run on another machine.
+When the trainer starts, `Control` attaches to the run's log folder (or explicit paths set via `MATFORMER_CONTROL` and `MATFORMER_STATUS`) and manages four small JSON files, all written atomically via temp-file + `os.replace`:
 
-The paths are passed to `Control` or read from `MATFORMER_CONTROL` and `MATFORMER_STATUS`. Without a mailbox, the control channel is inactive.
+* **`control.json`** (the mailbox): external callers (CLI, GUI, RPC `train.*` / `jobs.*`, or `send_command(...)`) drop a JSON command with a unique `id`. At every optimizer step boundary, rank 0 checks the file's `(mtime, size)` with a single `stat()` call, virtually zero overhead when idle, reads any new command, and broadcasts it across all DDP ranks so every GPU stays synchronized.
+* **`status.json`** (the heartbeat): written on rank 0 at most every 5 seconds (and immediately after any command), recording step, total steps, progress percentage, ETA, epoch, current loss, throughput, learning rate, GPU memory usage, and paused/stopped state.
+* **`control_result.json`** and **`saved.json`**: written on rank 0 after executing a command or completing a requested save, so callers can see the exact checkpoint path or task summary.
 
-## Commands
+`Control` also installs handlers for `SIGTERM`, `SIGINT`, and `SIGUSR1`. When a cluster scheduler warns that an allocation is about to end (or you interrupt a run cleanly), the signal is queued as a `save_and_stop` command, letting the trainer finish the current step, write a complete resumable checkpoint, and exit cleanly instead of dying mid-step.
 
-| `cmd` | Effect |
-|-------|--------|
-| `save` | save a checkpoint |
-| `save_and_stop` | save a checkpoint, then stop after the step |
-| `stop` | stop after the step |
-| `pause` / `resume` | stop advancing at the next step boundary, then continue from the same point |
-| `set` | change a live field (`{"cmd": "set", "field": "lr", "value": 1e-4}`) |
-| `flush` | send the logger's buffered rows to the database now |
-| `task` | run a configured or ad-hoc task (`{"cmd": "task", "type": "activation_analysis", "fields": {...}}`) |
+## Supported live commands
 
-Each command has an `at` timestamp. Each rank remembers the last timestamp it consumed, so one write is one command.
+Commands are executed safely at optimizer step boundaries:
 
-## RPC
+* **`save` / `save_and_stop` / `stop`**: write a checkpoint immediately (respecting `training.save_what`), save and exit cleanly, or stop without saving.
+* **`pause` / `resume`**: hold the training loop in a low-CPU polling wait at the next step boundary until resumed (or stopped).
+* **`flush`**: drain buffered metrics from the [[training/logger | logger]] immediately (useful when inspecting fresh metrics in `RunDB`).
+* **`set`**: retune training settings on the fly. Changing `lr` updates every optimizer param group *and* rescales each scheduler's `base_lrs` proportionally so the active decay curve continues smoothly from the new rate instead of jumping back on the next step. `weight_decay`, `max_steps` / `total_steps`, `gradient_clip_val`, `save_every_n_steps`, `accumulate_grad_batches`, `validate_every_n_steps`, `save_what`, and general dotted config paths are all supported.
+* **`task`** (aliases `run_task`, `eval`, `evaluate`): run either a task already declared in the config (with optional field overrides) or a brand-new ad-hoc [[tasks/index | MatformerTask]], for example, firing an on-demand `static_model_analysis` or `activation_analysis` to inspect a sudden loss spike, using the same runner and logger as scheduled validations.
 
-A training started by the server has a mailbox even when it is local, so every command above is
-one RPC call. The job keeps running; the command is consumed at its next optimizer step.
+## Example
 
-| RPC | Params | Effect |
-|-----|--------|--------|
-| `train.save` | `{id}` | checkpoint now, keep training |
-| `train.stop` | `{id, save?}` | checkpoint (default), then stop |
-| `train.pause` | `{id}` | pause at a clean step boundary |
-| `train.resume` | `{id}` | continue a paused run |
-| `train.set` | `{id, field, value}` | lr, weight_decay, max_steps, save cadence, clip value |
-| `train.task` | `{id, type, name?, fields?}` | run an extra task immediately |
-| `train.heartbeat` | `{id}` | heartbeat, last saved checkpoint, last command result |
+From Python, sending a command to a running job is a single call (and the GUI, CLI, and [[intro/agents_mcp | MCP]] expose the same actions through the job/training commands):
 
-`train.heartbeat` is read-only, so a monitoring loop can poll it without writing anything. Its
-`heartbeat` block carries step, epoch, loss, learning rate, throughput and memory; while paused it
-keeps beating, which makes "paused" distinguishable from "dead".
+```python
+from pathlib import Path
+from matformer.training.control import send_command
 
-The answer to the last command is written to `control_result.json` next to the heartbeat. A task
-summary is also in the run database, so both a quick RPC check and a later table/plot see the
-same numbers.
-
-## Signals
-
-`install_signals()` handles `SIGTERM`, `SIGINT` and `SIGUSR1`. The SLURM wrapper sends `SIGUSR1` before the time slot ends and `SIGTERM` when the job is stopped. Both requests save a checkpoint at the next optimizer step. The handler is installed after `Fabric.launch()`.
-
-## Loop
-
-The trainer calls `control.poll(self)` once per optimizer step. The method executes one pending command and writes the heartbeat. `save` and `save_and_stop` call `trainer.save(...)`. After a save, a `saved.json` marker is written next to the heartbeat.
-
-## Filesystem transport
-
-The mailbox and the heartbeat are plain files on the shared filesystem. No socket is opened inside the training, so the channel works with a local run, a SLURM job or a server on another machine.
+run_dir = Path("logs/my_run_v1")
+send_command(run_dir, "set", field="training.lr", value=1e-4)
+send_command(run_dir, "task", type="static_model_analysis", name="mid_check")
+send_command(run_dir, "save_and_stop", reason="manual checkpoint")
+```

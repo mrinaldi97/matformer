@@ -4,26 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MDAT · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section"><summary>Training</summary><ul><li><a href="../training/wrapper.html">MatformerWrapper</a></li><li><a href="../training/trainer.html">MatformerTrainer</a></li><li><a href="../training/learning-signals.html">Learning signals</a></li><li><a href="../training/logger.html">Logging</a></li><li><a href="../training/control.html">Control</a></li><li><a href="../training/analysis.html">Model and activation analysis</a></li><li><a href="../training/checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section" open><summary>Data</summary><ul><li><a href="index.html">Data</a></li><li><a class="current" href="mdat.html">MDAT</a></li><li><a href="data-module.html">Data module</a></li><li><a href="lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="data-module.html">Data modules</a></li><li><a class="nav-link current" href="mdat.html" aria-current="page">MDAT</a></li><li><a class="nav-link" href="mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Data <span class="sep">/</span> MDAT</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/data/mdat/container.py.html"><code>matformer/data/mdat/container.py</code></a> <a href="../file/matformer/data/mdat/mdat.py.html"><code>matformer/data/mdat/mdat.py</code></a> <a href="../file/matformer/data/mdat/strategy.py.html"><code>matformer/data/mdat/strategy.py</code></a> <a href="../file/matformer/data/mdat/preprocessing.py.html"><code>matformer/data/mdat/preprocessing.py</code></a> <a href="../file/matformer/data/mdat/tui.py.html"><code>matformer/data/mdat/tui.py</code></a></div>
-<h1 id="mdat">MDAT<a class="headerlink" href="#mdat" title="Permanent link"></a></h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Data</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">MDAT</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/data/mdat/container.py.html"><code>matformer/data/mdat/container.py</code></a> <a href="../file/matformer/data/mdat/mdat.py.html"><code>matformer/data/mdat/mdat.py</code></a> <a href="../file/matformer/data/mdat/transforms.py.html"><code>matformer/data/mdat/transforms.py</code></a> <a href="../file/matformer/data/mdat/strategy.py.html"><code>matformer/data/mdat/strategy.py</code></a> <a href="../file/matformer/data/mdat/preprocessing.py.html"><code>matformer/data/mdat/preprocessing.py</code></a> <a href="../file/matformer/data/mdat/mdat_common.py.html"><code>matformer/data/mdat/mdat_common.py</code></a> <a href="../file/matformer/data/mdat/splitters/continuous_tensor.py.html"><code>matformer/data/mdat/splitters/continuous_tensor.py</code></a> <a href="../file/matformer/interface/commands/data.py.html"><code>matformer/interface/commands/data.py</code></a> <a href="../file/matformer/interface/commands/mdat.py.html"><code>matformer/interface/commands/mdat.py</code></a> <a href="../file/matformer/data/mdat/tui.py.html"><code>matformer/data/mdat/tui.py</code></a></div>
+    <div class="page-tutorial"><span class="label">Tutorials</span><a class="tutorial-link" href="mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a> <a class="tutorial-link" href="mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></div>
+<a id="top"></a><h1 id="mdat">MDAT<a class="headerlink" href="#mdat" title="Permanent link"></a></h1>
 <p>Matformer comes together with its own dataset format, designed by keeping in mind the need for easily getting a big dataset formed of many independent sub-dataset, as well as the importance in experimental settings to test different tokenization strategies and having different views of the dataset, such as a smaller dataset derived from the main one for ablation studies.</p>
 <p>MDAT is a complex and extensible dataset manager that handles all of this for you. To understand how it works, it is important to familiarize with its components.</p>
-<h2 id="container-and-datasets">Container and datasets<a class="headerlink" href="#container-and-datasets" title="Permanent link"></a></h2>
+<h2 id="container-and-datasets"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Container and datasets<a class="headerlink" href="#container-and-datasets" title="Permanent link"></a></h2>
 <p>MDAT is the name of the main container. It presents itself as a folder with a specific structure:</p>
 <div class="highlight"><pre><span></span><code>mdat_container.db
 datasets/
@@ -33,11 +65,10 @@ pretok/
 functions/
 </code></pre></div>
 
-<p>Older datasets use <code>mdat.db</code>; both names are accepted.</p>
 <p>Each mdat is composed of one to many submdats that live in the <code>datasets</code> folder. It is possible to add up to 255 submdats to an mdat or 65535 with the extended mode. The <code>dsmap_bits</code> field of the catalog sets the limit: <code>8</code> bits for 255 datasets and <code>16</code> bits for 65535.</p>
-<p>A submdat can be created from many dataset formats such as JSON or HuggingFace. The dataset is automatically split into two files: <code>data.db</code>, containing the actual raw data, and <code>meta.db</code>, containing the optional metadata for each dataset row. A dataset with heavy metadata does not slow down data loading. Compression is optional.</p>
-<p>A submdat can also be a standalone dataset. A standalone dataset is a directory created with <code>MDat.create_standalone(path)</code> or with the shell command <code>new PATH</code>; it is its own minimal container with one dataset. Any container can link it with <code>link_dataset(path, alias=...)</code> or with <code>link PATH --alias NAME</code>. The data and the dataset catalog stay in the standalone folder; the host container stores the alias and the view bookkeeping.</p>
-<h2 id="pretokenization">Pretokenization<a class="headerlink" href="#pretokenization" title="Permanent link"></a></h2>
+<p>A submdat can be created from many dataset formats such as JSON or <a href="../loading/huggingface.html">HuggingFace</a>. The dataset is automatically split into two files: <code>data.db</code>, containing the actual raw data, and <code>meta.db</code>, containing the optional metadata for each dataset row. A dataset with heavy metadata does not slow down data loading. Compression is optional.</p>
+<p>A submdat can also be a standalone dataset. A standalone dataset is a directory created with <a href="../file/matformer/data/mdat/mdat.py.html#L81">MDat.create_standalone(path)</a> or with the shell command <code>new PATH</code>; it is its own minimal container with one dataset. Any container can link it with <code>link_dataset(path, alias=...)</code> or with <code>link PATH --alias NAME</code>. The data and the dataset catalog stay in the standalone folder; the host container stores the alias and the view bookkeeping.</p>
+<h2 id="pretokenization"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Pretokenization<a class="headerlink" href="#pretokenization" title="Permanent link"></a></h2>
 <p>Once all your submdats are in the mdat, it's time to define a <strong>pretokenization strategy</strong>. You can look at the default pretokenization strategy in the <code>config/sample_strategy.json</code> file. If you don't like it, you can write your own custom pretokenization function and store it in the <code>functions</code> folder.</p>
 <p>Pretokenization strategies are extremely flexible; let's have a look to the default one:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -63,17 +94,17 @@ functions/
 <p>As you can see, the core function called by any pretokenization strategy is the <strong>splitter</strong>, that can be easily customized. The splitter will receive data from the submdat (ex <code>"data"</code>, <code>"meta"</code> but this can be extended for more complex cases), declare which databases it needs and what it will return to the caller.</p>
 <p>The splitter is called with the <code>document</code> dictionary as argument, containing the <code>wants_from_db</code> data. MDAT expects the keys listed in <code>returns</code> to be present in the dictionary returned by the splitter.</p>
 <p>If the strategy returns chunks (the most common scenario for transformer training), MDAT takes care of re-joining these chunks according to the model's sequence length. The model's sequence length must be a multiple of <code>chunk_size</code>. A change of context length does not require retokenizing the dataset.</p>
-<p>The built-in splitters are in <code>matformer/data/mdat/splitters</code>. A custom splitter is a class in the <code>functions/</code> folder of the container; <code>splitter_class</code> names it.</p>
+<p>The built-in splitters are in <a href="../file/matformer/data/mdat/splitters/index.html">matformer/data/mdat/splitters</a>. A custom splitter is a class in the <code>functions/</code> folder of the container; <code>splitter_class</code> names it.</p>
 <p>Soon, MDAT will be expanded to handle multimodal data, such as audio, image or other kind of data.</p>
 <p>After you've set a strategy, it's time to pretokenize the dataset. This calls the splitter for each dataset element and caches its result in the <code>pretok</code> folder. The <code>pretok</code> folder has one subfolder per strategy and dataset. <code>sync_strategy</code> pretokenizes only the rows appended after the first pretokenization; <code>desync</code> lists the missing ranges.</p>
-<p>The shell and the TUI in <code>matformer/data/mdat/tui.py</code> expose the same commands; the <a href="../tools/commands.html">command reference</a> lists them. The shell registers and activates strategies:</p>
+<p>The shell and the TUI in <a href="../file/matformer/data/mdat/tui.py.html">matformer/data/mdat/tui.py</a> expose the same commands; the <a href="../tools/commands.html">command reference</a> lists them. The shell registers and activates strategies:</p>
 <div class="highlight"><pre><span></span><code>strat-add<span class="w"> </span>minerva512<span class="w"> </span>/configs/minerva_512.json
 pretok<span class="w"> </span>oscar_it<span class="w"> </span>--strategy<span class="w"> </span>minerva512
 set-strategy<span class="w"> </span>minerva512<span class="w"> </span>--seq-len<span class="w"> </span><span class="m">4096</span>
 </code></pre></div>
 
 <p><code>pretok-all</code> runs a strategy over every dataset. <code>--procs</code> sets the worker count and <code>--resume</code> continues an interrupted run.</p>
-<h2 id="views-and-shuffling">Views and shuffling<a class="headerlink" href="#views-and-shuffling" title="Permanent link"></a></h2>
+<h2 id="views-and-shuffling"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Views and shuffling<a class="headerlink" href="#views-and-shuffling" title="Permanent link"></a></h2>
 <p>The final steps are to <strong>shuffle</strong> the view and prepare for multi-gpu training (if necessary).</p>
 <p>The shuffling doesn't shuffle the actual file. It just creates a very compact file with the permuted indexes of the datasets. This means that it is possible to shuffle the dataset very fastly, without moving any actual data.</p>
 <p>This makes possible to create many coexisting <strong>views</strong> of the dataset that can be shuffled and, eventually, pretokenized independently from each other.</p>
@@ -108,7 +139,7 @@ set-strategy<span class="w"> </span>minerva512<span class="w"> </span>--seq-len<
 
 <p>for a fast ablation study; or you can decide to shuffle and pretokenize the complete <code>default</code> view (containing all the samples).</p>
 <p>For distributed training, <code>precompute-dist NUM_WORKERS</code> writes the per-worker lengths once, and <code>dist-len NUM_DEVICES</code> returns the length for a given device count. <code>precompute-dist</code> uses a highly composite worker count to keep the partitions balanced.</p>
-<h2 id="iteration">Iteration<a class="headerlink" href="#iteration" title="Permanent link"></a></h2>
+<h2 id="iteration"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Iteration<a class="headerlink" href="#iteration" title="Permanent link"></a></h2>
 <p>The container can yield documents, tokens, chunks, chunked tokens or recurrent batches:</p>
 <table>
 <thead>
@@ -121,6 +152,14 @@ set-strategy<span class="w"> </span>minerva512<span class="w"> </span>--seq-len<
 <tr>
 <td><code>document</code></td>
 <td>raw document, optionally with metadata</td>
+</tr>
+<tr>
+<td><code>raw</code></td>
+<td>untouched original dictionary (as archived)</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>string payload, lazily applying the active or default transform function when set</td>
 </tr>
 <tr>
 <td><code>tokens</code></td>
@@ -144,10 +183,56 @@ set-strategy<span class="w"> </span>minerva512<span class="w"> </span>--seq-len<
 </tr>
 </tbody>
 </table>
-<p><code>MDATDataModule</code> uses <code>chunked_tokens</code> by default. Its data section contains <code>mdat_strategy</code>, <code>mdat_view</code>, <code>iteration_modality</code>, the batch size and the partition fields.</p>
+<p><code>MDATDataModule</code> uses <code>chunked_tokens</code> by default. Its <a href="../configuration/data/mdat.html">data section</a> contains <code>mdat_strategy</code>, <code>mdat_view</code>, <code>iteration_modality</code>, the batch size and the partition fields.</p>
 <p><code>export VIEW OUTFILE --limit N</code> writes a view to JSONL, one document per line. <code>state-save</code> and <code>state-load</code> store and restore the iteration position.</p>
-<h2 id="reading-and-writing-rows-from-python">Reading and writing rows from Python<a class="headerlink" href="#reading-and-writing-rows-from-python" title="Permanent link"></a></h2>
-<p>An mdat can be treated like a JSONL file when only the <code>data</code> and <code>meta</code> databases matter. The two helpers are exported by <code>matformer.data.mdat</code>:</p>
+<h2 id="raw-structured-datasets-and-transform-functions"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Raw structured datasets and transform functions<a class="headerlink" href="#raw-structured-datasets-and-transform-functions" title="Permanent link"></a></h2>
+<p>MDAT supports ingesting a structured dataset by keeping its original, entire dictionary unchanged and archived (<code>raw=True</code> in <code>create_standalone</code>, <code>ingest</code>, <code>from_file</code>, or <code>mdat_writer</code>), for example:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Hello&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;messages&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;user&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;foo&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;bar&quot;</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;user&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;foo&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;bar&quot;</span><span class="p">}],</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1234</span><span class="p">}</span>
+</code></pre></div>
+
+<p>This dictionary is always retrievable unchanged with <code>iteration_modality="raw"</code>.</p>
+<p>You can then register named transformation functions inside the MDAT itself that take this dictionary and return a string (or, in general, data). Because these functions are usually small, they are stored directly in the MDAT catalog and can be sent over RPC and managed from the GUI without changing code.</p>
+<p>Pure Python callables or source strings are supported:</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">to_text</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+    <span class="n">output</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;[T]</span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">&#39;title&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">[/T]&quot;</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">msg</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;messages&quot;</span><span class="p">]:</span>
+        <span class="n">output</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;[P]</span><span class="si">{</span><span class="n">msg</span><span class="p">[</span><span class="s1">&#39;user&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">msg</span><span class="p">[</span><span class="s1">&#39;text&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">[/P]&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">&quot; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+
+<span class="n">container</span><span class="o">.</span><span class="n">register_transform_fn</span><span class="p">(</span><span class="s2">&quot;stringify_posts&quot;</span><span class="p">,</span> <span class="n">to_text</span><span class="p">)</span>
+</code></pre></div>
+
+<p>For small transformations, supplying a Jinja2 template string (or a <code>.jinja</code> file path) is recommended instead:</p>
+<div class="highlight"><pre><span></span><code>[T]{{ title }}[/T]
+{% for msg in messages %}
+[P]{{ msg.user }}: {{ msg.text }}[/P]
+{% endfor %}
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="n">container</span><span class="o">.</span><span class="n">register_transform_fn</span><span class="p">(</span><span class="s2">&quot;stringify_posts&quot;</span><span class="p">,</span> <span class="n">template_str</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;jinja&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Once a dataset is ingested as raw, iterating it in <code>"text"</code> modality fails (<code>MissingTransformFunction</code>) and pretokenization is rejected until a transformation function is registered and active. Once created, a function can be assigned as the dataset's persistent default:</p>
+<div class="highlight"><pre><span></span><code><span class="n">container</span><span class="o">.</span><span class="n">set_default_transform_fn</span><span class="p">(</span><span class="s2">&quot;forums&quot;</span><span class="p">,</span> <span class="s2">&quot;stringify_posts&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>This preference persists after the dataset is closed. Iterating the dataset in <code>"text"</code> modality then lazily evaluates the transformation function:</p>
+<div class="highlight"><pre><span></span><code><span class="n">container</span><span class="o">.</span><span class="n">set_iteration_modality</span><span class="p">(</span><span class="s2">&quot;text&quot;</span><span class="p">)</span>
+<span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">container</span><span class="p">))[</span><span class="s2">&quot;object&quot;</span><span class="p">]</span>
+<span class="c1"># &quot;[T]Hello[/T] [P]foo:bar[/P] [P]foo:bar[/P]&quot;</span>
+</code></pre></div>
+
+<p>Iterating with metadata (<code>with_meta=True</code>) also reports <code>transform_fn</code> in the returned metadata so you can always see which transformation function was applied.</p>
+<p>To switch functions temporarily for the current session without persisting the change into the MDAT catalog:</p>
+<div class="highlight"><pre><span></span><code><span class="n">container</span><span class="o">.</span><span class="n">set_transform_fn</span><span class="p">(</span><span class="s2">&quot;forums&quot;</span><span class="p">,</span> <span class="s2">&quot;stringify_alternative&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>When pretokenizing, the strategy uses its own optional <code>transform_fn</code>, an explicit <code>transform_fn=...</code> override, or the dataset's active/default transformation function. The name of the transformation function that generated the tokenization is recorded in the pretokenization's catalog entry (<code>pretok_strategy_submdat.transform_fn</code>), so it is always retrievable (via <code>stats</code> / <code>info_dataset</code>) and automatically reused by <code>sync_strategy</code>.</p>
+<p>This saves substantial disk space when starting from a structured data source to produce strings for training or evaluation, and makes datasets recyclable across different formatting templates without expensive full rewrites.</p>
+<h3 id="portable-partial-pruning-removed-pretokenization-dbs">Portable partial pruning (removed pretokenization DBs)<a class="headerlink" href="#portable-partial-pruning-removed-pretokenization-dbs" title="Permanent link"></a></h3>
+<p>If you physically remove a <code>pretok/&lt;strategy&gt;/</code> folder (or <code>.dat</code> file) from an MDAT directory, for example when copying a dataset across machines without unused pretokenizations, opening the container does not fail. At initialization MDAT logs a warning listing any missing pretokenization files on disk; raw data, views, and all remaining strategies stay usable, while attempting to activate or access a pruned strategy raises <code>FileNotFoundError</code> loudly (and <code>check</code> / <code>stats</code> report <code>MISSING_FILES</code> / <code>MISSING</code>).</p>
+<h2 id="reading-and-writing-rows-from-python"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Reading and writing rows from Python<a class="headerlink" href="#reading-and-writing-rows-from-python" title="Permanent link"></a></h2>
+<p>An mdat can be treated like a JSONL file when only the <code>data</code> and <code>meta</code> databases matter. The two helpers are exported by <a href="../file/matformer/data/mdat/__init__.py.html">matformer.data.mdat</a>:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.mdat</span><span class="w"> </span><span class="kn">import</span> <span class="n">mdat_writer</span><span class="p">,</span> <span class="n">mdat_reader</span>
 
 <span class="k">with</span> <span class="n">mdat_writer</span><span class="p">(</span><span class="s2">&quot;corpus.mdat&quot;</span><span class="p">,</span> <span class="n">data_column</span><span class="o">=</span><span class="s2">&quot;text&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">md</span><span class="p">:</span>
@@ -173,8 +258,8 @@ set-strategy<span class="w"> </span>minerva512<span class="w"> </span>--seq-len<
 </code></pre></div>
 
 <p><code>delete</code> physically removes the rows and shifts every following row down, so keys remain <code>0..len-1</code>: iteration, views and shuffle files stay consistent. Because the bytes of every key can change, deletion and edit reset the coverage and statistics of every pretokenization strategy; run <code>sync_strategy</code> (or <code>pretok</code>) again afterwards. Appending new rows does not invalidate existing pretokenization and can be repaired with <code>sync_strategy</code>.</p>
-<h2 id="annotating-an-mdat">Annotating an mdat<a class="headerlink" href="#annotating-an-mdat" title="Permanent link"></a></h2>
-<p><code>annotate</code> accepts an mdat folder in addition to JSONL, CSV and CoNLL files. The input can be a standalone dataset or a container plus <code>--dataset NAME</code> (or <code>PATH::NAME</code>). The output format is chosen automatically: JSONL for file inputs, mdat for mdat inputs; override it with <code>--format jsonl|mdat</code>.</p>
+<h2 id="annotating-an-mdat"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Annotating an mdat<a class="headerlink" href="#annotating-an-mdat" title="Permanent link"></a></h2>
+<p><a href="../tools/commands.html">annotate</a> accepts an mdat folder in addition to JSONL, CSV and CoNLL files. The input can be a standalone dataset or a container plus <code>--dataset NAME</code> (or <code>PATH::NAME</code>). The output format is chosen automatically: JSONL for file inputs, mdat for mdat inputs; override it with <code>--format jsonl|mdat</code>.</p>
 <div class="highlight"><pre><span></span><code>annotate<span class="w"> </span>corpus.mdat<span class="w">                       </span><span class="c1"># -&gt; corpus.mdat.annotated.mdat</span>
 annotate<span class="w"> </span>corpus.mdat<span class="w"> </span>-o<span class="w"> </span>labels.mdat<span class="w"> </span>--keys-only
 annotate<span class="w"> </span>big_container<span class="w"> </span>--dataset<span class="w"> </span>train<span class="w"> </span>-f<span class="w"> </span>jsonl<span class="w"> </span>-o<span class="w"> </span>predictions.jsonl
@@ -188,15 +273,162 @@ annotate<span class="w"> </span>big_container<span class="w"> </span>--dataset<s
 </code></pre></div>
 
 <p>The full (non keys-only) output preserves the source metadata and text and adds the predictions to it. In both cases the source key is stored in the <code>key</code> field.</p>
-<h2 id="mdat-saetta">MDAT-saetta<a class="headerlink" href="#mdat-saetta" title="Permanent link"></a></h2>
+<h2 id="mdat-saetta"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>MDAT-saetta<a class="headerlink" href="#mdat-saetta" title="Permanent link"></a></h2>
 <p>However, this comes with a drawback: even though the fast LMDB is used as datasets' backend, random access is usually much slower than sequential access. Mdat is great for experimentations, but it could become a bottleneck on some systems. In this case, the solution is <strong>"Mdat-saetta"</strong>!</p>
 <p>A pretokenized, sharded and shuffled view can indeed be exported to a compact "saetta" file, ready to be read sequentially. <em>(Feature easy to implement but still WIP)</em></p>
-<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link"></a></h2>
-<p>The MDAT shell is started with <code>python -m matformer.data.mdat.tui PATH</code>. The generated command list is in <a href="../tools/commands.html">Commands</a>.</p>  </main>
+<h2 id="commands"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Commands<a class="headerlink" href="#commands" title="Permanent link"></a></h2>
+<p>The MDAT shell is started with <code>python -m matformer.data.mdat.tui PATH</code>. The generated command list is in <a href="../tools/commands.html">Commands</a>.</p>
+<hr />
+<h2 id="canonical-terminology-architecture"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Canonical Terminology &amp; Architecture<a class="headerlink" href="#canonical-terminology-architecture" title="Permanent link"></a></h2>
+<p>MDAT separates <strong>raw storage</strong> from <strong>training composition</strong> using two first-class folder types:</p>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Class</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Standalone dataset</strong></td>
+<td><a href="../file/matformer/data/mdat/mdat.py.html">MDat</a></td>
+<td>Self-contained dataset folder holding raw LMDB stores (<code>data.dat</code>, <code>meta.dat</code>, plus optional multimodal column DBs), its pretokenization strategies under <code>pretok/</code>, and its own minimal container catalog so it can be shuffled, viewed, and trained directly.</td>
+</tr>
+<tr>
+<td><strong>Container</strong></td>
+<td><a href="../file/matformer/data/mdat/container.py.html">MDatContainer</a></td>
+<td>Composition folder that <strong>links</strong> one or more standalone <code>MDat</code> folders via relative paths and owns views, shuffle pointer files (<code>shuffling/&lt;view&gt;.mdat</code>), and distributed precomputes.</td>
+</tr>
+<tr>
+<td><strong>Link</strong></td>
+<td><code>link_dataset</code> / <code>relink_dataset</code> / <code>unlink_dataset</code></td>
+<td>Relative reference from an <code>MDatContainer</code> to an external standalone <code>MDat</code> folder under a local alias. Nothing is duplicated on disk; multiple containers can share the same standalone <code>MDat</code> folders.</td>
+</tr>
+<tr>
+<td><strong>View</strong></td>
+<td><code>register_new_view</code> / <code>create_head_view</code> / <code>create_range_view</code></td>
+<td>Named subset and mixing recipe over the container's datasets (<code>preserved</code>, <code>skipped</code>, document count, proportion, or raw byte target), backed by a compact pointer file.</td>
+</tr>
+<tr>
+<td><strong>Strategy</strong></td>
+<td><a href="../file/matformer/data/mdat/strategy.py.html">PretokenizationStrategy</a></td>
+<td>Tokenizer (or continuous tensor splitter) + chunking rule whose outputs are cached once per dataset under <code>pretok/&lt;strategy&gt;/&lt;dataset&gt;/</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Legacy code and SQLite tables retain <code>submdat</code> identifiers internally for on-disk backward compatibility with older catalogs; all Python APIs, commands, and docs standardize on <code>MDat</code> (dataset) and <code>MDatContainer</code> (container). Legacy internal datasets stored directly inside a shared container remain supported and are tagged <code># LEGACY_INTERNAL_COMPAT</code>.</p>
+<h3 id="portable-relative-paths-relocation">Portable Relative Paths &amp; Relocation<a class="headerlink" href="#portable-relative-paths-relocation" title="Permanent link"></a></h3>
+<p>When <code>container.link_dataset(path, alias=...)</code> registers a standalone <code>MDat</code>, the stored path is relative:</p>
+<ol>
+<li>Relative to <code>MATFORMER_MDAT_ROOT</code> when the dataset lives under it.</li>
+<li>Otherwise relative to the container folder itself.</li>
+</ol>
+<p>At load time, <code>_resolve_linked_path</code> checks <code>MATFORMER_MDAT_ROOT</code>, the container folder, <code>MATFORMER_ASSETS</code>, and <code>$MATFORMER_ASSETS/mdat</code>. Moving an entire dataset tree between machines only requires updating <code>MATFORMER_MDAT_ROOT</code>. If a single dataset folder moves independently, update its link in place with <code>container.relink_dataset(alias, new_path)</code> (or shell command <code>relink ALIAS NEW_PATH</code>).</p>
+<h3 id="usability-shortcuts">Usability Shortcuts<a class="headerlink" href="#usability-shortcuts" title="Permanent link"></a></h3>
+<ul>
+<li><code>MDat.from_file(path, source, ...)</code> creates a standalone <code>MDat</code>, ingests a file, optionally registers/runs a strategy, and shuffles <code>default</code> in one call.</li>
+<li><code>container.summary()</code> (shell: <code>summary</code>) returns a structured health report covering datasets, views, strategies, link sync status, and pretokenization gaps.</li>
+<li><code>container.remove_dataset(name, auto_repair=True)</code> or <code>container.unlink_dataset(alias, auto_repair=True)</code> removes a dataset and immediately rebuilds affected shuffle files.</li>
+<li><code>container.register_new_view(view_dict, default_action="skipped")</code> lets you specify only the datasets you want to include without enumerating every skipped dataset.</li>
+<li>Shell command <code>prepare SOURCE --strategy NAME ...</code> ingests, pretokenizes, and shuffles in one step, and <code>check</code> returns a structured table of link issues, stale shuffles, and desynced strategies.</li>
+</ul>
+<h2 id="checkpointing-distributed-resume-state_dict-load_state_dict"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Checkpointing &amp; Distributed Resume (<code>state_dict</code> / <code>load_state_dict</code>)<a class="headerlink" href="#checkpointing-distributed-resume-state_dict-load_state_dict" title="Permanent link"></a></h2>
+<p><code>MDatContainer.get_state_dict()</code> and <code>restore_state_dict()</code> (wired through <code>MDATDataModule.state_dict()</code> / <code>load_state_dict()</code>) provide exact, JSON-serializable mid-epoch resume:</p>
+<ul>
+<li><strong>Single-chunk granularity</strong>: both <code>chunked_tokens</code> / <code>chunked_features</code> (at any <code>chunk_multiplier</code>) and <code>chunked_for_recurrence</code> record the exact active document index (<code>current_doc_index</code> / <code>_recurrent_doc_indices</code>) and chunk cursor (<code>current_chunk_step</code> / <code>_recurrent_steps</code>). Resuming mid-document reloads that exact document and continues from the very next chunk with zero skipped or repeated chunks.</li>
+<li><strong>Lossless world-size changes</strong>: when a checkpoint saved with <code>W_old</code> ranks is restored on <code>W_new</code> ranks (e.g. <code>1 -&gt; 2</code>, <code>2 -&gt; 4</code>, <code>4 -&gt; 2</code>, <code>4 -&gt; 1</code>), <code>restore_distributed_state_dict()</code> computes the global document watermark across all saved ranks, collects every unfinished mid-document <code>(doc_index, chunk_step)</code> and every unseen document below the watermark, distributes them deterministically round-robin across the <code>W_new</code> new ranks, and resumes normal <code>doc_index % W_new == rank</code> partitioning from the watermark onward. Every remaining chunk in the epoch is yielded <strong>exactly once</strong> with zero data loss and zero duplication.</li>
+<li><strong>Clean epoch boundaries</strong>: <code>_skip_reinit</code> is consumed once on the resumed epoch so subsequent epochs automatically restart from index 0.</li>
+</ul>
+<h2 id="labels-metadata-flow-lazydataset-conversion"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Labels, Metadata Flow &amp; LazyDataset Conversion<a class="headerlink" href="#labels-metadata-flow-lazydataset-conversion" title="Permanent link"></a></h2>
+<p>Label fields (<code>task</code>, <code>label_column</code>, <code>label2id</code>, <code>id2label</code>, <code>scan_labels</code>, <code>missing_label_values</code>) and <code>varlen_strategy</code> live on the base <a href="../configuration/data/mdat.html">DataConfig</a>, shared identically by <code>LazyDataModule</code> and <code>MDATDataModule</code> via <code>LabelResolver</code>:</p>
+<ul>
+<li><strong>Document-level classification &amp; regression</strong>: set <code>task: sentence-level</code> (or <code>regression</code>) and <code>label_column: ...</code> in <code>MDATDataModuleConfig</code>. Labels are read from each document's <code>meta</code> DB, validated or inferred into <code>label2id</code>/<code>id2label</code>, repeated on every chunk of that document, and emitted in <code>TensorDC.attributes["labels"]</code>. Rows with missing label values are skipped automatically. <code>MDATDataModule</code> exposes <code>get_label_maps()</code>, <code>get_label_info()</code>, <code>get_num_labels()</code>, <code>get_label_distribution()</code>, and <code>get_class_weights()</code>.</li>
+<li><strong>Token-level labels</strong>: strategies that emit a <code>token_labels</code> DB slice those labels with the exact same chunk ranges as <code>tokens</code> (padding special tokens with <code>IGNORE_INDEX</code>) and place them in <code>TensorDC.following_attributes["labels"]</code>.</li>
+<li><strong>Contrastive &amp; interpretability metadata flow</strong>: set <code>keep_metadata: true</code> or <code>metadata_columns: [harmful, category, ...]</code> to pass selected metadata fields into <code>TensorDC.attributes["metadata"]</code>. Because MDAT flattens <code>meta</code> keys at collation time just like <code>LazyDataset</code>, <code>batch.meta("category")</code> and <code>batch.meta_tensor("harmful")</code> work identically across both data modules (for <code>ActivationStore</code>, contrastive probes, and plugins).</li>
+<li><strong>Converting a <code>LazyDataset</code> to <code>MDat</code></strong>: call <code>lazy_dm.to_mdat(output_path, shuffle=True, ...)</code> to materialize any JSONL/CSV/HF/CoNLL lazy dataset (preserving raw text, labels, and metadata) directly into a standalone <code>MDat</code> folder, optionally pretokenizing and shuffling it in the same step.</li>
+</ul>
+<h2 id="multimodal-columns-continuous-tensor-chunking"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Multimodal Columns &amp; Continuous Tensor Chunking<a class="headerlink" href="#multimodal-columns-continuous-tensor-chunking" title="Permanent link"></a></h2>
+<p>MDAT supports storing non-text modalities alongside text and metadata through <a href="../file/matformer/data/mdat/mdat_common.py.html#L145">ColumnSpec</a>, stored in each extra LMDB database's <code>database_ref.extra_data</code> JSON slot with zero overhead for text-only datasets:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.mdat</span><span class="w"> </span><span class="kn">import</span> <span class="n">ColumnSpec</span><span class="p">,</span> <span class="n">mdat_writer</span><span class="p">,</span> <span class="n">mdat_reader</span>
+
+<span class="n">specs</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">ColumnSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;audio_latents&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;tensor&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">128</span><span class="p">],</span> <span class="n">modality</span><span class="o">=</span><span class="s2">&quot;audio&quot;</span><span class="p">,</span> <span class="n">modality_id</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">ColumnSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;clip_emb&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;tensor&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;float16&quot;</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">[</span><span class="mi">768</span><span class="p">],</span> <span class="n">modality</span><span class="o">=</span><span class="s2">&quot;image&quot;</span><span class="p">,</span> <span class="n">modality_id</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
+    <span class="n">ColumnSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;raw_clip&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;file&quot;</span><span class="p">,</span> <span class="n">file_mode</span><span class="o">=</span><span class="s2">&quot;blob&quot;</span><span class="p">),</span>
+<span class="p">]</span>
+</code></pre></div>
+
+<p>Supported <code>ColumnSpec.kind</code> values:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Storage</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tensor</code></td>
+<td>Extra LMDB DB</td>
+<td>Fixed shapes (<code>[768]</code>) store headerless C-contiguous bytes; variable shapes (<code>None</code> or <code>[-1, D]</code>) prepend a compact shape header. Accepts NumPy arrays or PyTorch tensors.</td>
+</tr>
+<tr>
+<td><code>bytes</code></td>
+<td>Extra LMDB DB</td>
+<td>Raw binary payload stored verbatim.</td>
+</tr>
+<tr>
+<td><code>file</code></td>
+<td>Extra LMDB DB</td>
+<td><code>file_mode="blob"</code> reads and stores file bytes inside LMDB; <code>file_mode="path"</code> stores a portable relative path.</td>
+</tr>
+<tr>
+<td><code>text</code> / <code>json</code></td>
+<td>Extra LMDB DB</td>
+<td>Additional UTF-8 text or JSON columns outside <code>data</code>/<code>meta</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="continuous-autoencoder-tensor-chunking-modality-masks">Continuous Autoencoder Tensor Chunking &amp; Modality Masks<a class="headerlink" href="#continuous-autoencoder-tensor-chunking-modality-masks" title="Permanent link"></a></h3>
+<p>Long continuous sequences (e.g. <code>[T, D]</code> frames from an audio or vision autoencoder) can be pretokenized and chunked with the built-in <code>chunk_continuous_tensors</code> (<code>ContinuousTensorSplitter</code>) splitter using <code>tokenizer_type: "none"</code>:</p>
+<ul>
+<li>Stores <code>features</code> + <code>chunks</code> (+ optional <code>token_modality_ids</code>) in the standard <code>pretok/</code> cache.</li>
+<li>Iterates with <code>iteration_modality: "chunked_features"</code> (or <code>"chunked_tokens"</code>), supporting <code>chunk_multiplier</code>, <code>max_seq_len</code> truncation, and both <code>UnpaddedTensor</code> (<code>[total_T, D]</code>) and <code>PaddedTensor</code> (<code>[B, max_seq_len, D]</code>) collation.</li>
+<li><code>token_modality_ids</code> rides in <code>TensorDC.following_attributes["token_modality_ids"]</code> so <code>.pad()</code> and <code>.unpad()</code> keep per-element modality IDs aligned with tokens or feature frames.</li>
+<li><code>modality_mask: true</code> in <code>MDATDataModuleConfig</code> emits a per-sample boolean presence mask over the container's <code>modalities</code> vocabulary in <code>TensorDC.attributes["modality_mask"]</code> (<code>[B, M]</code>).</li>
+</ul>
+<h2 id="environment-variables"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link"></a></h2>
+<p>All MDAT tuning defaults live in <a href="../file/matformer/utils/env_variables.py.html">matformer/utils/env_variables.py</a> and can be overridden via environment variables:</p>
+<ul>
+<li>Paths &amp; compression: <code>MATFORMER_MDAT_ROOT</code>, <code>MATFORMER_ASSETS</code>, <code>USE_ZLIB</code>, <code>MATFORMER_MDAT_COMPRESSION_RETRIES</code>.</li>
+<li>LMDB sizing &amp; growth: <code>MATFORMER_MDAT_LMDB_MAP_SIZE</code>, <code>MATFORMER_MDAT_STORAGE_MAP_SIZE</code>, <code>MATFORMER_MDAT_PRETOK_MAP_SIZE</code>, <code>MATFORMER_MDAT_MIN_MAP_SIZE</code>, <code>MATFORMER_MDAT_LMDB_BATCH_SIZE</code>, <code>MATFORMER_MDAT_MAP_SIZE_HEADROOM</code>, <code>MATFORMER_MDAT_PRETOK_DISK_MULTIPLIER</code>, <code>MATFORMER_MDAT_INGEST_MAP_MULTIPLIER</code>. (LMDB also auto-grows <code>map_size</code> on <code>MapFullError</code>.)</li>
+<li>Ingestion, pretokenization &amp; iteration: <code>MATFORMER_MDAT_MIN_DOC_BYTES</code>, <code>MATFORMER_MDAT_CHECKPOINT_EVERY</code>, <code>MATFORMER_MDAT_PRETOK_BATCH_SIZE</code>, <code>MATFORMER_MDAT_MAX_PRECOMPUTED_MULTIPLIER</code>, <code>MATFORMER_MDAT_PREFETCH_BUFFER</code>, <code>MATFORMER_MDAT_PREFETCH_TIMEOUT</code>, <code>MATFORMER_MDAT_DSMAP_BITS</code>, <code>MATFORMER_MDAT_DIST_WORKERS</code>, <code>MATFORMER_MDAT_EXACT_RESUME_SCAN_LIMIT</code>, <code>MATFORMER_MDAT_PREVIEW_MAX_BYTES</code>, <code>MATFORMER_MDAT_PEEK_CHARS</code>.</li>
+</ul>
+<h2 id="tutorials"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Tutorials<a class="headerlink" href="#tutorials" title="Permanent link"></a></h2>
+<ul>
+<li><a href="mdat-tutorial-text-corpus.html">Tutorial 1: Text Corpus Ingestion, Pretokenization, Views &amp; Distributed Resume</a></li>
+<li><a href="mdat-tutorial-labels-multimodal.html">Tutorial 2: Labelled, Contrastive &amp; Multimodal Tensor Datasets with MDAT</a></li>
+</ul>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#container-and-datasets">Container and datasets</a></li><li><a href="#pretokenization">Pretokenization</a></li><li><a href="#views-and-shuffling">Views and shuffling</a></li><li><a href="#iteration">Iteration</a></li><li><a href="#raw-structured-datasets-and-transform-functions">Raw structured datasets and transform functions</a></li><li><a href="#reading-and-writing-rows-from-python">Reading and writing rows from Python</a></li><li><a href="#annotating-an-mdat">Annotating an mdat</a></li><li><a href="#mdat-saetta">MDAT-saetta</a></li><li><a href="#commands">Commands</a></li><li><a href="#canonical-terminology-architecture">Canonical Terminology &amp;amp; Architecture</a></li><li><a href="#checkpointing-distributed-resume-state_dict-load_state_dict">Checkpointing &amp;amp; Distributed Resume (state_dict / load_state_dict)</a></li><li><a href="#labels-metadata-flow-lazydataset-conversion">Labels, Metadata Flow &amp;amp; LazyDataset Conversion</a></li><li><a href="#multimodal-columns-continuous-tensor-chunking">Multimodal Columns &amp;amp; Continuous Tensor Chunking</a></li><li><a href="#environment-variables">Environment Variables</a></li><li><a href="#tutorials">Tutorials</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

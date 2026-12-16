@@ -4,35 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documentation system · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section"><summary>Training</summary><ul><li><a href="../training/wrapper.html">MatformerWrapper</a></li><li><a href="../training/trainer.html">MatformerTrainer</a></li><li><a href="../training/learning-signals.html">Learning signals</a></li><li><a href="../training/logger.html">Logging</a></li><li><a href="../training/control.html">Control</a></li><li><a href="../training/analysis.html">Model and activation analysis</a></li><li><a href="../training/checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section" open><summary>About</summary><ul><li><a href="repository.html">Repository</a></li><li><a class="current" href="documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link current" href="documentation-system.html" aria-current="page">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> About <span class="sep">/</span> Documentation system</nav>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">About</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Documentation system</span></nav>
+    
     <div class="page-sources"><span class="label">Source</span><a href="../file/documentation/scripts/build.py.html"><code>documentation/scripts/build.py</code></a> <a href="../file/documentation/scripts/import_manual.py.html"><code>documentation/scripts/import_manual.py</code></a> <a href="../file/documentation/templates/header.html.html"><code>documentation/templates/header.html</code></a> <a href="../file/documentation/templates/footer.html.html"><code>documentation/templates/footer.html</code></a> <a href="../file/documentation/nav.yaml.html"><code>documentation/nav.yaml</code></a> <a href="../file/documentation/links.yaml.html"><code>documentation/links.yaml</code></a> <a href="../file/documentation/repo.yaml.html"><code>documentation/repo.yaml</code></a></div>
-<h1 id="documentation-system">Documentation system<a class="headerlink" href="#documentation-system" title="Permanent link"></a></h1>
-<p>The documentation is a static site generated from Markdown and from the code. The output uses one stylesheet and one Pygments stylesheet.</p>
-<h2 id="build">Build<a class="headerlink" href="#build" title="Permanent link"></a></h2>
-<div class="highlight"><pre><span></span><code>.venv/bin/python<span class="w"> </span>documentation/scripts/build.py
-.venv/bin/python<span class="w"> </span>documentation/scripts/build.py<span class="w"> </span>--clean
+    
+<a id="top"></a><h1 id="documentation-system">Documentation system<a class="headerlink" href="#documentation-system" title="Permanent link"></a></h1>
+<p>The documentation is a static site generated from Markdown and from the code itself. To be sure that the site is always synced with the repo and to avoid duplication, several parts are automatically generated from actual library's components, such as the <a href="../components/registry.html">Registry</a>, which provides category/variants and configuration options, the <a href="../tools/commands.html">RPC commands</a>, the <a href="../intro/preferences.html#environment-variables">environmental variables</a> and the <a href="../tools/wizards.html">wizards</a>.</p>
+<h2 id="build"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Build<a class="headerlink" href="#build" title="Permanent link"></a></h2>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>documentation/scripts/build.py
 </code></pre></div>
 
-<p>The script finds the repository root, sets <code>MATFORMER_SERVER=0</code> before importing the registry and writes the site to <code>documentation/site</code>. The <code>docs</code> optional dependency group contains <code>markdown</code> and <code>Pygments</code>.</p>
-<h2 id="sources">Sources<a class="headerlink" href="#sources" title="Permanent link"></a></h2>
+<p>The script writes the site to <code>documentation/site</code>.<code>Pygments</code> is required to generate the docs.</p>
+<h2 id="sources"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Sources<a class="headerlink" href="#sources" title="Permanent link"></a></h2>
 <div class="highlight"><pre><span></span><code>documentation/
   src/                      Markdown pages by section
-  templates/                header.html, footer.html, style.css
-  nav.yaml                  sections and pages
+  templates/                header.html, footer.html, style.css, yaml-editor.js
+  nav.yaml                  sections, groups and pages
   links.yaml                short names for the [[...]] linker
   repo.yaml                 GitHub URL and branch
   scripts/build.py          generator
@@ -48,11 +79,37 @@
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">matformer/matformer_registry.py</span>
 <span class="nt">registry_docs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plugin.classification</span>
 <span class="nt">category_docs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plugin</span>
+<span class="nt">short_description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mount a probe on a socket.</span>
+<span class="nt">tutorial</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">write-a-plugin</span>
 <span class="nn">---</span>
 </code></pre></div>
 
-<p><code>sources</code> becomes the Python source row. <code>registry_docs</code> attaches the page to a registry variant. <code>category_docs</code> attaches it to a category. <code>readme: true</code> makes the homepage read <code>readme.md</code> at build time.</p>
-<h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link"></a></h2>
+<p><code>sources</code> becomes the Python source row; if any listed source file no longer exists in the repository (or if <code>out_of_sync: "reason"</code> is set in front matter), a sync notice is displayed at the top of the page (set <code>sync_ignore: true</code> to opt out). <code>registry_docs</code> attaches the page to a registry variant. <code>category_docs</code> attaches it to a category. <code>description</code> (or <code>short_description</code>) sets the one-line description shown next to the page title in automatically generated section and category indexes (falling back to the opening text when omitted; see <a href="documentation-system.html#navigation">Navigation</a>). <code>tutorial</code> names one or more tutorials (bare file name under <code>tutorials/</code>, or a full page key); the page then shows an invitation to them right under its source row. <code>collapse_sections: true</code> defaults every <code>##</code> section on the page to collapsed when JavaScript is enabled (while keeping all sections open without JavaScript).</p>
+<h3 id="collapsible-sections-in-markdown">Collapsible sections in Markdown<a class="headerlink" href="#collapsible-sections-in-markdown" title="Permanent link"></a></h3>
+<p>Any <code>##</code> heading can be made collapsible with a default collapsed or expanded state (always rendered open in HTML so no-JS readers see everything):</p>
+<ul>
+<li>Page-wide default in front matter: <code>collapse_sections: true</code></li>
+<li>Per-section comment right above a heading: <code>&lt;!-- collapse --&gt;</code> or <code>&lt;!-- expand --&gt;</code></li>
+<li>Toggle the default for all following sections: <code>&lt;!-- collapse: default --&gt;</code> / <code>&lt;!-- expand: default --&gt;</code></li>
+<li>Inline heading attribute: <code>## Section title {.collapsed}</code> or <code>## Section title {.expanded}</code></li>
+</ul>
+<h2 id="navigation"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Navigation<a class="headerlink" href="#navigation" title="Permanent link"></a></h2>
+<p><a href="../file/documentation/nav.yaml.html">nav.yaml</a> lists <code>sections</code>, each with a flat list of <code>pages</code> or, for a deeper tree, <code>groups</code>. A group is a category that sits between the section and its pages (the third level): the sidebar renders it as an expandable node, and the build generates an index page for it automatically.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">sections</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Tutorials</span>
+<span class="w">    </span><span class="nt">groups</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Training</span>
+<span class="w">        </span><span class="nt">pages</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tutorials/train-and-run</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">page</span><span class="p">:</span><span class="w"> </span><span class="nv">tutorials/use-matformer-model</span><span class="p p-Indicator">,</span><span class="nt"> title</span><span class="p">:</span><span class="w"> </span><span class="nv">Use a model</span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Interpretability</span>
+<span class="w">        </span><span class="nt">pages</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+</code></pre></div>
+
+<p>No <code>index.md</code> file is needed: each group gets an index at <code>&lt;folder&gt;/&lt;group&gt;/index.html</code> listing its pages (title linked, plus the page's <code>short_description</code> when present), and the section gets an index listing its groups. The folder is derived from the pages' own path, falling back to the section title, so an empty category still resolves. To move a page between categories just move its line. A <code>group</code> is optional: a section with only <code>pages</code> behaves exactly as before.</p>
+<h2 id="configuration-pages"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Configuration pages<a class="headerlink" href="#configuration-pages" title="Permanent link"></a></h2>
+<p>The <a href="../components/configuration.html">configuration reference</a> (the <code>configuration/...</code> pages) is read from the dataclasses' own source through the registry's AST scan (<a href="../file/matformer/utils/matformer_registry_implementation.py.html">ast_dataclass_fields</a>), never by importing them. So a configuration page is identical on every machine regardless of which optional dependencies (torch, fla, transformers...) are installed, and building the docs does not load them. Each page lists the fields grouped by their <code># Section</code> comments, distinguishes the fields the class declares from those it inherits (with the defining class), shows a complete YAML skeleton (every field with its default or <code>null</code>), and offers a small <a href="../file/documentation/templates/yaml-editor.js.html">JavaScript builder</a> that turns the dataclass into a copyable YAML section.</p>
+<h2 id="links"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Links<a class="headerlink" href="#links" title="Permanent link"></a></h2>
 <p>The custom syntax is <code>[[target | text]]</code>.</p>
 <table>
 <thead>
@@ -116,30 +173,42 @@
 </tr>
 </tbody>
 </table>
-<p>A bare name is resolved through <code>links.yaml</code> and then through the page titles. An unresolved target is rendered as a broken link and reported by the build.</p>
-<h2 id="generated-pages">Generated pages<a class="headerlink" href="#generated-pages" title="Permanent link"></a></h2>
-<ul>
-<li><strong>Registry</strong>: index, category pages and variant pages. A variant page shows its dataclass, implementations, priority, <code>requires</code>, constraints, metadata and source class.</li>
-<li><strong>Configuration</strong>: index, category pages and variant pages. The pages use <code>registry.get_definition()</code> and <code>matformer.utils.schema</code>. <code>fields_schema</code> provides name, type and default; <code>field_docs</code> provides the inline comment; <code>field_sections</code> provides the section comment above a field group.</li>
-<li><strong>Files and folders</strong>: every text file the documentation references is rendered with Pygments. The page contains an index of classes and functions, their bases and MRO, the internal imports, and a GitHub link.</li>
-<li><strong>Environment variables</strong>: the table is generated from the comments in <code>matformer/utils/env_variables.py</code> and from every environment variable read in the code.</li>
-<li><strong>Commands</strong>: the tables in <a href="../tools/commands.html">Commands</a> are generated from the server RPC registry, the <code>argparse</code> parsers, the MDAT shell and <code>SlurmCommands</code>.</li>
-</ul>
-<h2 id="maintenance">Maintenance<a class="headerlink" href="#maintenance" title="Permanent link"></a></h2>
-<p>The registry provides the categories, variants and implementations. The dataclasses provide the fields and their documentation. The build script combines these sources, so a new field or a new registered class appears without a second list to update.</p>
-<p>The <code>backup/</code> folder contains the original manual and the old README. The pages under <code>src/</code> preserve the hand-written text; generated pages are rebuilt on every run.</p>
-<h2 id="adding-a-page">Adding a page<a class="headerlink" href="#adding-a-page" title="Permanent link"></a></h2>
+<h2 id="registry-variant-documentation-register_documentation"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Registry variant documentation (<code>@register_documentation</code>)<a class="headerlink" href="#registry-variant-documentation-register_documentation" title="Permanent link"></a></h2>
+<p>Any registered <code>(category, variant)</code> can attach inline documentation directly beside its Python code using <code>@registry.register_documentation(category, variant)</code> on a small class declaring <code>short_description</code> and <code>docstring</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@registry</span><span class="o">.</span><span class="n">register_documentation</span><span class="p">(</span><span class="s2">&quot;task&quot;</span><span class="p">,</span> <span class="s2">&quot;generation&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">GenerationTaskDoc</span><span class="p">:</span>
+    <span class="n">short_description</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;Autoregressive text generation and interactive chat with streaming and optional paged KV cache.&quot;&quot;&quot;</span>
+    <span class="n">docstring</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>
+<span class="s2">    Full Markdown description, including `[[...]]` documentation links and YAML snippets.</span>
+<span class="s2">    &quot;&quot;&quot;</span>
+</code></pre></div>
+
+<p>Just like <code>@registry.register_dataclass</code>, the registry reads both strings directly from the AST without importing the module. When present, the category table (e.g. <code>registry/task.html</code>) automatically gains a <strong>Description</strong> column showing each variant's <code>short_description</code>, and the variant page (e.g. <code>registry/task/generation.html</code>) renders both <code>short_description</code> and the Markdown <code>docstring</code> right above the configuration dataclass and implementation table. Variants without a documentation object keep the standard layout unchanged.</p>
+<h2 id="adding-a-page"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Adding a page<a class="headerlink" href="#adding-a-page" title="Permanent link"></a></h2>
 <ol>
 <li>Create <code>documentation/src/&lt;section&gt;/&lt;name&gt;.md</code> with a <code>title</code> and, when relevant, <code>sources</code>.</li>
 <li>Add the page key to <code>nav.yaml</code>.</li>
 <li>Add <code>registry_docs: category.variant</code> or <code>category_docs: category</code> when the page describes a registry entry.</li>
-<li>Run the build and fix the warnings.</li>
-</ol>
-<p>The sidebar, breadcrumbs, top navigation and source links are derived from the front matter and the page location.</p>  </main>
+<li>Build</li>
+</ol>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#build">Build</a></li><li><a href="#sources">Sources</a></li><li><a href="#navigation">Navigation</a></li><li><a href="#configuration-pages">Configuration pages</a></li><li><a href="#links">Links</a></li><li><a href="#registry-variant-documentation-register_documentation">Registry variant documentation (@register_documentation)</a></li><li><a href="#adding-a-page">Adding a page</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

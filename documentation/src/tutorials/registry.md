@@ -1,87 +1,107 @@
 ---
-title: Use the registry
+title: Register a custom kernel or component
+short_description: Inspect the registry, override implementations via env vars or registry.ini, and add a drop-in kernel without modifying core code.
 sources:
   - matformer/matformer_registry.py
   - matformer/utils/matformer_registry_implementation.py
 ---
-# Use the registry
+# Register a custom kernel or component
 
-The registry maps a category and a variant to one or more implementations. A model asks for a variant; the registry returns an instance of an implementation that is available and compatible with the current call.
+Nothing inside Matformer's core transformer instantiates `nn.Linear`, `RMSNorm`, `SwiGLU`, or FlashAttention directly: every building block is requested from [[components/registry | MatformerRegistry]] by `(category, variant)`. That means you can drop in your own CUDA/Triton kernel, normalization, optimizer, or loss function without modifying a single file inside the repository.
 
-## Inspect it
+## 1. Inspect what is already registered
+
+Before writing anything, ask the registry what exists and which implementations win on your machine:
 
 ```python
 from matformer.matformer_registry import registry
 
-registry.list_categories()
-registry.print_registry()
+registry.list_categories()                     # config-bearing categories
+registry.list_categories(defined_only=False)   # all categories, including low-level kernels
 registry.print_registry(category="mlp")
-registry.get_registry_info(category="mlp", as_json=True)
+registry.get_registry_info(category="attention", as_json=True)
 ```
 
-`get_registry_info` returns the dataclass and the implementations of every variant, with file path, line range, priority, required packages and constraints. The generated pages in [[components/registry | the registry reference]] use the same data.
+Every registered entry carries its file path, line range, priority, `requires`, `constraints`, `metadata`, and current availability test status (`not tested`, `passed`, or `failed: ...`). Because discovery uses a pure AST scan, inspecting the registry never imports PyTorch or optional CUDA extensions.
 
-## How an implementation is chosen
+## 2. Overriding which implementation gets picked
 
-`registry.create(category, variant, **kwargs)` selects an implementation in this order:
+When Matformer calls `registry.create(category, variant, preferred=..., constraints=..., **kwargs)`, it tries candidates in a strict four-step order:
 
-1. `preferred=<name>`, when the caller passes it;
-2. the environment variable `MATFORMER_<CATEGORY>_<VARIANT>`, for example `MATFORMER_MLP_SWIGLU=torch`;
-3. the implementation with the highest `priority`.
+1. An explicit `preferred="<name>"` passed by the caller.
+2. The environment variable `MATFORMER_<CATEGORY>_<VARIANT>` (e.g. `MATFORMER_ATTENTION_NORMAL=sdpa` or `MATFORMER_MLP_SWIGLU=torch`).
+3. A machine-local override in `$PREFERENCES_ASSETS/registry.ini` (editable with `./configure` or via the GUI).
+4. The priority queue, from highest `priority` down.
 
-A candidate is skipped when a package in `requires` cannot be imported, when its class cannot be imported, or when its `_test()` raises or returns `False`. The same test is not repeated in the process: the first result is stored and reused.
+If a candidate's `requires` package is missing, its `_test()` fails, its constraints do not match, or its constructor raises, the registry records the exact reason and moves on to the next candidate. Only when every candidate fails does it raise `NoImplementationAvailable` with a full report of what was tried.
 
-Constraints filter the candidates for the current call. `constraints=["is_training"]` skips an implementation that declares `{"is_training": False}`. `registry.set_default_constraints(["is_training"])` applies the same filter to every later call. An implementation without constraints is accepted everywhere.
+## 3. Adding a drop-in implementation
 
-If a candidate fails during construction, the registry tries the next candidate. If every candidate fails, `NoImplementationAvailable` lists the reason for each attempt. A successful selection returns the implementation instance; the registry does not replace it later.
-
-## Add an implementation
-
-Register a class in the category and variant it implements:
-
-```python
-from matformer.matformer_registry import registry
-
-@registry.register("mlp", "swiglu", "my_kernel",
-                   priority=100,
-                   requires=["torch", "my_package"],
-                   params_names={"w13.weight": "gate_proj.weight",
-                                 "w2.weight": "down_proj.weight"})
-class MySwiGLU(nn.Module):
-    @staticmethod
-    def _test():
-        import torch
-        module = MySwiGLU(16, 4.0)
-        module(torch.zeros(1, 3, 16))
-        return True
-```
-
-Place the file in `matformer/modules` or in `MATFORMER_ASSETS/extra_plugins`; both are scanned at import time. `_test()` runs at the first instantiation, not during the scan. `params_names` maps the internal parameter names to the stable names used by checkpoints, so the new kernel can load a checkpoint written by another implementation.
-
-Test a selection directly:
+Suppose you have a custom SwiGLU kernel (say from a Triton library) that you want Matformer models to pick up automatically. Create `$PLUGIN_ASSETS/my_swiglu.py` (under `$MATFORMER_ASSETS/extra_plugins/`):
 
 ```python
 import torch
-module = registry.create("mlp", "swiglu", hidden_size=768, ffn_factor=4.0)
-module(torch.zeros(1, 3, 768))
+import torch.nn as nn
+from matformer.dataclasses.tensors_dataclasses import apply_kernel
+from matformer.matformer_registry import registry
+
+
+@registry.register(
+    "mlp", "swiglu", "my_triton_swiglu",
+    priority=100,
+    requires=["torch", "my_triton_lib"],
+    constraints={"is_training": True, "is_inference": True},
+    params_names={
+        "w_gate.weight": "gate_proj.weight",
+        "w_up.weight": "up_proj.weight",
+        "w_down.weight": "down_proj.weight",
+    },
+)
+class MyTritonSwiGLU(nn.Module):
+    def __init__(self, hidden_size, ffn_factor, bias=False, **kwargs):
+        super().__init__()
+        inter = int(hidden_size * ffn_factor)
+        self.w_gate = nn.Linear(hidden_size, inter, bias=bias)
+        self.w_up = nn.Linear(hidden_size, inter, bias=bias)
+        self.w_down = nn.Linear(inter, hidden_size, bias=bias)
+
+    @staticmethod
+    def _test():
+        # Cheap hardware/runtime smoke test; runs once per process on first instantiation
+        if not torch.cuda.is_available():
+            return False
+        return True
+
+    def forward(self, x):
+        return apply_kernel(self._forward_tensor, x)
+
+    def _forward_tensor(self, t):
+        return self.w_down(torch.nn.functional.silu(self.w_gate(t)) * self.w_up(t))
 ```
 
-`registry.create` accepts the constructor arguments of the implementation. The model code passes `config`, `hidden_size` and the other fields of the layer; a custom implementation must accept the arguments of the variant it replaces.
+Four subtle rules make custom implementations play cleanly with the entire framework:
 
-## Conditions
+* **Literal decorator arguments**: because the registry reads decorators by AST without importing your file, pass literal strings, numbers, lists, and dicts (no variables or `**kwargs` unpacking). Also pick a class name that is unique across the registry.
+* **Accept `TensorDC` and plain tensors**: wrapping your inner tensor op in `apply_kernel(fn, x)` guarantees the kernel works whether called inside a `TransformerBlock` (which passes a `TensorDC`) or directly on a plain `torch.Tensor`.
+* **Declare `params_names`**: mapping your internal parameter names to the variant's stable names lets checkpoints trained with vanilla PyTorch or Liger load straight into your kernel (and vice versa).
+* **Separate `requires`, `constraints`, `metadata`, and `_test` / `_test_config`**:
+  * `requires`: external packages that must be importable.
+  * `constraints`: selection filters (`is_training`, `is_inference`, `is_interpretable`, `has_word_mapping`, etc.). If an implementation declares positive capabilities, any active constraint not listed excludes it; declaring `{"is_training": False}` explicitly blocks training.
+  * `metadata`: descriptive facts attached as `instance._matformer_metadata` after selection (never filters candidates).
+  * `_test()`: runs once per process and caches the pass/fail result globally. If compatibility depends on specific constructor arguments (rather than the machine itself), implement `_test_config(**kwargs)` instead, its outcome is checked per call and never cached globally.
 
-`requires` is for external libraries that must exist for the implementation to be considered. `constraints` is for the context: `is_training`, `is_inference`, a softcap the kernel does not support, and so on. `metadata` is free data attached to the instance as `_matformer_metadata`; it describes how to call the selected implementation and does not affect the choice.
+## 4. Binding a configuration dataclass
 
-## Dataclasses
-
-A variant can carry a configuration dataclass:
+If you are registering a brand-new variant that needs its own YAML section (such as a new sequence mixer, logger, or plugin), pair it with a `MatformerConfig` dataclass:
 
 ```python
-@registry.register_dataclass("mlp", "swiglu")
+from dataclasses import dataclass
+from matformer.dataclasses.matformer_config import MatformerConfig
+
+@registry.register_dataclass("logger", "my_logger")
 @dataclass
-class SwiGLUConfig(MatformerConfig):
-    hidden_size: int = 768
-    ffn_factor: float = 4.0
+class MyLoggerConfig(MatformerConfig):
+    endpoint: str = "http://localhost:8080"
 ```
 
-`registry.get_definition("mlp", "swiglu")` returns the class. A section with `type: swiglu` in YAML is parsed with that class, and `instantiate()` calls `registry.create` for the same category and variant.
+Once registered, `type: my_logger` becomes valid in YAML, `configs.logger.instantiate()` invokes `registry.create("logger", "my_logger", config=...)`, and the documentation build automatically generates a configuration reference page from the dataclass's AST fields and `#` comments.

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interpretability · Tutorials · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/pygments.css">
+</head>
+<body class="doc-page index-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../../index.html">Docs</a><a class="nav-tab" href="../../registry/index.html">Registry</a><a class="nav-tab" href="../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../tools/commands.html">Commands</a><a class="nav-tab" href="../../wizards/index.html">Wizards</a><a class="nav-tab" href="../../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../index.html">Matformer</a></li><li><a class="nav-link" href="../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link current" href="index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../index.html">Tutorials</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Interpretability</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow">Tutorials</div><h1>Interpretability</h1></header><ul class="index-card-grid"><li><a class="index-card" href="../virtual-model-and-weight-editing.html"><span class="index-card-title">VirtualModel training, live switching, and weight-space editing</span><span class="index-card-desc">Train plugins on cached activations, move them seamlessly onto the live backbone, and perform reversible ParameterEditor surgery.</span></a></li><li><a class="index-card" href="../developmental-probing-and-early-exit.html"><span class="index-card-title">Tracking emergent capabilities during pretraining</span><span class="index-card-desc">Run mid-pretraining sandbox fine-tunes and MultiProbes via sandbox_train, inspect developmental curves in RunDB, and pack an early-exit classifier.</span></a></li></ul>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

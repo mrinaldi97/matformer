@@ -1,8 +1,9 @@
 id = "mdat_prepare"
 title = "Prepare an MDAT for training"
 description = "Select a strategy and view, then precompute the per-worker chunk distribution."
-category = "Data"
+category = "MDAT"
 order = 70
+includes = ["_fragments/mdat_plan.toml"]
 
 [[steps]]
 id = "container"
@@ -23,9 +24,11 @@ name = "strategy"
 kind = "choice"
 label = "Strategy"
 default = ""
+editable = true
 source = "mdat.strategies"
 depends_on = ["container"]
 required = true
+lookup = { rpc = "wizard.mdat_strategies", args = { path = "container" }, label = "Load strategies" }
 [[steps.fields]]
 name = "seq_len"
 kind = "int"
@@ -55,8 +58,10 @@ required = true
 name = "dist_len_devices"
 kind = "int"
 label = "Check for n devices"
-default = 0
-doc = "Zero skips the check. A positive number reports the distributed length."
+default = ""
+optional = true
+advanced = true
+doc = "Leave empty to skip check. A positive number reports the distributed length."
 [[steps.fields]]
 name = "export"
 kind = "bool"
@@ -67,19 +72,30 @@ name = "output"
 kind = "path"
 label = "Export path"
 default = ""
+required = true
+when = { field = "export", truthy = true }
+[[steps.fields]]
+name = "wanted"
+kind = "choice"
+label = "Export modality"
+default = "document"
+options = ["document", "tokens", "chunks", "chunked_tokens", "strategy_default"]
+doc = "Item representation written to each JSONL row."
 when = { field = "export", truthy = true }
 [[steps.fields]]
 name = "limit"
 kind = "int"
 label = "Export limit"
-default = 0
-doc = "Zero exports every document."
+default = ""
+optional = true
+doc = "Leave empty to export every document."
 when = { field = "export", truthy = true }
 
 [action]
 kind = "mdat"
 name = "prepare"
 container = "${container}"
+open = false
 [[action.commands]]
 cmd = "open"
 args = { path = "${container}" }
@@ -94,11 +110,11 @@ cmd = "precompute_dist"
 args = { num_workers = "${num_workers}" }
 [[action.commands]]
 cmd = "dist_len"
-when = { field = "dist_len_devices", truthy = true }
-args = { num_devices = "${dist_len_devices}" }
+when = { field = "dist_len_devices", gt = 0 }
+args = { num_devices = "${dist_len_devices | positive}" }
 [[action.commands]]
 cmd = "export"
 when = { field = "export", truthy = true }
-args = { view = "${view}", output = "${output}", limit = "${limit}" }
+args = { view = "${view}", output = "${output}", wanted = "${wanted}", limit = "${limit | positive}" }
 [[action.commands]]
 cmd = "close"

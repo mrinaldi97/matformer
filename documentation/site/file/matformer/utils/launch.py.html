@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>matformer/utils/launch.py · Source · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../../../assets/themes.css">
+<link rel="stylesheet" href="../../../assets/pygments.css">
+</head>
+<body class="file-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../../index.html">Docs</a><a class="nav-tab" href="../../../registry/index.html">Registry</a><a class="nav-tab" href="../../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../../tools/commands.html">Commands</a><a class="nav-tab" href="../../../wizards/index.html">Wizards</a><a class="nav-tab current" href="../../index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../index.html">Matformer</a></li><li><a class="nav-link" href="../../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../../../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../../../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../../../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../../../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../../../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../../index.html">Source</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">matformer/utils/launch.py</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../index.html">repo</a> <span class="sep">/</span> <a href="../index.html">matformer</a> <span class="sep">/</span> <a href="index.html">utils</a></div><h1>launch.py</h1><p class="page-subtitle">matformer/utils/launch.py · 58 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/utils/launch.py" class="action-btn">View on GitHub</a></div></header><details class="symbol-index collapsible" open><summary>Classes and functions (4)</summary><ul><li class="depth-0"><a href="#L19"><code>announce</code></a><span class="line">L19</span></li><li class="depth-0"><a href="#L31"><code>server_traceback</code></a><span class="line">L31</span></li><li class="depth-0"><a href="#L40"><code>remote_call</code></a><span class="line">L40</span></li><li class="depth-0"><a href="#L50"><code>remote_commands</code></a><span class="line">L50</span></li></ul></details><details class="symbol-index collapsible" open data-collapse="true"><summary>Internal imports (2)</summary><ul class="imports"><li><a href="../interface/server/__init__.py.html"><code>matformer.interface.server</code></a> <span class="muted">situation</span></li><li><a href="../interface/commands/base.py.html"><code>matformer.interface.commands.base</code></a> <span class="muted">RemoteCommands</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal"> 1</span>
+<span class="normal"> 2</span>
+<span class="normal"> 3</span>
+<span class="normal"> 4</span>
+<span class="normal"> 5</span>
+<span class="normal"> 6</span>
+<span class="normal"> 7</span>
+<span class="normal"> 8</span>
+<span class="normal"> 9</span>
+<span class="normal">10</span>
+<span class="normal">11</span>
+<span class="normal">12</span>
+<span class="normal">13</span>
+<span class="normal">14</span>
+<span class="normal">15</span>
+<span class="normal">16</span>
+<span class="normal">17</span>
+<span class="normal">18</span>
+<span class="normal">19</span>
+<span class="normal">20</span>
+<span class="normal">21</span>
+<span class="normal">22</span>
+<span class="normal">23</span>
+<span class="normal">24</span>
+<span class="normal">25</span>
+<span class="normal">26</span>
+<span class="normal">27</span>
+<span class="normal">28</span>
+<span class="normal">29</span>
+<span class="normal">30</span>
+<span class="normal">31</span>
+<span class="normal">32</span>
+<span class="normal">33</span>
+<span class="normal">34</span>
+<span class="normal">35</span>
+<span class="normal">36</span>
+<span class="normal">37</span>
+<span class="normal">38</span>
+<span class="normal">39</span>
+<span class="normal">40</span>
+<span class="normal">41</span>
+<span class="normal">42</span>
+<span class="normal">43</span>
+<span class="normal">44</span>
+<span class="normal">45</span>
+<span class="normal">46</span>
+<span class="normal">47</span>
+<span class="normal">48</span>
+<span class="normal">49</span>
+<span class="normal">50</span>
+<span class="normal">51</span>
+<span class="normal">52</span>
+<span class="normal">53</span>
+<span class="normal">54</span>
+<span class="normal">55</span>
+<span class="normal">56</span>
+<span class="normal">57</span>
+<span class="normal">58</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="c1"># matformer/utils/launch.py</span>
+<a id="L2" name="L2"></a><span class="sd">&quot;&quot;&quot;What a command line says about where it is about to run.</span>
+<a id="L3" name="L3"></a>
+<a id="L4" name="L4"></a><span class="sd">`train_model.py` and `run_task.py` ask the same question -- is a server running, did importing the</span>
+<a id="L5" name="L5"></a><span class="sd">framework just start one here, or are we on our own? -- and both must answer it in the same words.</span>
+<a id="L6" name="L6"></a><span class="sd">That is this one place: `announce` says the situation out loud and hands back the address to give</span>
+<a id="L7" name="L7"></a><span class="sd">the work to (None means: run it here, standalone). Keeping the decision and the wording together is</span>
+<a id="L8" name="L8"></a><span class="sd">what stops the two entry points drifting apart, and tells the user -- before the first epoch scrolls</span>
+<a id="L9" name="L9"></a><span class="sd">by -- that the job is on the server and steerable from anywhere, not trapped in this terminal.&quot;&quot;&quot;</span>
+<a id="L10" name="L10"></a><span class="kn">from</span><span class="w"> </span><a href="../interface/server/__init__.py.html"><span class="nn">matformer.interface.server</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">situation</span>
+<a id="L11" name="L11"></a>
+<a id="L12" name="L12"></a><span class="n">MESSAGES</span> <span class="o">=</span> <span class="p">{</span>
+<a id="L13" name="L13"></a>    <span class="s2">&quot;standalone&quot;</span><span class="p">:</span> <span class="s2">&quot;running standalone&quot;</span><span class="p">,</span>
+<a id="L14" name="L14"></a>    <span class="s2">&quot;hosting&quot;</span><span class="p">:</span> <span class="s2">&quot;server started on </span><span class="si">{address}</span><span class="s2">&quot;</span><span class="p">,</span>
+<a id="L15" name="L15"></a>    <span class="s2">&quot;connected&quot;</span><span class="p">:</span> <span class="s2">&quot;using server at </span><span class="si">{address}</span><span class="s2">&quot;</span><span class="p">,</span>
+<a id="L16" name="L16"></a><span class="p">}</span>
+<a id="L17" name="L17"></a>
+<a id="L18" name="L18"></a>
+<a id="L19" name="L19"></a><span class="k">def</span><span class="w"> </span><span class="nf">announce</span><span class="p">(</span><span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">address</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<a id="L20" name="L20"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Print where `what` (a training, a task) will run and return the server address, or None for a</span>
+<a id="L21" name="L21"></a><span class="sd">    standalone run. A caller that was pointed at a server passes it as `address`; an empty one leaves</span>
+<a id="L22" name="L22"></a><span class="sd">    the local situation to decide, which is how a plain `train_model.py` finds its own queue.&quot;&quot;&quot;</span>
+<a id="L23" name="L23"></a>    <span class="k">if</span> <span class="n">address</span><span class="p">:</span>
+<a id="L24" name="L24"></a>        <span class="n">kind</span> <span class="o">=</span> <span class="s2">&quot;connected&quot;</span>
+<a id="L25" name="L25"></a>    <span class="k">else</span><span class="p">:</span>
+<a id="L26" name="L26"></a>        <span class="n">kind</span><span class="p">,</span> <span class="n">address</span> <span class="o">=</span> <span class="n">situation</span><span class="p">()</span>
+<a id="L27" name="L27"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;matformer: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">MESSAGES</span><span class="p">[</span><span class="n">kind</span><span class="p">]</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">address</span><span class="o">=</span><span class="n">address</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="L28" name="L28"></a>    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">&quot;standalone&quot;</span> <span class="k">else</span> <span class="n">address</span>
+<a id="L29" name="L29"></a>
+<a id="L30" name="L30"></a>
+<a id="L31" name="L31"></a><span class="k">def</span><span class="w"> </span><span class="nf">server_traceback</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<a id="L32" name="L32"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Last server-side RPC traceback, or empty string if unavailable.&quot;&quot;&quot;</span>
+<a id="L33" name="L33"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">matformer.interface.remote.cli</span><span class="w"> </span><span class="kn">import</span> <span class="n">request</span>
+<a id="L34" name="L34"></a>    <span class="k">try</span><span class="p">:</span>
+<a id="L35" name="L35"></a>        <span class="k">return</span> <span class="n">request</span><span class="p">(</span><span class="s2">&quot;rpc.failures&quot;</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;index&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span> <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+<a id="L36" name="L36"></a>    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+<a id="L37" name="L37"></a>        <span class="k">return</span> <span class="s2">&quot;&quot;</span>
+<a id="L38" name="L38"></a>
+<a id="L39" name="L39"></a>
+<a id="L40" name="L40"></a><span class="k">def</span><span class="w"> </span><span class="nf">remote_call</span><span class="p">(</span><span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">on_event</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<a id="L41" name="L41"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Run one RPC against `url`, attaching the server traceback on failure.&quot;&quot;&quot;</span>
+<a id="L42" name="L42"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">matformer.interface.remote.cli</span><span class="w"> </span><span class="kn">import</span> <span class="n">request</span>
+<a id="L43" name="L43"></a>    <span class="k">try</span><span class="p">:</span>
+<a id="L44" name="L44"></a>        <span class="k">return</span> <span class="n">request</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span><span class="p">)</span>
+<a id="L45" name="L45"></a>    <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">problem</span><span class="p">:</span>
+<a id="L46" name="L46"></a>        <span class="n">tb</span> <span class="o">=</span> <span class="n">server_traceback</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
+<a id="L47" name="L47"></a>        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">tb</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">tb</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">problem</span><span class="p">))</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+<a id="L48" name="L48"></a>
+<a id="L49" name="L49"></a>
+<a id="L50" name="L50"></a><span class="k">def</span><span class="w"> </span><span class="nf">remote_commands</span><span class="p">(</span><span class="n">namespace</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+<a id="L51" name="L51"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Wrap `namespace` in a RemoteCommands proxy backed by `remote_call`.&quot;&quot;&quot;</span>
+<a id="L52" name="L52"></a>    <span class="kn">from</span><span class="w"> </span><a href="../interface/commands/base.py.html"><span class="nn">matformer.interface.commands.base</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">RemoteCommands</span>
+<a id="L53" name="L53"></a>    <span class="k">return</span> <span class="n">RemoteCommands</span><span class="p">(</span>
+<a id="L54" name="L54"></a>        <span class="n">namespace</span><span class="p">,</span>
+<a id="L55" name="L55"></a>        <span class="k">lambda</span> <span class="n">method</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">on_event</span><span class="o">=</span><span class="kc">None</span><span class="p">:</span> <span class="n">remote_call</span><span class="p">(</span>
+<a id="L56" name="L56"></a>            <span class="n">method</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span>
+<a id="L57" name="L57"></a>        <span class="p">),</span>
+<a id="L58" name="L58"></a>    <span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+</div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

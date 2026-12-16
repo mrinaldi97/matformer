@@ -1,0 +1,346 @@
+# The shell is declared here: pages, menus, toolbar, themes, servers. No code changes needed.
+# The Tasks group is generated from the local registry.
+default_theme = "classic"
+
+# Toolbar buttons: text plus a step list, exactly like a page button.
+toolbar = [
+  { text = "Wizards",  do = [{ nav = "wizards" }] },
+  { text = "Refresh",  do = [{ handler = "refresh_page" }] },
+  { text = "Theme",    do = [{ handler = "toggle_theme" }] },
+  { text = "Settings", do = [{ handler = "preferences" }] },
+]
+
+# File kinds the shell dispatches on. The extensions are data, never code.
+
+# Either a plain url (ssh -L tunnel or LAN), or a full [server.ssh] block: the console then
+# probes, tunnels, and starts `python -m matformer.interface.server` remotely if nothing answers.
+server = [
+  { name = "local", url = "127.0.0.1:8765" },
+]
+# [[server]]
+# name = "gpu-box"
+# url = "127.0.0.1:8765"
+# key = "shared api key (server.ini api_key)"
+# [server.ssh]
+# host = "user@10.0.0.4"
+# port = 22
+# key = "~/.ssh/id_ed25519"
+# remote_port = 8765
+# python = "/path/to/venv/bin/python"
+# root = "~/Matformer/matformer"
+# assets = "/path/to/matformer_assets"
+# start = true
+
+# kind: welcome | files | config | training | cluster | runs | mdat | favs | sys | reg | server | commands | local
+pages = [
+  { id = "welcome",       group = "",                 title = "Welcome",            kind = "welcome",       description = "Start a local server, connect to a remote host, or open documentation." },
+  { id = "wizards",       group = "Work",             title = "Wizards",            kind = "wizards",       description = "Guided workflows for training, data prep, evaluation, and interpretability." },
+  { id = "files",         group = "Work",             title = "File Manager",       kind = "files", root = "", description = "Browse server files, inspect configs, checkpoints, datasets, and plugins." },
+  { id = "config",        group = "Work",             title = "Config Editor",      kind = "config",        description = "Edit, validate, and compose YAML configuration files." },
+  { id = "training",      group = "Work",             title = "Training",           kind = "training",      description = "Queue and launch training jobs with optional overrides." },
+  { id = "checkpoints",   group = "Work",             title = "Checkpoints",        kind = "checkpoints",   description = "Inspect checkpoint folders, versions, sweeps, resume training, export models, and run step-indexed analyses." },
+  { id = "jobs",          group = "Work",             title = "Jobs",               kind = "jobs",          description = "Monitor queued and active jobs, inspect live logs, and control runs." },
+  { id = "cluster",       group = "Work",             title = "Cluster",            kind = "cluster",       description = "Inspect SLURM queues, nodes, and cluster jobs." },
+  { id = "internals",     group = "Interpretability", title = "Model Inspector",    kind = "internals",     description = "Inspect sockets, mounted plugins, and edit or ablate live weights." },
+  { id = "activations",   group = "Interpretability", title = "Activations",        kind = "activations",   description = "Explore saved activation stores, projections, and top-activating tokens." },
+  { id = "steering",      group = "Interpretability", title = "Vectors & Steering", kind = "steering",      description = "Manage steering vectors and apply live activation interventions." },
+  { id = "runs",          group = "Measure",          title = "Runs & Plots",       kind = "runs",          description = "Compare training runs, metrics, and interactive loss curves." },
+  { id = "run_detail",    group = "Measure",          title = "Run Inspector",      kind = "run_detail",    description = "Inspect hyperparameters, notes, and task summaries for a single run." },
+  { id = "mdat",          group = "Data",             title = "Data & MDAT",        kind = "mdat",          description = "Browse MDAT containers, pretokenized datasets, and lazy data files." },
+  { id = "generative",    group = "Data",             title = "Generative Dataset", kind = "generative",    description = "Build, test, and sample procedural Prolog/Python generative datasets." },
+  { id = "store_manager", group = "Data",             title = "Activation Store",   kind = "store_manager", description = "Inspect, query, and manage LMDB and DuckDB activation stores." },
+  { id = "favs",          group = "Data",             title = "Favourites",         kind = "favs",          description = "Quick access to pinned models and datasets." },
+  { id = "server",        group = "Server",           title = "Server",             kind = "server",        description = "Check server health, loaded model state, GPU memory, and sync files." },
+  { id = "commands",      group = "Server",           title = "Commands",           kind = "commands",      description = "Browse available RPC commands and recent server failures." },
+  { id = "system",        group = "Server",           title = "Machine",            kind = "sys",           description = "Inspect host hardware, CPU, RAM, and GPU devices." },
+  { id = "registry",      group = "Server",           title = "Registry",           kind = "reg",           description = "Explore registered components, definitions, and implementations." },
+  { id = "local",         group = "Local",            title = "Connections",        kind = "local",         description = "Manage server connections, traffic recording, and the local run catalog." },
+]
+
+[sections.Work]
+description = "Core day-to-day workflows: wizards, files, configs, training, and job queues."
+
+[sections.Tasks]
+description = "Interactive model tasks loaded dynamically from the registry."
+
+[sections.Interpretability]
+description = "Inspect model internals, explore activations, and steer representations."
+
+[sections.Measure]
+description = "Compare runs, plot metrics, and inspect individual experiment results."
+
+[sections.Data]
+description = "Manage MDAT corpora, generative datasets, activation stores, and favourites."
+
+[sections.Server]
+description = "Monitor server status, hardware resources, RPC commands, and registry."
+
+[sections.Local]
+description = "Local client connections, traffic console, and offline run catalog."
+
+# File kinds the shell dispatches on. The extensions are data, never code.
+[files]
+weights = [".ckpt", ".pt", ".safetensors", ".bin"]
+data = [".jsonl", ".json", ".csv", ".tsv", ".conll", ".conllu"]
+generative = [".pl"]
+config = [".yaml", ".yml"]
+stores = [".lmdb", ".duckdb", ".db"]
+
+# The registry is the source of task pages; this is only the fallback when it cannot be read.
+[tasks]
+fallback = ["generation", "evaluation", "masking"]
+description_template = "Run interactive {title} sessions on the loaded model."
+
+# Each item is a declarative step list, the same language a page uses: `nav`, `wizard`, `rpc`,
+# `handler`, `call`, `set`. A `sep = true` item is a separator. Wizards are named by id, so a new
+# wizard needs no Python change here.
+[[menu]]
+title = "&File"
+items = [
+  { label = "&Welcome screen…", do = [{ handler = "welcome" }] },
+  { sep = true },
+  { label = "&Open file…", shortcut = "Ctrl+o", do = [{ handler = "open_file" }] },
+  { label = "Open &config…", shortcut = "Ctrl+Shift+o", do = [{ handler = "open_config" }] },
+  { label = "Open &dataset / MDAT…", shortcut = "Ctrl+d", do = [{ handler = "open_dataset" }] },
+  { sep = true },
+  { label = "Export &log…", do = [{ export_text = true, from = "log", title = "Export log", filename = "matformer.log.txt", heading = "Matformer log" }] },
+  { label = "E&xport console…", do = [{ handler = "export_console" }] },
+  { sep = true },
+  { label = "&Preferences…", shortcut = "Ctrl+comma", do = [{ handler = "preferences" }] },
+  { sep = true },
+  { label = "E&xit", shortcut = "Ctrl+q", do = [{ handler = "quit" }] },
+]
+[[menu]]
+title = "&Model"
+items = [
+  { label = "&Load model", shortcut = "Ctrl+Shift+m", do = [{ handler = "load_model" }] },
+  { label = "&Unload model", do = [{ handler = "unload_model" }] },
+  { label = "Toggle &model bar", do = [{ handler = "toggle_model_bar" }] },
+  { sep = true },
+  { label = "Model &Inspector", do = [{ nav = "internals" }] },
+  { label = "&Activations", do = [{ nav = "activations" }] },
+  { label = "Vectors & &Steering", do = [{ nav = "steering" }] },
+  { sep = true },
+  { label = "Free &GPU memory", do = [{ rpc = "sys.gc", toast = true }] },
+]
+[[menu]]
+title = "&Wizards"
+items = [
+  { label = "&Train a model…", shortcut = "Ctrl+Shift+t", do = [{ wizard = "train" }] },
+  { label = "Train &SAE…", do = [{ wizard = "train_sae" }] },
+  { label = "Train Multi&Probe…", do = [{ wizard = "train_multiprobe" }] },
+  { sep = true },
+  { label = "&Collect activations / vectors…", do = [{ wizard = "collect" }] },
+  { label = "Extract &contrastive vector…", do = [{ wizard = "steering_contrastive" }] },
+  { label = "Contextual &word embeddings…", do = [{ wizard = "word_embeddings" }] },
+  { sep = true },
+  { label = "&Annotate a dataset…", shortcut = "Ctrl+Shift+n", do = [{ wizard = "annotate" }] },
+  { label = "&Evaluate benchmark…", do = [{ wizard = "eval_benchmark" }] },
+  { sep = true },
+  { label = "Create &MDAT…", do = [{ wizard = "mdat_create" }] },
+  { label = "&Import documents…", do = [{ wizard = "mdat_ingest" }] },
+  { label = "&Pretokenize MDAT…", do = [{ wizard = "mdat_pretokenize" }] },
+  { label = "Prepare for t&raining…", do = [{ wizard = "mdat_prepare" }] },
+  { sep = true },
+  { label = "All wizards…", do = [{ nav = "wizards" }] },
+]
+[[menu]]
+title = "&Window"
+items = [
+  { label = "Detach &Activation Visualization", shortcut = "Ctrl+Shift+a", do = [{ handler = "detach_activations" }] },
+  { label = "Detach &Vectors & Steering", do = [{ handler = "detach_vectors" }] },
+  { label = "Detach Model &Inspector", shortcut = "Ctrl+Shift+i", do = [{ handler = "detach_inspector" }] },
+  { label = "Detach &Runs & Plots", do = [{ handler = "detach_runs" }] },
+  { sep = true },
+  { label = "&Refresh page", shortcut = "F5", do = [{ handler = "refresh_page" }] },
+  { label = "Toggle &dock", shortcut = "Ctrl+j", do = [{ handler = "toggle_dock" }] },
+  { label = "Toggle &model bar", do = [{ handler = "toggle_model_bar" }] },
+  { label = "&Console", shortcut = "Ctrl+Shift+c", do = [{ handler = "console" }] },
+  { label = "Server &failures", do = [{ nav = "commands" }, { handler = "show_failures" }] },
+  { sep = true },
+  { label = "Toggle &theme", shortcut = "Ctrl+t", do = [{ handler = "toggle_theme" }] },
+]
+[[menu]]
+title = "&Server"
+items = [
+  { label = "&Connect / Disconnect", do = [{ handler = "toggle_connect" }] },
+  { label = "&Start server", do = [{ handler = "start_server" }] },
+  { label = "&Restart server", do = [{ handler = "restart_server" }] },
+  { label = "&Terminate server", do = [{ handler = "stop_server" }] },
+  { label = "Force &kill server (-9)", do = [{ confirm = "Send SIGKILL (kill -9) to the active server?" }, { handler = "force_kill_server" }] },
+  { sep = true },
+  { label = "Sync &files between servers…", do = [{ handler = "open_sync_files" }] },
+  { label = "Sync &assets between servers…", do = [{ handler = "sync_assets" }] },
+  { label = "Configure &server…", do = [{ handler = "configure_server" }] },
+  { label = "Server &status", do = [{ nav = "server" }] },
+  { label = "&Registry & overrides", do = [{ nav = "registry" }] },
+  { sep = true },
+  { label = "&Sync run catalog", shortcut = "F8", do = [{ handler = "sync_catalog" }] },
+  { label = "&Command palette…", shortcut = "Ctrl+p", do = [{ handler = "command_palette" }] },
+  { label = "Command &reference", shortcut = "Ctrl+/", do = [{ nav = "commands" }] },
+]
+[[menu]]
+title = "&Help"
+items = [
+  { label = "&Welcome screen…", do = [{ handler = "welcome" }] },
+  { label = "Read &documentation", do = [{ handler = "open_docs" }] },
+  { sep = true },
+  { label = "&About", shortcut = "F1", do = [{ handler = "about" }] },
+]
+
+# Contextual menus shown dynamically for the active pane (inserted before Help).
+[page_menus]
+task = [
+  { title = "&Task", items = [
+    { label = "Detach &Model Inspector (intervene live)", do = [{ handler = "detach_inspector" }] },
+    { label = "Detach &Activation Visualization (live space)", do = [{ handler = "detach_activations" }] },
+    { label = "Detach &Vectors & Steering", do = [{ handler = "detach_vectors" }] },
+    { sep = true },
+    { label = "&Collect activations wizard…", do = [{ wizard = "collect" }] },
+    { label = "Extract &contrastive vector…", do = [{ wizard = "steering_contrastive" }] },
+    { label = "&Annotate dataset…", do = [{ wizard = "annotate" }] },
+  ] },
+]
+runs = [
+  { title = "&Plots", items = [
+    { label = "&Sync run catalog", do = [{ handler = "sync_catalog" }] },
+    { label = "Open &Run Inspector", do = [{ nav = "run_detail" }] },
+    { label = "Detach &Runs & Plots", do = [{ handler = "detach_runs" }] },
+    { sep = true },
+    { label = "Open &Jobs queue", do = [{ nav = "jobs" }] },
+    { label = "Open &Checkpoints", do = [{ nav = "checkpoints" }] },
+    { label = "Start &Training wizard…", do = [{ wizard = "train" }] },
+  ] },
+]
+checkpoints = [
+  { title = "&Checkpoints", items = [
+    { label = "Open &Training page", do = [{ nav = "training" }] },
+    { label = "Open &Runs & Plots", do = [{ nav = "runs" }] },
+    { label = "Open &Jobs queue", do = [{ nav = "jobs" }] },
+    { label = "Open &File Manager", do = [{ nav = "files" }] },
+  ] },
+]
+run_detail = [
+  { title = "&Run", items = [
+    { label = "Back to &Runs & Compare", do = [{ nav = "runs" }] },
+    { label = "Detach &Runs & Plots", do = [{ handler = "detach_runs" }] },
+    { label = "Open &Jobs queue", do = [{ nav = "jobs" }] },
+  ] },
+]
+mdat = [
+  { title = "&Data", items = [
+    { label = "Create &MDAT…", do = [{ wizard = "mdat_create" }] },
+    { label = "&Import documents…", do = [{ wizard = "mdat_ingest" }] },
+    { label = "&Pretokenize MDAT…", do = [{ wizard = "mdat_pretokenize" }] },
+    { label = "Create &view…", do = [{ wizard = "mdat_view" }] },
+    { label = "Prepare for t&raining…", do = [{ wizard = "mdat_prepare" }] },
+    { sep = true },
+    { label = "Pretokenize &lazy dataset…", do = [{ wizard = "mdat_pretokenize_lazy" }] },
+    { label = "Open &File Manager", do = [{ nav = "files" }] },
+  ] },
+]
+activations = [
+  { title = "&Explore", items = [
+    { label = "&Detach Visualization Window", do = [{ handler = "detach_activations" }] },
+    { sep = true },
+    { label = "&Collect activations wizard…", do = [{ wizard = "collect" }] },
+    { label = "Contextual &word embeddings…", do = [{ wizard = "word_embeddings" }] },
+  ] },
+]
+steering = [
+  { title = "&Vectors", items = [
+    { label = "&Detach Vectors Window", do = [{ handler = "detach_vectors" }] },
+    { sep = true },
+    { label = "Extract &contrastive steering…", do = [{ wizard = "steering_contrastive" }] },
+    { label = "Contextual &word embeddings…", do = [{ wizard = "word_embeddings" }] },
+    { label = "&Collect activations / vectors…", do = [{ wizard = "collect" }] },
+  ] },
+]
+internals = [
+  { title = "&Inspector", items = [
+    { label = "&Detach Inspector Window", do = [{ handler = "detach_inspector" }] },
+    { sep = true },
+    { label = "Train &SAE wizard…", do = [{ wizard = "train_sae" }] },
+    { label = "Train Multi&Probe wizard…", do = [{ wizard = "train_multiprobe" }] },
+  ] },
+]
+jobs = [
+  { title = "&Queue", items = [
+    { label = "Open &Runs & Plots", do = [{ nav = "runs" }] },
+    { label = "Open &Training page", do = [{ nav = "training" }] },
+    { label = "&Train a model wizard…", do = [{ wizard = "train" }] },
+    { sep = true },
+    { label = "Machine & &GPU usage", do = [{ rpc = "jobs.usage", window = "Queue & machine usage" }] },
+  ] },
+]
+config = [
+  { title = "&Config", items = [
+    { label = "Open &Training page", do = [{ nav = "training" }] },
+    { label = "&Train a model wizard…", do = [{ wizard = "train" }] },
+    { label = "Open &File Manager", do = [{ nav = "files" }] },
+  ] },
+]
+
+# Declarative shell-level dialogs (rendered by the generic open_dialog primitive).
+[dialog.sync_assets]
+title = "Sync Assets Between Servers (background rsync job)"
+accept = "Start sync job"
+min_width = 760
+fields = [
+  { name = "runner_server", label = "Runner server", kind = "choice", doc = "Connected server that executes the background rsync job." },
+  { name = "peer_server", label = "Peer server", kind = "choice" },
+  { name = "direction", label = "Direction", kind = "radio", default = "push", options = [
+    { value = "push", label = "Push (runner -> peer)" },
+    { value = "pull", label = "Pull (peer -> runner)" },
+  ] },
+  { name = "remote_host", label = "Remote SSH host (user@host)", kind = "text" },
+  { name = "remote_assets", label = "Remote matformer_assets folder", kind = "text" },
+  { name = "ssh_key", label = "SSH key (optional)", kind = "text" },
+  { name = "categories", label = "Asset categories", kind = "multi", default = ["stores", "configs"], options = ["stores", "checkpoints", "configs", "datasets", "logs", "extra_plugins"] },
+  { name = "items", label = "Or specific relative paths (comma-separated)", kind = "text" },
+  { name = "dry_run", label = "Dry run (preview only)", kind = "bool", default = false },
+  { name = "delete", label = "Mirror (--delete extra files)", kind = "bool", default = false },
+]
+require = ["remote_host", "remote_assets"]
+do = [{ handler = "sync_assets_submit" }]
+
+# Tokens read by theme.py. Add a table and Ctrl+T cycles through it.
+[themes.classic]
+bg = "#f4f4f2"
+sidebar = "#ecebe8"
+surface = "#ffffff"
+hover = "#eae9e5"
+zebra = "#fafaf9"
+border = "#d9d7d2"
+border_strong = "#bdbab3"
+text = "#1d1c1a"
+muted = "#6a6760"
+faint = "#9b988f"
+accent = "#2f5fd0"
+accent_hover = "#3a6fe0"
+accent_soft = "#e4ebfb"
+accent_fg = "#ffffff"
+ok = "#1f8a4c"
+warn = "#b7791f"
+err = "#c0392b"
+err_soft = "#fbeceb"
+[themes.dark]
+bg = "#1e1f22"
+sidebar = "#191a1d"
+surface = "#26272b"
+sunken = "#212226"
+hover = "#2f3136"
+zebra = "#232428"
+border = "#3a3c42"
+border_strong = "#4a4d55"
+text = "#e4e4e6"
+muted = "#9b9da5"
+faint = "#6a6c74"
+accent = "#6b9bf5"
+accent_hover = "#84adff"
+accent_soft = "#2b3a57"
+accent_fg = "#0d0e10"
+ok = "#4cc38a"
+warn = "#e0a93b"
+err = "#f0716a"
+err_soft = "#3a2527"

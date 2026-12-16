@@ -1,0 +1,26 @@
+[page]
+id = "welcome"
+title = "Welcome"
+chrome = false
+on_open = ["server_summary"]
+
+[source.server_summary]
+local = "server_summary"
+
+[[view]]
+type = "action_hub"
+id = "welcome_hub"
+source = "server_summary"
+title = "Welcome to Matformer"
+subtitle = "Choose how to start working."
+layout = { stretch = "both", grow = true }
+cards = [
+  { title = "Launch local instance", subtitle = "Start a Matformer server on this machine and connect.", action_label = "Launch", primary = true, do = [{ handler = "welcome_launch_local" }] },
+  { title = "Connect to a server…", subtitle = "Pick a configured local or remote server and connect.", action_label = "Open", do = [{ handler = "welcome_connect_server" }] },
+  { title = "Configure a server…", subtitle = "Add an SSH, direct, or SLURM cluster server.", action_label = "Open", do = [{ handler = "welcome_configure_server" }] },
+  { title = "Read documentation", subtitle = "Open the Matformer documentation in your browser.", action_label = "Open", do = [{ handler = "open_docs" }] },
+]
+footer = [
+  { text = "Connections", do = [{ nav = "local" }] },
+  { text = "Wizards", do = [{ nav = "wizards" }] },
+]

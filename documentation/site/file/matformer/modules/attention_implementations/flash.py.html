@@ -3,24 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>matformer/modules/attention_implementations/flash.py · Matformer</title>
+<title>matformer/modules/attention_implementations/flash.py · Source · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../../../../assets/style.css">
+<link rel="stylesheet" href="../../../../assets/themes.css">
 <link rel="stylesheet" href="../../../../assets/pygments.css">
 </head>
-<body class="file-page">
+<body class="file-page no-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../../../../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../../../../index.html">Documentation</a><a class="" href="../../../../registry/index.html">Registry</a><a class="" href="../../../../configuration/index.html">Configuration</a><a class="" href="../../../../tools/commands.html">Commands</a><a class="current" href="../../../index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../../../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../../../index.html">Docs</a><a class="nav-tab" href="../../../../registry/index.html">Registry</a><a class="nav-tab" href="../../../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../../../tools/commands.html">Commands</a><a class="nav-tab" href="../../../../wizards/index.html">Wizards</a><a class="nav-tab current" href="../../../index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../../../../index.html">Matformer</a></li><li><a href="../../../../intro/limitations.html">Limitations</a></li><li><a href="../../../../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../../../../components/registry.html">The Matformer Registry</a></li><li><a href="../../../../components/configuration.html">Configuration</a></li><li><a href="../../../../components/transformer.html">Transformer architecture</a></li><li><a href="../../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../../../../components/plugins.html">Plugins</a></li><li><a href="../../../../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../../../../components/matformer-module.html">MatformerModule</a></li><li><a href="../../../../components/tensors.html">TensorsDC</a></li><li><a href="../../../../components/cache.html">The cache</a></li><li><a href="../../../../components/maskerator.html">The Maskerator</a></li><li><a href="../../../../components/tokenizers.html">Tokenizers</a></li><li><a href="../../../../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section"><summary>Training</summary><ul><li><a href="../../../../training/wrapper.html">MatformerWrapper</a></li><li><a href="../../../../training/trainer.html">MatformerTrainer</a></li><li><a href="../../../../training/learning-signals.html">Learning signals</a></li><li><a href="../../../../training/logger.html">Logging</a></li><li><a href="../../../../training/control.html">Control</a></li><li><a href="../../../../training/analysis.html">Model and activation analysis</a></li><li><a href="../../../../training/checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../../../../data/index.html">Data</a></li><li><a href="../../../../data/mdat.html">MDAT</a></li><li><a href="../../../../data/data-module.html">Data module</a></li><li><a href="../../../../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../../../../tasks/index.html">MatformerTask</a></li><li><a href="../../../../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../../../../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../../../../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../../../../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../../../../tools/server.html">Server</a></li><li><a href="../../../../tools/gui.html">GUI</a></li><li><a href="../../../../tools/remote.html">Remote client</a></li><li><a href="../../../../tools/cluster.html">Cluster</a></li><li><a href="../../../../tools/commands.html">Commands</a></li><li><a href="../../../../tools/wizards.html">Wizards</a></li><li><a href="../../../../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../../../../tutorials/index.html">Tutorials</a></li><li><a href="../../../../tutorials/registry.html">Use the registry</a></li><li><a href="../../../../tutorials/add-a-task.html">Add a task</a></li><li><a href="../../../../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../../../../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../../../../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../../../../about/repository.html">Repository</a></li><li><a href="../../../../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../index.html">Matformer</a></li><li><a class="nav-link" href="../../../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../../../../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../../../../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../../../../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../../../../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../../../../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../../../../index.html">Docs</a> <span class="sep">/</span> <a href="../../../index.html">Repository</a> <span class="sep">/</span> matformer/modules/attention_implementations/flash.py</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="flash.py.html"><code>matformer/modules/attention_implementations/flash.py</code></a></div>
-<a id="top"></a><a class="back-to-top" href="#top">Top</a><div class="file-header"><p><a href="index.html"><code>matformer/modules/attention_implementations/</code></a></p><h1><code>flash.py</code></h1><p class="muted">matformer/modules/attention_implementations/flash.py · 120 lines · <a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/modules/attention_implementations/flash.py">view on GitHub</a></p></div><details class="symbol-index" open><summary>Classes and functions</summary><ul><li class="depth-0"><a href="#L29"><code>FlashAttentionKernel</code></a><span class="line">L29</span> <span class="bases">(<code>Module</code>)</span></li><li class="depth-1"><a href="#L31"><code>FlashAttentionKernel._test</code></a><span class="line">L31</span></li><li class="depth-1"><a href="#L42"><code>FlashAttentionKernel.__init__</code></a><span class="line">L42</span></li><li class="depth-1"><a href="#L57"><code>FlashAttentionKernel.forward</code></a><span class="line">L57</span></li></ul></details><details class="symbol-index"><summary>Internal imports</summary><ul class="imports"><li><a href="../../matformer_registry.py.html"><code>matformer.matformer_registry</code></a> <span class="muted">registry</span></li><li><a href="../../dataclasses/tensors_dataclasses.py.html"><code>matformer.dataclasses.tensors_dataclasses</code></a> <span class="muted">TensorDC, NormalTensor, PaddedTensor, UnpaddedTensor, UnpaddedTensor, PaddedTensor</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../../../index.html">Source</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">matformer/modules/attention_implementations/flash.py</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../../index.html">repo</a> <span class="sep">/</span> <a href="../../index.html">matformer</a> <span class="sep">/</span> <a href="../index.html">modules</a> <span class="sep">/</span> <a href="index.html">attention_implementations</a></div><h1>flash.py</h1><p class="page-subtitle">matformer/modules/attention_implementations/flash.py · 128 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/modules/attention_implementations/flash.py" class="action-btn">View on GitHub</a></div></header><details class="symbol-index collapsible" open><summary>Classes and functions (5)</summary><ul><li class="depth-0"><a href="#L29"><code>FlashAttentionKernel</code></a><span class="line">L29</span> <span class="bases">(<code>Module</code>)</span></li><li class="depth-1"><a href="#L31"><code>FlashAttentionKernel._test</code></a><span class="line">L31</span></li><li class="depth-1"><a href="#L43"><code>FlashAttentionKernel._test_config</code></a><span class="line">L43</span></li><li class="depth-1"><a href="#L50"><code>FlashAttentionKernel.__init__</code></a><span class="line">L50</span></li><li class="depth-1"><a href="#L65"><code>FlashAttentionKernel.forward</code></a><span class="line">L65</span></li></ul></details><details class="symbol-index collapsible" open data-collapse="true"><summary>Internal imports (2)</summary><ul class="imports"><li><a href="../../matformer_registry.py.html"><code>matformer.matformer_registry</code></a> <span class="muted">registry</span></li><li><a href="../../dataclasses/tensors_dataclasses.py.html"><code>matformer.dataclasses.tensors_dataclasses</code></a> <span class="muted">TensorDC, NormalTensor, PaddedTensor, UnpaddedTensor, UnpaddedTensor, PaddedTensor</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
 <span class="normal">  2</span>
 <span class="normal">  3</span>
 <span class="normal">  4</span>
@@ -138,7 +170,15 @@
 <span class="normal">116</span>
 <span class="normal">117</span>
 <span class="normal">118</span>
-<span class="normal">119</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer_registry.py.html"><span class="nn">matformer.matformer_registry</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
+<span class="normal">119</span>
+<span class="normal">120</span>
+<span class="normal">121</span>
+<span class="normal">122</span>
+<span class="normal">123</span>
+<span class="normal">124</span>
+<span class="normal">125</span>
+<span class="normal">126</span>
+<span class="normal">127</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer_registry.py.html"><span class="nn">matformer.matformer_registry</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
 <a id="L2" name="L2"></a><span class="c1"># attention/flash.py</span>
 <a id="L3" name="L3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <a id="L4" name="L4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
@@ -153,7 +193,7 @@
 <a id="L13" name="L13"></a>    <span class="s1">&#39;attention&#39;</span><span class="p">,</span> <span class="s1">&#39;normal&#39;</span><span class="p">,</span> <span class="s1">&#39;flash&#39;</span><span class="p">,</span>
 <a id="L14" name="L14"></a>    <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;flash_attn&#39;</span><span class="p">],</span>
 <a id="L15" name="L15"></a>    <span class="n">priority</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
-<a id="L16" name="L16"></a>    <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;softcap&#39;</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span> <span class="c1"># tanh softcapping is not implemented: SDPA takes over</span>
+<a id="L16" name="L16"></a>    <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;softcap&#39;</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span> <span class="c1"># tanh softcapping is not implemented</span>
 <a id="L17" name="L17"></a>    <span class="n">metadata</span><span class="o">=</span><span class="p">{</span>
 <a id="L18" name="L18"></a>        <span class="s1">&#39;tensor_order_input&#39;</span><span class="p">:</span> <span class="s1">&#39;BSHD&#39;</span><span class="p">,</span>
 <a id="L19" name="L19"></a>        <span class="s1">&#39;tensor_order_qkv_packed_input&#39;</span><span class="p">:</span> <span class="s1">&#39;BS3HD&#39;</span><span class="p">,</span>
@@ -178,91 +218,113 @@
 <a id="L38" name="L38"></a>        <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s1">&#39;cuda&#39;</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
 <a id="L39" name="L39"></a>        <span class="n">flash_attn_func</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">causal</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <a id="L40" name="L40"></a>        <span class="k">return</span> <span class="kc">True</span>
-<a id="L41" name="L41"></a>    
-<a id="L42" name="L42"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nheads</span><span class="p">,</span> <span class="n">head_dim</span><span class="p">,</span> <span class="n">is_causal</span><span class="p">,</span> <span class="n">sliding_window</span><span class="p">,</span> <span class="n">positional_encoding</span><span class="p">,</span> <span class="n">cache</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">attn_logit_softcap</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<a id="L43" name="L43"></a>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-<a id="L44" name="L44"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">nheads</span> <span class="o">=</span> <span class="n">nheads</span>
-<a id="L45" name="L45"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span> <span class="o">=</span> <span class="n">head_dim</span>
-<a id="L46" name="L46"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span> <span class="o">=</span> <span class="n">is_causal</span>
-<a id="L47" name="L47"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">sliding_window</span> <span class="o">=</span> <span class="n">sliding_window</span>
-<a id="L48" name="L48"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">cache</span> <span class="o">=</span> <span class="n">cache</span>
-<a id="L49" name="L49"></a>        
-<a id="L50" name="L50"></a>        <span class="c1"># Alibi initialization</span>
-<a id="L51" name="L51"></a>        <span class="k">if</span> <span class="s1">&#39;alibi&#39;</span> <span class="ow">in</span> <span class="n">positional_encoding</span><span class="p">:</span>
-<a id="L52" name="L52"></a>            <span class="c1">#alibi_slopes = torch.tensor(cache.get_alibi_slopes(nheads, device=torch.device(device), dtype=torch.float32),dtype=torch.float32)</span>
-<a id="L53" name="L53"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">register_buffer</span><span class="p">(</span><span class="s1">&#39;alibi_slopes&#39;</span><span class="p">,</span> <span class="n">cache</span><span class="o">.</span><span class="n">get_alibi_slopes</span><span class="p">(</span><span class="n">nheads</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">device</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">))</span>
-<a id="L54" name="L54"></a>        <span class="k">else</span><span class="p">:</span>
-<a id="L55" name="L55"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">register_buffer</span><span class="p">(</span><span class="s1">&#39;alibi_slopes&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-<a id="L56" name="L56"></a>    
-<a id="L57" name="L57"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">qkv</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">q</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">query_input</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">key_input</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>   
-<a id="L58" name="L58"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<a id="L59" name="L59"></a><span class="sd">        By default, PaddedTensor are automatically Unpadded because flash attention doesn&#39;t support padding mask</span>
-<a id="L60" name="L60"></a><span class="sd">        &quot;&quot;&quot;</span>
-<a id="L61" name="L61"></a>        <span class="n">sliding</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sliding_window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-<a id="L62" name="L62"></a>        <span class="k">if</span> <span class="n">sliding</span><span class="p">:</span>
-<a id="L63" name="L63"></a>            <span class="n">right_window</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">sliding_window</span>
-<a id="L64" name="L64"></a>            <span class="n">sliding_window</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sliding_window</span><span class="p">,</span> <span class="n">right_window</span><span class="p">)</span>
-<a id="L65" name="L65"></a>        <span class="k">else</span><span class="p">:</span>
-<a id="L66" name="L66"></a>            <span class="n">sliding_window</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-<a id="L67" name="L67"></a>
-<a id="L68" name="L68"></a>        <span class="k">if</span> <span class="n">key_input</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-<a id="L69" name="L69"></a>            <span class="n">key_input</span> <span class="o">=</span> <span class="n">query_input</span>
-<a id="L70" name="L70"></a>            
-<a id="L71" name="L71"></a>        <span class="c1">#if qkv is not None:</span>
-<a id="L72" name="L72"></a>        <span class="c1">#    qkv = qkv.unflatten(-1, [3, self.nheads, self.head_dim])  # (B, S, 3, H, Hd)</span>
-<a id="L73" name="L73"></a>            
-<a id="L74" name="L74"></a>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">query_input</span><span class="p">,</span> <span class="n">UnpaddedTensor</span><span class="p">):</span>
-<a id="L75" name="L75"></a>            <span class="c1"># Version with Unpadding</span>
-<a id="L76" name="L76"></a>            <span class="n">device</span> <span class="o">=</span> <span class="p">(</span><span class="n">qkv</span> <span class="k">if</span> <span class="n">qkv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">q</span><span class="p">)</span><span class="o">.</span><span class="n">device</span>
-<a id="L77" name="L77"></a>            <span class="n">cu_q</span> <span class="o">=</span> <span class="n">query_input</span><span class="o">.</span><span class="n">cu_seqlens_device</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
-<a id="L78" name="L78"></a>            <span class="n">cu_k</span> <span class="o">=</span> <span class="n">key_input</span><span class="o">.</span><span class="n">cu_seqlens_device</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
-<a id="L79" name="L79"></a>            
-<a id="L80" name="L80"></a>            <span class="n">alibi_slopes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alibi_slopes</span>
+<a id="L41" name="L41"></a>
+<a id="L42" name="L42"></a>    <span class="nd">@staticmethod</span>
+<a id="L43" name="L43"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_test_config</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">):</span>
+<a id="L44" name="L44"></a>        <span class="k">if</span> <span class="n">device</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">device</span><span class="p">)</span><span class="o">.</span><span class="n">type</span> <span class="o">!=</span> <span class="s2">&quot;cuda&quot;</span><span class="p">:</span>
+<a id="L45" name="L45"></a>            <span class="k">return</span> <span class="kc">False</span>
+<a id="L46" name="L46"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">registry</span><span class="o">.</span><span class="n">default_constraints</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;is_training&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">get_default_dtype</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">):</span>
+<a id="L47" name="L47"></a>            <span class="k">return</span> <span class="kc">False</span>
+<a id="L48" name="L48"></a>        <span class="k">return</span> <span class="kc">True</span>
+<a id="L49" name="L49"></a>    
+<a id="L50" name="L50"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nheads</span><span class="p">,</span> <span class="n">head_dim</span><span class="p">,</span> <span class="n">is_causal</span><span class="p">,</span> <span class="n">sliding_window</span><span class="p">,</span> <span class="n">positional_encoding</span><span class="p">,</span> <span class="n">cache</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">attn_logit_softcap</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<a id="L51" name="L51"></a>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<a id="L52" name="L52"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">nheads</span> <span class="o">=</span> <span class="n">nheads</span>
+<a id="L53" name="L53"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">head_dim</span> <span class="o">=</span> <span class="n">head_dim</span>
+<a id="L54" name="L54"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span> <span class="o">=</span> <span class="n">is_causal</span>
+<a id="L55" name="L55"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">sliding_window</span> <span class="o">=</span> <span class="n">sliding_window</span>
+<a id="L56" name="L56"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">cache</span> <span class="o">=</span> <span class="n">cache</span>
+<a id="L57" name="L57"></a>        
+<a id="L58" name="L58"></a>        <span class="c1"># Alibi initialization</span>
+<a id="L59" name="L59"></a>        <span class="k">if</span> <span class="s1">&#39;alibi&#39;</span> <span class="ow">in</span> <span class="n">positional_encoding</span><span class="p">:</span>
+<a id="L60" name="L60"></a>            <span class="c1">#alibi_slopes = torch.tensor(cache.get_alibi_slopes(nheads, device=torch.device(device), dtype=torch.float32),dtype=torch.float32)</span>
+<a id="L61" name="L61"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">register_buffer</span><span class="p">(</span><span class="s1">&#39;alibi_slopes&#39;</span><span class="p">,</span> <span class="n">cache</span><span class="o">.</span><span class="n">get_alibi_slopes</span><span class="p">(</span><span class="n">nheads</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">device</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">))</span>
+<a id="L62" name="L62"></a>        <span class="k">else</span><span class="p">:</span>
+<a id="L63" name="L63"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">register_buffer</span><span class="p">(</span><span class="s1">&#39;alibi_slopes&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<a id="L64" name="L64"></a>    
+<a id="L65" name="L65"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">qkv</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">q</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">v</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">query_input</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">key_input</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>   
+<a id="L66" name="L66"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<a id="L67" name="L67"></a><span class="sd">        By default, PaddedTensor are automatically Unpadded because flash attention doesn&#39;t support padding mask</span>
+<a id="L68" name="L68"></a><span class="sd">        &quot;&quot;&quot;</span>
+<a id="L69" name="L69"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sliding_window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L70" name="L70"></a>            <span class="c1"># Matformer / HF semantics: exclusive |q - k| &lt; sliding_window; flash-attn window_size is inclusive.</span>
+<a id="L71" name="L71"></a>            <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sliding_window</span> <span class="o">-</span> <span class="mi">1</span>
+<a id="L72" name="L72"></a>            <span class="n">sliding_window</span> <span class="o">=</span> <span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="mi">0</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span> <span class="k">else</span> <span class="n">w</span><span class="p">)</span>
+<a id="L73" name="L73"></a>        <span class="k">else</span><span class="p">:</span>
+<a id="L74" name="L74"></a>            <span class="n">sliding_window</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+<a id="L75" name="L75"></a>
+<a id="L76" name="L76"></a>        <span class="k">if</span> <span class="n">key_input</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L77" name="L77"></a>            <span class="n">key_input</span> <span class="o">=</span> <span class="n">query_input</span>
+<a id="L78" name="L78"></a>            
+<a id="L79" name="L79"></a>        <span class="c1">#if qkv is not None:</span>
+<a id="L80" name="L80"></a>        <span class="c1">#    qkv = qkv.unflatten(-1, [3, self.nheads, self.head_dim])  # (B, S, 3, H, Hd)</span>
 <a id="L81" name="L81"></a>            
-<a id="L82" name="L82"></a>            <span class="k">if</span> <span class="n">qkv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-<a id="L83" name="L83"></a>                <span class="k">return</span> <span class="n">flash_attn_varlen_qkvpacked_func</span><span class="p">(</span>
-<a id="L84" name="L84"></a>                    <span class="n">qkv</span><span class="p">,</span>
-<a id="L85" name="L85"></a>                    <span class="n">cu_seqlens</span><span class="o">=</span><span class="n">cu_q</span><span class="p">,</span>
-<a id="L86" name="L86"></a>                    <span class="n">max_seqlen</span><span class="o">=</span><span class="n">query_input</span><span class="o">.</span><span class="n">max_seq_len</span><span class="p">,</span>
-<a id="L87" name="L87"></a>                    <span class="n">alibi_slopes</span><span class="o">=</span><span class="n">alibi_slopes</span><span class="p">,</span>
-<a id="L88" name="L88"></a>                    <span class="n">causal</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span><span class="p">,</span>
-<a id="L89" name="L89"></a>                    <span class="n">window_size</span><span class="o">=</span><span class="n">sliding_window</span>
-<a id="L90" name="L90"></a>                <span class="p">)</span>
-<a id="L91" name="L91"></a>            <span class="k">else</span><span class="p">:</span>
-<a id="L92" name="L92"></a>                <span class="k">return</span> <span class="n">flash_attn_varlen_func</span><span class="p">(</span>
-<a id="L93" name="L93"></a>                    <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span>
-<a id="L94" name="L94"></a>                    <span class="n">cu_seqlens_q</span><span class="o">=</span><span class="n">cu_q</span><span class="p">,</span>
-<a id="L95" name="L95"></a>                    <span class="n">cu_seqlens_k</span><span class="o">=</span><span class="n">cu_k</span><span class="p">,</span>
-<a id="L96" name="L96"></a>                    <span class="n">max_seqlen_q</span><span class="o">=</span><span class="n">query_input</span><span class="o">.</span><span class="n">max_seq_len</span><span class="p">,</span>
-<a id="L97" name="L97"></a>                    <span class="n">max_seqlen_k</span><span class="o">=</span><span class="n">key_input</span><span class="o">.</span><span class="n">max_seq_len</span><span class="p">,</span>
-<a id="L98" name="L98"></a>                    <span class="n">alibi_slopes</span><span class="o">=</span><span class="n">alibi_slopes</span><span class="p">,</span>
-<a id="L99" name="L99"></a>                    <span class="n">causal</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span><span class="p">,</span>
-<a id="L100" name="L100"></a>                    <span class="n">window_size</span><span class="o">=</span><span class="n">sliding_window</span>
-<a id="L101" name="L101"></a>                <span class="p">)</span>
-<a id="L102" name="L102"></a>        
-<a id="L103" name="L103"></a>        <span class="c1"># Version with Padding</span>
-<a id="L104" name="L104"></a>        <span class="n">alibi_slopes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alibi_slopes</span>
-<a id="L105" name="L105"></a>        
-<a id="L106" name="L106"></a>        <span class="k">if</span> <span class="n">qkv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-<a id="L107" name="L107"></a>            <span class="k">return</span> <span class="n">flash_attn_qkvpacked_func</span><span class="p">(</span>
-<a id="L108" name="L108"></a>                <span class="n">qkv</span><span class="p">,</span>
-<a id="L109" name="L109"></a>                <span class="n">alibi_slopes</span><span class="o">=</span><span class="n">alibi_slopes</span><span class="p">,</span>
-<a id="L110" name="L110"></a>                <span class="n">causal</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span><span class="p">,</span>
-<a id="L111" name="L111"></a>                <span class="n">window_size</span><span class="o">=</span><span class="n">sliding_window</span>
-<a id="L112" name="L112"></a>            <span class="p">)</span>
-<a id="L113" name="L113"></a>        <span class="k">else</span><span class="p">:</span>
-<a id="L114" name="L114"></a>            <span class="k">return</span> <span class="n">flash_attn_func</span><span class="p">(</span>
-<a id="L115" name="L115"></a>                <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span>
-<a id="L116" name="L116"></a>                <span class="n">alibi_slopes</span><span class="o">=</span><span class="n">alibi_slopes</span><span class="p">,</span>
-<a id="L117" name="L117"></a>                <span class="n">causal</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span><span class="p">,</span>
-<a id="L118" name="L118"></a>                <span class="n">window_size</span><span class="o">=</span><span class="n">sliding_window</span>
-<a id="L119" name="L119"></a>            <span class="p">)</span>
+<a id="L82" name="L82"></a>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">query_input</span><span class="p">,</span> <span class="n">UnpaddedTensor</span><span class="p">):</span>
+<a id="L83" name="L83"></a>            <span class="c1"># Version with Unpadding</span>
+<a id="L84" name="L84"></a>            <span class="n">device</span> <span class="o">=</span> <span class="p">(</span><span class="n">qkv</span> <span class="k">if</span> <span class="n">qkv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">q</span><span class="p">)</span><span class="o">.</span><span class="n">device</span>
+<a id="L85" name="L85"></a>            <span class="n">cu_q</span> <span class="o">=</span> <span class="n">query_input</span><span class="o">.</span><span class="n">cu_seqlens_device</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+<a id="L86" name="L86"></a>            <span class="n">cu_k</span> <span class="o">=</span> <span class="n">key_input</span><span class="o">.</span><span class="n">cu_seqlens_device</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+<a id="L87" name="L87"></a>            
+<a id="L88" name="L88"></a>            <span class="n">alibi_slopes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alibi_slopes</span>
+<a id="L89" name="L89"></a>            
+<a id="L90" name="L90"></a>            <span class="k">if</span> <span class="n">qkv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L91" name="L91"></a>                <span class="k">return</span> <span class="n">flash_attn_varlen_qkvpacked_func</span><span class="p">(</span>
+<a id="L92" name="L92"></a>                    <span class="n">qkv</span><span class="p">,</span>
+<a id="L93" name="L93"></a>                    <span class="n">cu_seqlens</span><span class="o">=</span><span class="n">cu_q</span><span class="p">,</span>
+<a id="L94" name="L94"></a>                    <span class="n">max_seqlen</span><span class="o">=</span><span class="n">query_input</span><span class="o">.</span><span class="n">max_seq_len</span><span class="p">,</span>
+<a id="L95" name="L95"></a>                    <span class="n">alibi_slopes</span><span class="o">=</span><span class="n">alibi_slopes</span><span class="p">,</span>
+<a id="L96" name="L96"></a>                    <span class="n">causal</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span><span class="p">,</span>
+<a id="L97" name="L97"></a>                    <span class="n">window_size</span><span class="o">=</span><span class="n">sliding_window</span>
+<a id="L98" name="L98"></a>                <span class="p">)</span>
+<a id="L99" name="L99"></a>            <span class="k">else</span><span class="p">:</span>
+<a id="L100" name="L100"></a>                <span class="k">return</span> <span class="n">flash_attn_varlen_func</span><span class="p">(</span>
+<a id="L101" name="L101"></a>                    <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span>
+<a id="L102" name="L102"></a>                    <span class="n">cu_seqlens_q</span><span class="o">=</span><span class="n">cu_q</span><span class="p">,</span>
+<a id="L103" name="L103"></a>                    <span class="n">cu_seqlens_k</span><span class="o">=</span><span class="n">cu_k</span><span class="p">,</span>
+<a id="L104" name="L104"></a>                    <span class="n">max_seqlen_q</span><span class="o">=</span><span class="n">query_input</span><span class="o">.</span><span class="n">max_seq_len</span><span class="p">,</span>
+<a id="L105" name="L105"></a>                    <span class="n">max_seqlen_k</span><span class="o">=</span><span class="n">key_input</span><span class="o">.</span><span class="n">max_seq_len</span><span class="p">,</span>
+<a id="L106" name="L106"></a>                    <span class="n">alibi_slopes</span><span class="o">=</span><span class="n">alibi_slopes</span><span class="p">,</span>
+<a id="L107" name="L107"></a>                    <span class="n">causal</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span><span class="p">,</span>
+<a id="L108" name="L108"></a>                    <span class="n">window_size</span><span class="o">=</span><span class="n">sliding_window</span>
+<a id="L109" name="L109"></a>                <span class="p">)</span>
+<a id="L110" name="L110"></a>        
+<a id="L111" name="L111"></a>        <span class="c1"># Version with Padding</span>
+<a id="L112" name="L112"></a>        <span class="n">alibi_slopes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alibi_slopes</span>
+<a id="L113" name="L113"></a>        
+<a id="L114" name="L114"></a>        <span class="k">if</span> <span class="n">qkv</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L115" name="L115"></a>            <span class="k">return</span> <span class="n">flash_attn_qkvpacked_func</span><span class="p">(</span>
+<a id="L116" name="L116"></a>                <span class="n">qkv</span><span class="p">,</span>
+<a id="L117" name="L117"></a>                <span class="n">alibi_slopes</span><span class="o">=</span><span class="n">alibi_slopes</span><span class="p">,</span>
+<a id="L118" name="L118"></a>                <span class="n">causal</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span><span class="p">,</span>
+<a id="L119" name="L119"></a>                <span class="n">window_size</span><span class="o">=</span><span class="n">sliding_window</span>
+<a id="L120" name="L120"></a>            <span class="p">)</span>
+<a id="L121" name="L121"></a>        <span class="k">else</span><span class="p">:</span>
+<a id="L122" name="L122"></a>            <span class="k">return</span> <span class="n">flash_attn_func</span><span class="p">(</span>
+<a id="L123" name="L123"></a>                <span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span>
+<a id="L124" name="L124"></a>                <span class="n">alibi_slopes</span><span class="o">=</span><span class="n">alibi_slopes</span><span class="p">,</span>
+<a id="L125" name="L125"></a>                <span class="n">causal</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">is_causal</span><span class="p">,</span>
+<a id="L126" name="L126"></a>                <span class="n">window_size</span><span class="o">=</span><span class="n">sliding_window</span>
+<a id="L127" name="L127"></a>            <span class="p">)</span>
 </code></pre></div></td></tr></table></div>
 </div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
 </div>
+<script defer src="../../../../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

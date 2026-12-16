@@ -7,22 +7,25 @@
     python3 run_task.py --model checkpoint.ckpt --input data.jsonl --column text
     python3 run_task.py --cfg exp.yaml --sweeps            # what the sweep would run
     python3 run_task.py --cfg exp.yaml                     # every point of the sweep
+    python3 run_task.py --server localhost:8765 --model hf://Qwen/Qwen3-0.6B -i
 
 Everything that happens after the model is built lives in matformer.tasks.session: this file
 decides what to load and whether to open the console, run one text, annotate a file or run every
 task declared in the configs -- and, since a config may declare a sweep, how many times to do it.
-A `checkpoint` section can name the model too, so a YAML alone can drive a task.
+A `checkpoint` section can name the model too, so a YAML alone can drive a task. With `--server`
+the same flow runs against a model already loaded on a remote server.
 """
 import argparse
 import os
 
 import torch
 
-from matformer import sweeps
-from matformer.matformer_configs import MatformerConfigs
-from matformer.matformer_tokenizers import MatformerTokenizer
-from matformer.matformer_wrapper import load_model
-from matformer.tasks.session import PRESENTATIONS, TaskConsole, TaskSession, format_summary
+from matformer.matformer_configs import MatformerConfigs, iter_sweep_models, summarize_sweep
+from matformer.interface.commands.tasks import TaskCommands
+from matformer.interface.server.client import remote_commands
+from matformer.interface.server import announce
+from matformer.tasks.console import TaskConsole, stream_token
+from matformer.tasks.session import PRESENTATIONS, TaskSession, format_summary
 
 
 def parser():
@@ -39,6 +42,8 @@ def parser():
                            "it can address the task selected with --task, even if new")
     argp.add_argument('--device', default=None, help="cuda/cpu/mps (default: cuda if available)")
     argp.add_argument('--num_devices', type=int, default=1, help="devices for the data loaders")
+    argp.add_argument('--server', default=None, metavar='HOST:PORT',
+                      help="drive the model loaded on a running server instead of building one here")
     argp.add_argument('--task', default=None,
                       help="task entry or task type to drive (default: the first one declared)")
     argp.add_argument('--present', choices=PRESENTATIONS, default=None,
@@ -64,67 +69,89 @@ def parser():
     return argp
 
 
-def drive(session, configs, args):
-    """One run of one model: whichever of the four things `run_task` knows how to do. Everything
-    that decides *which* model and *which* configuration got here lives in main()."""
+def show_model(commands):
+    state = commands.call("state") or {}
+    print(f"Model: {state.get('source') or 'the configured model'}\n"
+          f"Task: {state.get('task')} ({state.get('task_type')}) on {state.get('device')}")
+
+
+def drive(commands, configs, args):
+    """One run of one model: whichever of the four things `run_task` knows how to do, through the
+    same commands object whether it is local or remote."""
     if args.interactive:
-        TaskConsole(session).cmdloop(f"'{session.task_name}' on {args.model or 'the configured model'}: "
-                                     f"type a text to run it, 'help -v' for the commands, "
-                                     f"'model' to see what is loaded.")
+        state = commands.call("state") or {}
+        TaskConsole(commands).cmdloop(
+            f"'{state.get('task')}' on {state.get('source') or 'the configured model'}: "
+            f"type a text to run it, 'help -v' for the commands, 'model' to see what is loaded.")
     elif args.input:
-        summary = session.annotate(args.input, output_path=args.output, column=args.column,
-                                   label=args.label, limit=args.limit)
+        summary = commands.call("annotate", {
+            "input": args.input, "output": args.output, "column": args.column,
+            "label": args.label, "limit": args.limit})
         print(f"{summary.pop('rows')} rows -> {summary.pop('output')}")
-        print(format_summary(summary))
+        print(format_summary(summary.pop("summary", summary)))
     elif args.text is not None:
-        print(session.run_text(args.text))
+        result = commands.call("feed", {"text": args.text}, on_event=stream_token)
+        if result.get("streamed"):
+            print()
+        if result.get("rendered"):
+            print(result["rendered"])
+        if result.get("status"):
+            print(result["status"])
     else:
-        for name in configs.task.list_configs():
-            session.use(name)
-            print(f"\n=== {name} ({type(session.task_config).__name__}) ===")
-            print(format_summary(session.run()))
+        names = (configs.task.list_configs() if configs is not None
+                 else (commands.call("state") or {}).get("tasks", []))
+        for name in names:
+            commands.call("use", {"name": name})
+            fields = commands.call("fields") or {}
+            print(f"\n=== {name} ({fields.get('type', 'task')}) ===")
+            print((commands.call("run") or {}).get("text") or "")
 
 
 def main():
     args = parser().parse_args()
     if args.attention:
         os.environ['MATFORMER_ATTENTION_NORMAL'] = args.attention
-    device = torch.device(args.device or ('cuda' if torch.cuda.is_available() else 'cpu'))
+    # One flow, wherever it runs. Importing the framework has already started a server in this
+    # process unless it was disabled, so a reachable one is the normal case: drive the model on the
+    # server (the same `--server` path) and it is visible and steerable from any client. Building the
+    # model here is the fallback, for a box that is serving nothing -- a plain, standalone run.
+    args.server = announce("task", args.server)
     configs = MatformerConfigs.create_configs(args.cfg)
     overrides = list(args.override or [])
     if args.tokenizer:
         configs.import_config({"tokenizer": {"pretrained_name": args.tokenizer}})
     points = configs.sweep_points(args.sweep)
     if args.sweeps:
-        sweeps.summarize(points)
+        summarize_sweep(points)
         return
     if args.interactive and len(points) > 1:
         raise SystemExit("the console drives one model at a time: pick a point with --sweep "
                          f"({', '.join(point.name for point in points)})")
-    # A sweep that touches the sections a model is built from needs one model per point; one that
-    # sweeps tasks, data or hyperparameters instead shares the model and rebuilds only the run.
-    rebuild, loaded = sweeps.crosses_model(configs), None
-    for index, point in enumerate(points or [None], 1):
-        if loaded is None or rebuild:
-            # the first run, or a point that changes the model itself: build it from this point
-            loaded = load_model(path=args.model, map_location=device, dtype=torch.bfloat16,
-                                inference=True,
-                                configs=configs if point is None else configs.sweep_variant(point))
-            run = loaded['configs']           # what the checkpoint says, under what we say
-        else:
-            run = loaded['configs'].sweep_variant(point)
-        if point is not None and len(points) > 1:
-            print(f"\n=== Run {index}/{len(points)} of the sweep ===  {point.describe()}",
-                  flush=True)
+    if args.server:
+        commands = remote_commands("task", args.server)
+        common = dict(model=args.model, cfg=args.cfg, overrides=overrides, task=args.task,
+                      presentation=args.present, tokenizer=args.tokenizer, attention=args.attention)
+        for index, point in enumerate(points or [None], 1):
+            if point is not None and len(points) > 1:
+                print(f"\n=== Run {index}/{len(points)} of the sweep ===  {point.describe()}", flush=True)
+            commands.call("load", {**common, "sweep": point.name if point else None})
+            show_model(commands)
+            drive(commands, None, args)
+        return
+    device = torch.device(args.device or ('cuda' if torch.cuda.is_available() else 'cpu'))
+    for _index, _total, _point, loaded, run in iter_sweep_models(
+        configs, model=args.model, selection=args.sweep,
+        map_location=device, dtype=torch.bfloat16, inference=True,
+    ):
         model = loaded['model']
         session = TaskSession(model, run, task=args.task, overrides=overrides,
                               num_devices=args.num_devices,
                               source=args.model or run.checkpoint_path(),
                               presentation=args.present)
-        untrained = f"untrained {type(model.model).__name__} built from the configs"
-        print(f"Model: {args.model or run.checkpoint_path() or untrained}\n"
-              f"Task: {session.task_name} ({type(session.task_config).__name__}) on {device}")
-        drive(session, run, args)
+        commands = TaskCommands()
+        commands.attach(session, source=session.source)
+        show_model(commands)
+        drive(commands, run, args)
 
 
 if __name__ == '__main__':

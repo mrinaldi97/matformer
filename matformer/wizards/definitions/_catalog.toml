@@ -1,0 +1,39 @@
+# Central catalog metadata for Matformer wizards.
+# Controls category ordering, documentation descriptions, valid YAML config sections,
+# default entry names for multi-instance sections, and file extension variant inference.
+
+categories = ["Training", "MDAT", "Interpretability", "Tasks"]
+
+sections = [
+  "model",
+  "tokenizer",
+  "masking",
+  "data",
+  "training",
+  "validation",
+  "task",
+  "checkpoint",
+  "weights",
+  "plugin",
+  "parametrization",
+  "activation_store",
+  "virtual_model",
+]
+
+[default_names]
+data = "train"
+
+[category_docs]
+Training = "Build full training configurations from scratch, fine-tune existing models, or train on stored activations."
+MDAT = "Create containers, link and ingest corpora, pretokenize datasets, define shuffled views, and prepare distributed training layouts."
+Interpretability = "Collect activations and vectors, train sparse autoencoders and probes, extract steering directions, project spaces, and inspect top-activating features."
+Tasks = "Run offline dataset annotation and benchmark evaluations over lazy files, MDAT views, or generative rules."
+
+[file_extension_variants]
+pl = { variant = "generative", extra = { engine = "prolog" } }
+py = { variant = "generative", extra = { engine = "python" } }
+json = { variant = "lazy", extra = { file_format = "json" } }
+jsonl = { variant = "lazy", extra = { file_format = "jsonl" } }
+csv = { variant = "lazy", extra = { file_format = "csv" } }
+conll = { variant = "lazy", extra = { file_format = "conll" } }
+conllu = { variant = "lazy", extra = { file_format = "conllu" } }

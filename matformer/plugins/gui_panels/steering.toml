@@ -1,0 +1,86 @@
+[panel]
+id = "steering"
+title = "Steering"
+on_open = ["hooks"]
+
+[source.hooks]
+rpc = "steer.list"
+at = "steering"
+
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "button", text = "+ Vector…", variant = "primary", do = [{ dialog = "mount_vector" }] },
+  { type = "button", text = "+ File…", layout = { pad = [4, 0] }, do = [{ dialog = "mount_file" }] },
+  { type = "button", text = "+ Paste…", layout = { pad = [4, 0] }, do = [{ dialog = "mount_paste" }] },
+  { type = "button", text = "⟳", variant = "ghost", right = true, do = [{ refresh = ["hooks"] }] },
+]
+
+[[view]]
+type = "slider_list"
+id = "steering_panel"
+source = "hooks"
+title = "Active steering (live intensity)"
+empty = "No steering hooks mounted."
+label_key = "id"
+sub_key = "socket"
+value_key = "alpha"
+min = -5.0
+max = 5.0
+on_change = [{ handler = "steer_set_alpha" }]
+on_remove = [{ rpc = "plugin.detach", params = { id = "{row.id}" }, refresh = ["hooks"] }]
+actions = [
+  { text = "Clear all", variant = "danger", do = [{ confirm = "Clear all steering hooks?", do = [{ rpc = "steer.clear", toast = "steering cleared", refresh = ["hooks"] }] }] },
+]
+layout = { stretch = "both", grow = true, pad = [0, [0, 4]] }
+
+[dialog.mount_vector]
+title = "Mount stored steering vector"
+accept = "Mount"
+min_width = 620
+explicit = true
+fetch = [{ rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "socket" }]
+fields = [
+  { name = "filename", label = "Vector store", kind = "path", exts = [".lmdb", ".duckdb", ".db"] },
+  { name = "backend", label = "Backend", kind = "choice", default = "lmdb", options = ["lmdb", "duckdb"] },
+  { name = "databank", label = "Databank", kind = "text", default = "vectors" },
+  { name = "name", label = "Vector name", kind = "text" },
+  { name = "socket", label = "Target socket", kind = "choice", editable = true, default = "*layer_output" },
+  { name = "alpha", label = "Alpha (intensity)", kind = "float", default = 1.0 },
+  { name = "positions", label = "Token positions", kind = "choice", default = "all", options = ["all", "last", "first"] },
+]
+require = ["filename", "name"]
+do = [{ rpc = "steer.apply", params = { vector = { filename = "{answers.filename}", backend = "{answers.backend}", databank = "{answers.databank}", name = "{answers.name}" }, socket = "{answers.socket}", alpha = "{answers.alpha}", positions = "{answers.positions}" }, toast = "steering mounted", refresh = ["hooks"] }]
+
+[dialog.mount_file]
+title = "Mount steering direction file"
+accept = "Mount"
+min_width = 620
+explicit = true
+fetch = [{ rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "socket" }]
+fields = [
+  { name = "direction_file", label = "Direction file (.json / .pt)", kind = "path", exts = [".json", ".pt", ".pth"] },
+  { name = "socket", label = "Target socket", kind = "choice", editable = true, default = "*layer_output" },
+  { name = "alpha", label = "Alpha (intensity)", kind = "float", default = 1.0 },
+  { name = "positions", label = "Token positions", kind = "choice", default = "all", options = ["all", "last", "first"] },
+  { name = "name", label = "Label (optional)", kind = "text", default = "steering" },
+]
+require = ["direction_file"]
+do = [{ rpc = "steer.apply", params = { direction_file = "{answers.direction_file}", socket = "{answers.socket}", alpha = "{answers.alpha}", positions = "{answers.positions}", name = "{answers.name}" }, toast = "steering mounted", refresh = ["hooks"] }]
+
+[dialog.mount_paste]
+title = "Mount steering vector from clipboard / JSON"
+accept = "Mount"
+min_width = 620
+explicit = true
+fetch = [{ rpc = "plugin.sockets", params = { pattern = "*" }, at = "sockets", value_key = "address", into_field = "socket" }]
+fields = [
+  { name = "name", label = "Label (optional)", kind = "text", default = "pasted" },
+  { name = "direction", label = "Direction vector (JSON list of floats)", kind = "textarea", rows = 4 },
+  { name = "socket", label = "Target socket", kind = "choice", editable = true, default = "*layer_output" },
+  { name = "alpha", label = "Alpha (intensity)", kind = "float", default = 1.0 },
+  { name = "positions", label = "Token positions", kind = "choice", default = "all", options = ["all", "last", "first"] },
+]
+require = ["direction", "socket"]
+do = [{ rpc = "steer.apply", params = { direction = "{answers.direction}", socket = "{answers.socket}", alpha = "{answers.alpha}", positions = "{answers.positions}", name = "{answers.name}" }, toast = "steering mounted", refresh = ["hooks"] }]

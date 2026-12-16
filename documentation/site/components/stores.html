@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activation and vector stores · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="configuration.html">Configuration</a></li><li><a class="nav-link" href="transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="plugins.html">Plugins</a></li><li><a class="nav-link" href="parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="virtual-models.html">Virtual models</a></li><li><a class="nav-link current" href="stores.html" aria-current="page">Activation and vector stores</a></li><li><a class="nav-link" href="matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="tensors.html">TensorsDC</a></li><li><a class="nav-link" href="cache.html">The cache</a></li><li><a class="nav-link" href="maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Core</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Activation and vector stores</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/plugins/plugin_modules/save_activations.py.html"><code>matformer/plugins/plugin_modules/save_activations.py</code></a> <a href="../file/matformer/vectors/__init__.py.html"><code>matformer/vectors/__init__.py</code></a> <a href="../file/matformer/vectors/pooling.py.html"><code>matformer/vectors/pooling.py</code></a> <a href="../file/matformer/vectors/clustering.py.html"><code>matformer/vectors/clustering.py</code></a> <a href="../file/matformer/vectors/reference_basis.py.html"><code>matformer/vectors/reference_basis.py</code></a> <a href="../file/matformer/vectors/batch_project.py.html"><code>matformer/vectors/batch_project.py</code></a></div>
+    
+<a id="top"></a><h1 id="activation-and-vector-stores">Activation and vector stores<a class="headerlink" href="#activation-and-vector-stores" title="Permanent link"></a></h1>
+<p>Many interpretability experiments share the same bottleneck: running a transformer over a dataset to collect hidden states, saving them cleanly together with document metadata, and then reusing those representations across probes, sparse autoencoders, steering vectors, dimensionality reductions, and clustering. Matformer handles both full token-level activations and pooled 1-D vectors through one unified storage layer: <strong>ActivationStore</strong> and <strong>VectorStore</strong>.</p>
+<h2 id="capturing-activations-activationcache-and-activationstore"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Capturing activations: <code>ActivationCache</code> and <code>ActivationStore</code><a class="headerlink" href="#capturing-activations-activationcache-and-activationstore" title="Permanent link"></a></h2>
+<p>Capturing activations from a live model is split into two <a href="plugins.html">plugins</a>:</p>
+<ol>
+<li><strong>[[registry:plugin.activation_cache | <code>activation_cache</code>]]</strong> (<code>ActivationCache</code>) sits on the sockets you want to record (for instance, <code>*layer_output</code>, <code>*post_add_mlp</code>, or <code>*model_input</code>). On every forward pass, it caches each socket's tensor into <code>cache.storage["activation_cache"][address]</code> (optionally detaching and moving it to CPU) and forwards the batch's <code>attributes["metadata"]</code> into <code>cache.storage["metadata_cache"]</code>.</li>
+<li><strong>An activation store plugin</strong> ([[registry:plugin.activation_store_lmdb | <code>activation_store_lmdb</code>]] or [[registry:plugin.activation_store_duckdb | <code>activation_store_duckdb</code>]]) sits downstream, typically at the very end of the forward pass, such as <code>*before_unembed</code>, reads everything accumulated in <code>cache.storage["activation_cache"]</code>, strips padding from <code>PaddedTensor</code>/<code>UnpaddedTensor</code>, encodes the tensors in their native dtype (including <code>bfloat16</code>), attaches per-sequence metadata, and saves them in batches to disk.</li>
+</ol>
+<p>The usual way to populate a store is to pair those two plugins with the dummy [[registry:task.forward | <code>forward</code>]] task (or run the <code>collect</code> <a href="../tools/wizards.html">wizard</a>):</p>
+<div class="highlight"><pre><span></span><code><span class="nt">task</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">collect_train</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">forward</span>
+<span class="w">    </span><span class="nt">ref_data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+
+<span class="nt">plugin</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activation_cache</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cache</span>
+<span class="w">    </span><span class="nt">targets</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;*model_input&quot;</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;*layers.*.layer_output&quot;</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;*before_unembed&quot;</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activation_store_lmdb</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">store</span>
+<span class="w">    </span><span class="nt">filename</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;$STORE_ASSETS/activations.lmdb&quot;</span>
+<span class="w">    </span><span class="nt">databank</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">    </span><span class="nt">targets</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;*before_unembed&quot;</span>
+</code></pre></div>
+
+<div class="callout warning">
+<blockquote>
+<p>Execution order matters: because the store plugin reads what <code>activation_cache</code> wrote during the same forward pass, mount the store plugin on a socket that runs <em>after</em> all cached sockets. Mounting it earlier means downstream sockets will not be saved.</p>
+</blockquote>
+</div>
+<h3 id="databanks">Databanks<a class="headerlink" href="#databanks" title="Permanent link"></a></h3>
+<p>Inside a single store file, datasets or splits can be put in separate <strong>databanks</strong> (such as <code>train</code>, <code>val</code>, or <code>test</code>): it is possible to list, switch (<code>switch_databank</code>), clone, or export filtered subsets (<code>export_subset</code> by rows, labels, text search, addresses, or cluster membership) without duplicating the whole file. Alongside raw activations, a store also persists the source model's <code>model_config</code> (useful for <a href="virtual-models.html">VirtualModel</a>), saved cluster catalogs, and arbitrary binary artifacts such as frozen reference bases.</p>
+<p><a id="vector-stores"></a></p>
+<h2 id="vector-stores-and-vectorrecord"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Vector stores and <code>VectorRecord</code><a class="headerlink" href="#vector-stores-and-vectorrecord" title="Permanent link"></a></h2>
+<p>Matformer stores vectors inside the same <code>ActivationStore</code> infrastructure. Every stored vector is described by a <a href="../file/matformer/vectors/__init__.py.html#L35">VectorRecord</a> carrying its identity and provenance.</p>
+<p>On top of those records, <code>matformer.vectors</code> provides direct vector-level operations: nearest-neighbor search (<code>nearest</code>), similarity-weighted k-NN classification (<code>classify</code>), pairwise comparison (<code>compare</code>), contrastive direction extraction (<code>contrastive_direction</code>, computing <code>mean(pos) - mean(neg)</code>), and JSON import/export. Any vector saved here can be referenced by name from a <a href="../interpretability/steering.html">Steering</a> plugin.</p>
+<p>Once activations or vectors are saved in a store, Matformer provides useful tools to explore their geometry, such as <strong>Dimensionality reduction</strong> (2D and 3D projections using <strong>PCA</strong>, <strong>t-SNE</strong>, and <strong>UMAP</strong>) and <strong>clustering algorithms</strong> (registered under the [[registry_category:clusterer | <code>clusterer</code>]] category)</p>
+<h2 id="pooling-word-embeddings-and-generation-trajectories"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Pooling, word embeddings, and generation trajectories<a class="headerlink" href="#pooling-word-embeddings-and-generation-trajectories" title="Permanent link"></a></h2>
+<p>Turning <code>[S, D]</code> activations into 1-D vectors is handled uniformly across offline stores and live runs (<a href="../file/matformer/vectors/pooling.py.html">pooling.py</a>):</p>
+<ul>
+<li><strong>Pooling modes</strong>: <code>mean</code>, <code>last</code>, <code>first</code>, <code>max</code>, <code>min</code>, <code>sum</code>, <code>norm_max</code>, explicit token indices (<code>token:&lt;idx&gt;</code>, <code>tokens:&lt;i,j,k&gt;</code>), substring match (<code>match:&lt;substr&gt;</code>), and <code>in_context</code> span pooling (aligning a character span in the original text to its exact token span).</li>
+<li><strong>Offline vs. online collection</strong>: <code>pool_activation_store</code> pools an existing <code>ActivationStore</code> into a vector store offline, while <code>BatchVectorCollector</code> acts as a task postprocessor that pools <code>activation_cache</code> tensors directly into a vector store on the fly, skipping full sequence storage when you only need pooled vectors.</li>
+<li><strong>Contextual word embeddings</strong>: <code>extract_word_embeddings</code> scans a corpus for verbatim word or lemma occurrences, pools each occurrence in context at a chosen socket, and can optionally aggregate occurrences into per-lemma <code>"prototype"</code> vectors (also accessible via the <code>word_embeddings</code> wizard).</li>
+<li><strong>Generation trajectories</strong>: the [[registry:plugin.generation_trajectory | <code>generation_trajectory</code>]] plugin (<code>GenerationTrajectoryRecorder</code>) hooks into autoregressive generation to record a sequence of hidden-state vectors step by step as tokens are produced, so you can track how a generation moves through latent space.</li>
+</ul>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#capturing-activations-activationcache-and-activationstore">Capturing activations: ActivationCache and ActivationStore</a></li><li><a href="#vector-stores-and-vectorrecord">Vector stores and VectorRecord</a></li><li><a href="#pooling-word-embeddings-and-generation-trajectories">Pooling, word embeddings, and generation trajectories</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

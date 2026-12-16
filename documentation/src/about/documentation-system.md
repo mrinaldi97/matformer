@@ -11,24 +11,23 @@ sources:
 ---
 # Documentation system
 
-The documentation is a static site generated from Markdown and from the code. The output uses one stylesheet and one Pygments stylesheet.
+The documentation is a static site generated from Markdown and from the code itself. To be sure that the site is always synced with the repo and to avoid duplication, several parts are automatically generated from actual library's components, such as the [[components/registry | Registry]], which provides category/variants and configuration options, the [[tools/commands | RPC commands]], the [[intro/env-vars | environmental variables]] and the [[tools/wizards | wizards]].
 
 ## Build
 
 ```bash
-.venv/bin/python documentation/scripts/build.py
-.venv/bin/python documentation/scripts/build.py --clean
+python3 documentation/scripts/build.py
 ```
 
-The script finds the repository root, sets `MATFORMER_SERVER=0` before importing the registry and writes the site to `documentation/site`. The `docs` optional dependency group contains `markdown` and `Pygments`.
+The script writes the site to `documentation/site`.`Pygments` is required to generate the docs.
 
 ## Sources
 
 ```
 documentation/
   src/                      Markdown pages by section
-  templates/                header.html, footer.html, style.css
-  nav.yaml                  sections and pages
+  templates/                header.html, footer.html, style.css, yaml-editor.js
+  nav.yaml                  sections, groups and pages
   links.yaml                short names for the [[...]] linker
   repo.yaml                 GitHub URL and branch
   scripts/build.py          generator
@@ -46,10 +45,43 @@ sources:
   - matformer/matformer_registry.py
 registry_docs: plugin.classification
 category_docs: plugin
+short_description: mount a probe on a socket.
+tutorial: write-a-plugin
 ---
 ```
 
-`sources` becomes the Python source row. `registry_docs` attaches the page to a registry variant. `category_docs` attaches it to a category. `readme: true` makes the homepage read `readme.md` at build time.
+`sources` becomes the Python source row; if any listed source file no longer exists in the repository (or if `out_of_sync: "reason"` is set in front matter), a sync notice is displayed at the top of the page (set `sync_ignore: true` to opt out). `registry_docs` attaches the page to a registry variant. `category_docs` attaches it to a category. `description` (or `short_description`) sets the one-line description shown next to the page title in automatically generated section and category indexes (falling back to the opening text when omitted; see [[about/documentation-system#navigation | Navigation]]). `tutorial` names one or more tutorials (bare file name under `tutorials/`, or a full page key); the page then shows an invitation to them right under its source row. `collapse_sections: true` defaults every `##` section on the page to collapsed when JavaScript is enabled (while keeping all sections open without JavaScript).
+
+### Collapsible sections in Markdown
+
+Any `##` heading can be made collapsible with a default collapsed or expanded state (always rendered open in HTML so no-JS readers see everything):
+
+* Page-wide default in front matter: `collapse_sections: true`
+* Per-section comment right above a heading: `<!-- collapse -->` or `<!-- expand -->`
+* Toggle the default for all following sections: `<!-- collapse: default -->` / `<!-- expand: default -->`
+* Inline heading attribute: `## Section title {.collapsed}` or `## Section title {.expanded}`
+
+## Navigation
+
+[[file:documentation/nav.yaml | nav.yaml]] lists `sections`, each with a flat list of `pages` or, for a deeper tree, `groups`. A group is a category that sits between the section and its pages (the third level): the sidebar renders it as an expandable node, and the build generates an index page for it automatically.
+
+```yaml
+sections:
+  - title: Tutorials
+    groups:
+      - title: Training
+        pages:
+          - tutorials/train-and-run
+          - {page: tutorials/use-matformer-model, title: Use a model}
+      - title: Interpretability
+        pages: []
+```
+
+No `index.md` file is needed: each group gets an index at `<folder>/<group>/index.html` listing its pages (title linked, plus the page's `short_description` when present), and the section gets an index listing its groups. The folder is derived from the pages' own path, falling back to the section title, so an empty category still resolves. To move a page between categories just move its line. A `group` is optional: a section with only `pages` behaves exactly as before.
+
+## Configuration pages
+
+The [[components/configuration | configuration reference]] (the `configuration/...` pages) is read from the dataclasses' own source through the registry's AST scan ([[file:matformer/utils/matformer_registry_implementation.py:ast_dataclass_fields | ast_dataclass_fields]]), never by importing them. So a configuration page is identical on every machine regardless of which optional dependencies (torch, fla, transformers...) are installed, and building the docs does not load them. Each page lists the fields grouped by their `# Section` comments, distinguishes the fields the class declares from those it inherits (with the defining class), shows a complete YAML skeleton (every field with its default or `null`), and offers a small [[file:documentation/templates/yaml-editor.js | JavaScript builder]] that turns the dataclass into a copyable YAML section.
 
 ## Links
 
@@ -71,27 +103,25 @@ The custom syntax is `[[target | text]]`.
 | `env_vars:MATFORMER_ASSETS` | an entry in the environment variable table |
 | `https://...` | an external link |
 
-A bare name is resolved through `links.yaml` and then through the page titles. An unresolved target is rendered as a broken link and reported by the build.
+## Registry variant documentation (`@register_documentation`)
 
-## Generated pages
+Any registered `(category, variant)` can attach inline documentation directly beside its Python code using `@registry.register_documentation(category, variant)` on a small class declaring `short_description` and `docstring`:
 
-* **Registry**: index, category pages and variant pages. A variant page shows its dataclass, implementations, priority, `requires`, constraints, metadata and source class.
-* **Configuration**: index, category pages and variant pages. The pages use `registry.get_definition()` and `matformer.utils.schema`. `fields_schema` provides name, type and default; `field_docs` provides the inline comment; `field_sections` provides the section comment above a field group.
-* **Files and folders**: every text file the documentation references is rendered with Pygments. The page contains an index of classes and functions, their bases and MRO, the internal imports, and a GitHub link.
-* **Environment variables**: the table is generated from the comments in `matformer/utils/env_variables.py` and from every environment variable read in the code.
-* **Commands**: the tables in [[tools/commands | Commands]] are generated from the server RPC registry, the `argparse` parsers, the MDAT shell and `SlurmCommands`.
+```python
+@registry.register_documentation("task", "generation")
+class GenerationTaskDoc:
+    short_description = """Autoregressive text generation and interactive chat with streaming and optional paged KV cache."""
+    docstring = """
+    Full Markdown description, including `[[...]]` documentation links and YAML snippets.
+    """
+```
 
-## Maintenance
-
-The registry provides the categories, variants and implementations. The dataclasses provide the fields and their documentation. The build script combines these sources, so a new field or a new registered class appears without a second list to update.
-
-The `backup/` folder contains the original manual and the old README. The pages under `src/` preserve the hand-written text; generated pages are rebuilt on every run.
+Just like `@registry.register_dataclass`, the registry reads both strings directly from the AST without importing the module. When present, the category table (e.g. `registry/task.html`) automatically gains a **Description** column showing each variant's `short_description`, and the variant page (e.g. `registry/task/generation.html`) renders both `short_description` and the Markdown `docstring` right above the configuration dataclass and implementation table. Variants without a documentation object keep the standard layout unchanged.
 
 ## Adding a page
 
 1. Create `documentation/src/<section>/<name>.md` with a `title` and, when relevant, `sources`.
 2. Add the page key to `nav.yaml`.
 3. Add `registry_docs: category.variant` or `category_docs: category` when the page describes a registry entry.
-4. Run the build and fix the warnings.
+4. Build
 
-The sidebar, breadcrumbs, top navigation and source links are derived from the front matter and the page location.

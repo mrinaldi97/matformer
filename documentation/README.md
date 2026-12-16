@@ -22,8 +22,8 @@ The output is written to `documentation/site`. Open `documentation/site/index.ht
 ```
 documentation/
   src/                  Markdown sources, one folder per section
-  templates/            header.html, footer.html, style.css
-  nav.yaml              the sections and the pages they contain
+  templates/            header.html, footer.html, style.css, yaml-editor.js
+  nav.yaml              the sections, the groups (optional third level) and the pages
   links.yaml            short names accepted by the [[...]] linker
   repo.yaml             GitHub URL and branch for source links
   scripts/build.py      the generator
@@ -51,9 +51,14 @@ registry_docs: [plugin.classification]
 * `sources` becomes the "Source" row at the top of the page.
 * `category_docs` attaches the page to a registry category.
 * `registry_docs` attaches the page to a registry variant.
+* `short_description` is the blurb shown next to the page title in an automatic category index.
+* `tutorial` names one or more tutorials to invite the reader with, shown under the Source row.
 * `readme: true` makes the homepage the repository README, rewritten on every build.
 
 Add the page key to `nav.yaml` to put it in the sidebar and the breadcrumbs. No other file needs to change.
+A section may also nest its pages in `groups` (a third level): each group is a category with its
+own automatically generated index page, and the section gets one listing the categories. See
+`nav.yaml` and the Documentation system page.
 
 ## Links
 
@@ -79,7 +84,9 @@ A bare name is resolved through `links.yaml`, then through the page titles. A ta
 ## Generated content
 
 * The registry pages come from `registry.get_registry_info()`.
-* The configuration pages come from `registry.get_definition(category, variant)` and `matformer.utils.schema` (`fields_schema`, `field_docs`, `field_sections`).
+* The configuration pages come from `registry.ast_dataclass_fields(pkgname)`: the dataclasses are
+  read from their source (fields, defaults, comments, inheritance), never imported, so the pages
+  are identical on every machine and no heavy dependency is loaded to build them.
 * The environment variable tables come from the `# NAME: description` lines in `matformer/utils/env_variables.py` and from every `os.environ.get(...)` in the code.
 * The file and folder pages come from the repository itself, with Pygments highlighting, an index of classes and functions, class bases resolved through the MRO and internal import links.
 * The command reference comes from the RPC registry, the `argparse` parsers, the MDAT shell commands and the SLURM commands.
@@ -87,6 +94,3 @@ A bare name is resolved through `links.yaml`, then through the page titles. A ta
 
 The generated parts are deliberately not maintained by hand. If a field, a variant or a variable is missing, the fix belongs in the code (a comment, a decorator, a registration), not in a separate documentation file that would drift.
 
-## The original manual
-
-`backup/documentazione.txt`, `backup/todo_documentazione.txt`, `backup/readme.md` and the files from the old `docs/` folder, now in `backup/legacy-docs/`, are the author's originals. They are kept for reference; the pages under `src/` preserve the hand-written prose. `scripts/import_manual.py` is the migration script and can be re-run with `--force` only if a page needs to be restored from the original.

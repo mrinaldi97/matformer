@@ -1,14 +1,3 @@
-"""FlashAttention incremental decoding: `flash_attn_with_kvcache` over the shared paged KV cache.
-
-This is the fast path for inference on a machine with flash-attn but without flashinfer: the new
-keys and values are written into the cache and the attention reads the prefix back in a single
-kernel, so a decode step costs one token of work instead of the whole sequence.
-
-Paged flash-attn wants pages that are a multiple of 256 tokens, which the KV cache is sized with
-(see the kv_page_multiple metadata and GenerationMixin.paged_cache). RoPE stays outside the kernel,
-applied by the mixer at the absolute position the state carries; ALiBi and sliding windows are
-handed to flash-attn directly.
-"""
 import torch
 import torch.nn as nn
 
@@ -41,6 +30,12 @@ class FlashAttentionKVCacheKernel(nn.Module):
             causal=True)
         return True
 
+    @staticmethod
+    def _test_config(device=None, **_):
+        if device is not None and torch.device(device).type != "cuda":
+            return False
+        return torch.get_default_dtype() in (torch.float16, torch.bfloat16)
+
     def __init__(self, nheads, head_dim, is_causal, sliding_window, positional_encoding, cache,
                  device, layer_idx=None, num_key_value_heads=None, attn_logit_softcap=None, **kwargs):
         super().__init__()
@@ -57,7 +52,11 @@ class FlashAttentionKVCacheKernel(nn.Module):
         state = (getattr(query_input, 'attributes', None) or {}).get('kv_state')
         # (-1, -1) is "no local window": anything else puts flash-attn in local mode, where the two
         # entry points align the window differently. Only a real sliding window belongs here.
-        window = (-1, -1) if self.sliding_window is None else (self.sliding_window - 1, 0)
+        if self.sliding_window is None:
+            window = (-1, -1)
+        else:
+            w = self.sliding_window - 1
+            window = (w, 0 if self.is_causal else w)
         if state is None:                       # no cache asked for: the ordinary flash calls
             if q.dim() == 3:
                 # Packed varlen — masking, evaluation, any unpadded batch: one sequence after the

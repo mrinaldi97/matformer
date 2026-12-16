@@ -5,67 +5,127 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "matformer"
 version = "0.1.0"
-description = "A modular transformer library"
+description = "A modular transformer library for training, finetuning, inference and interpretability"
 authors = [
-    {name = "Matteo Rinaldi" },
+    {name = "Matteo Rinaldi"},
 ]
-readme = "README.md"
-requires-python = ">=3.9"
+readme = "readme.md"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 
-# Core dependencies discovered from your imports
+# The base install is deliberately minimal: it is everything needed to run the
+# GUI or the command line as a pure client of a remote Matformer server, no
+# torch. Everything else lives in the extras below; `full` is the recommended
+# (and documented default) choice.
 dependencies = [
-    "torch>=2.6.0",
-    "zstandard",
-    "wandb",
-    "einops>=0.8.1",
-    "nltk",
-    "orjson",
-    "lmdb",
-    "matplotlib",
-    "numpy<2.4.0",
-    "omegaconf",
-    "rotary_embedding_torch",
-    "safetensors",
-    "sentencepiece",
-    "torchmetrics",
-    "tqdm",
     "PyYAML",
-    "paramiko",
-    "pytest",
+    "cmd2",
+    "rich",
 ]
 
+[project.urls]
+Repository = "https://github.com/mrinaldi97/matformer"
+
 [project.optional-dependencies]
-duckdb = ["duckdb"]
-pandas = ["pandas"]
-xlstm = ["xlstm"]
-kernels = [
-    "flash_attn",
-    "liger_kernel",
+# Client-side niceties: paramiko gives in-process SSH tunnels. Without it the
+# remote layer falls back to the OpenSSH binary.
+client = [
+    "paramiko",
 ]
+# Without these nothing real works: no training, no model loading, no MDAT.
+core = [
+    "torch>=2.6.0",
+    "numpy<2.4.0",
+    "tqdm",
+    "einops>=0.8.1",
+    "einx",
+    "safetensors",
+    "lmdb",
+    "zstandard",
+    "orjson",
+    "jinja2",
+    "nltk",
+    "tokenizers",
+    "lightning>=2.0",
+    "gigatoken @ https://github.com/mrinaldi97/gigatoken/releases/download/v0.11.0-gettone/gigatoken-0.11.0-cp310-abi3-manylinux_2_34_x86_64.whl",
+]
+# Highly recommended fused CUDA kernels. flash-attn has no universal wheels:
+# when pip/uv must compile it from source the install can be very slow; see the
+# readme for prebuilt-wheel instructions.
+kernels = [
+    "liger-kernel",
+    "transformer-engine",
+    "flash-attn",
+]
+# Alternative sequence mixers and fast inference attention: not fundamental,
+# but heavily used in experiments.
+extra-kernels = [
+    "flash-linear-attention",
+    "xlstm",
+    "flashinfer-python",
+]
+# Advanced analysis: plots, projections/clustering, activation stores,
+# parquet export.
+interpretability = [
+    "matplotlib",
+    "scikit-learn",
+    "umap-learn",
+    "pillow",
+    "pyarrow",
+    "duckdb",
+]
+# Hugging Face (and ModelScope) interop: loading, converting, publishing.
 huggingface = [
     "transformers",
-    "tokenizers",
+    "huggingface_hub",
     "datasets",
-    "huggingface_hub"
+    "sentencepiece",
+    "modelscope",
 ]
+# Logic-based generative datasets. janus-swi also requires a native SWI-Prolog
+# installation on the machine.
+prolog = [
+    "janus-swi",
+]
+# Weights & Biases training-logger integration.
+tracking = [
+    "wandb",
+]
+# Documentation build helpers.
 docs = [
     "markdown",
     "Pygments",
 ]
+# The predefined option: everything above.
+full = [
+    "matformer[client,core,kernels,extra-kernels,interpretability,huggingface,prolog,tracking]",
+]
 
-
+[project.scripts]
+matformer-gui = "matformer.interface.gui.__main__:main"
+matformer-server = "matformer.interface.server.__main__:main"
+matformer-mcp = "matformer.interface.mcp.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["matformer*"]
 
 [tool.setuptools.package-data]
+"matformer.interface.gui" = ["toml/*.toml", "toml/pages/*.toml"]
 "matformer.wizards" = ["definitions/*.toml"]
+"matformer.interface.server" = ["*.ini"]
+"matformer.utils" = ["*.ini"]
+"matformer.loading" = ["adapters/huggingface/*.yaml"]
+"matformer.plugins" = ["gui_panels/*.toml"]
+"matformer.interpretability" = ["sae/gui_panels/*.toml"]
+
+# flash-attn builds against the already-installed torch instead of pulling a
+# second, isolated copy into its build environment.
 [tool.uv.extra-build-dependencies]
 flash-attn = ["torch"]
 
 [dependency-groups]
 dev = [
+    "pytest",
     "ipykernel>=6.31.0",
 ]

@@ -35,7 +35,7 @@ source_key_aliases:
 
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     bias: false
     training_objective: clm
     lm_head_bias: false
@@ -79,6 +79,9 @@ derived:
   model.ffn_factor: "intermediate_size / hidden_size"
   model.embedding_scale: "hidden_size ** 0.5"
   model.is_causal: "(True if 'use_bidirectional_attention' not in vars() else not use_bidirectional_attention)"
+  # transformers' Gemma3TextConfig ties the head by default, and only the untied checkpoints (4b
+  # and up) spell it out in their config.json: an absent key means tied, exactly as in HF.
+  model.tie_word_embeddings: "vars().get('tie_word_embeddings', True)"
   # overrides the raw `sliding_window` mapping (derived wins): HF halves the window
   # for bidirectional checkpoints (see NOTE above); causal ones keep it as-is
   model.default_layer.sequence_mixer_config.sliding_window_size: "sliding_window // 2 + 1 if vars().get('use_bidirectional_attention') else sliding_window"

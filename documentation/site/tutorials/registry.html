@@ -3,87 +3,159 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Use the registry · Matformer</title>
+<title>Register a custom kernel or component · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section"><summary>Training</summary><ul><li><a href="../training/wrapper.html">MatformerWrapper</a></li><li><a href="../training/trainer.html">MatformerTrainer</a></li><li><a href="../training/learning-signals.html">Learning signals</a></li><li><a href="../training/logger.html">Logging</a></li><li><a href="../training/control.html">Control</a></li><li><a href="../training/analysis.html">Model and activation analysis</a></li><li><a href="../training/checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section" open><summary>Tutorials</summary><ul><li><a href="index.html">Tutorials</a></li><li><a class="current" href="registry.html">Use the registry</a></li><li><a href="add-a-task.html">Add a task</a></li><li><a href="use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="write-a-plugin.html">Write a plugin</a></li><li><a href="custom-tokenizer.html">Add a tokenizer</a></li><li><a href="train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link current" href="registry.html" aria-current="page">Register a custom kernel or component</a></li><li><a class="nav-link" href="write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="add-a-task.html">Add a task</a></li><li><a class="nav-link" href="custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Tutorials <span class="sep">/</span> Use the registry</nav>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Tutorials</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Register a custom kernel or component</span></nav>
+    
     <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/matformer_registry.py.html"><code>matformer/matformer_registry.py</code></a> <a href="../file/matformer/utils/matformer_registry_implementation.py.html"><code>matformer/utils/matformer_registry_implementation.py</code></a></div>
-<h1 id="use-the-registry">Use the registry<a class="headerlink" href="#use-the-registry" title="Permanent link"></a></h1>
-<p>The registry maps a category and a variant to one or more implementations. A model asks for a variant; the registry returns an instance of an implementation that is available and compatible with the current call.</p>
-<h2 id="inspect-it">Inspect it<a class="headerlink" href="#inspect-it" title="Permanent link"></a></h2>
+    
+<a id="top"></a><h1 id="register-a-custom-kernel-or-component">Register a custom kernel or component<a class="headerlink" href="#register-a-custom-kernel-or-component" title="Permanent link"></a></h1>
+<p>Nothing inside Matformer's core transformer instantiates <code>nn.Linear</code>, <code>RMSNorm</code>, <code>SwiGLU</code>, or FlashAttention directly: every building block is requested from <a href="../components/registry.html">MatformerRegistry</a> by <code>(category, variant)</code>. That means you can drop in your own CUDA/Triton kernel, normalization, optimizer, or loss function without modifying a single file inside the repository.</p>
+<h2 id="1-inspect-what-is-already-registered"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>1. Inspect what is already registered<a class="headerlink" href="#1-inspect-what-is-already-registered" title="Permanent link"></a></h2>
+<p>Before writing anything, ask the registry what exists and which implementations win on your machine:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
 
-<span class="n">registry</span><span class="o">.</span><span class="n">list_categories</span><span class="p">()</span>
-<span class="n">registry</span><span class="o">.</span><span class="n">print_registry</span><span class="p">()</span>
+<span class="n">registry</span><span class="o">.</span><span class="n">list_categories</span><span class="p">()</span>                     <span class="c1"># config-bearing categories</span>
+<span class="n">registry</span><span class="o">.</span><span class="n">list_categories</span><span class="p">(</span><span class="n">defined_only</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>   <span class="c1"># all categories, including low-level kernels</span>
 <span class="n">registry</span><span class="o">.</span><span class="n">print_registry</span><span class="p">(</span><span class="n">category</span><span class="o">=</span><span class="s2">&quot;mlp&quot;</span><span class="p">)</span>
-<span class="n">registry</span><span class="o">.</span><span class="n">get_registry_info</span><span class="p">(</span><span class="n">category</span><span class="o">=</span><span class="s2">&quot;mlp&quot;</span><span class="p">,</span> <span class="n">as_json</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">registry</span><span class="o">.</span><span class="n">get_registry_info</span><span class="p">(</span><span class="n">category</span><span class="o">=</span><span class="s2">&quot;attention&quot;</span><span class="p">,</span> <span class="n">as_json</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div>
 
-<p><code>get_registry_info</code> returns the dataclass and the implementations of every variant, with file path, line range, priority, required packages and constraints. The generated pages in <a href="../components/registry.html">the registry reference</a> use the same data.</p>
-<h2 id="how-an-implementation-is-chosen">How an implementation is chosen<a class="headerlink" href="#how-an-implementation-is-chosen" title="Permanent link"></a></h2>
-<p><code>registry.create(category, variant, **kwargs)</code> selects an implementation in this order:</p>
+<p>Every registered entry carries its file path, line range, priority, <code>requires</code>, <code>constraints</code>, <code>metadata</code>, and current availability test status (<code>not tested</code>, <code>passed</code>, or <code>failed: ...</code>). Because discovery uses a pure AST scan, inspecting the registry never imports PyTorch or optional CUDA extensions.</p>
+<h2 id="2-overriding-which-implementation-gets-picked"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>2. Overriding which implementation gets picked<a class="headerlink" href="#2-overriding-which-implementation-gets-picked" title="Permanent link"></a></h2>
+<p>When Matformer calls <code>registry.create(category, variant, preferred=..., constraints=..., **kwargs)</code>, it tries candidates in a strict four-step order:</p>
 <ol>
-<li><code>preferred=&lt;name&gt;</code>, when the caller passes it;</li>
-<li>the environment variable <code>MATFORMER_&lt;CATEGORY&gt;_&lt;VARIANT&gt;</code>, for example <code>MATFORMER_MLP_SWIGLU=torch</code>;</li>
-<li>the implementation with the highest <code>priority</code>.</li>
+<li>An explicit <code>preferred="&lt;name&gt;"</code> passed by the caller.</li>
+<li>The environment variable <code>MATFORMER_&lt;CATEGORY&gt;_&lt;VARIANT&gt;</code> (e.g. <code>MATFORMER_ATTENTION_NORMAL=sdpa</code> or <code>MATFORMER_MLP_SWIGLU=torch</code>).</li>
+<li>A machine-local override in <code>$PREFERENCES_ASSETS/registry.ini</code> (editable with <code>./configure</code> or via the GUI).</li>
+<li>The priority queue, from highest <code>priority</code> down.</li>
 </ol>
-<p>A candidate is skipped when a package in <code>requires</code> cannot be imported, when its class cannot be imported, or when its <code>_test()</code> raises or returns <code>False</code>. The same test is not repeated in the process: the first result is stored and reused.</p>
-<p>Constraints filter the candidates for the current call. <code>constraints=["is_training"]</code> skips an implementation that declares <code>{"is_training": False}</code>. <code>registry.set_default_constraints(["is_training"])</code> applies the same filter to every later call. An implementation without constraints is accepted everywhere.</p>
-<p>If a candidate fails during construction, the registry tries the next candidate. If every candidate fails, <code>NoImplementationAvailable</code> lists the reason for each attempt. A successful selection returns the implementation instance; the registry does not replace it later.</p>
-<h2 id="add-an-implementation">Add an implementation<a class="headerlink" href="#add-an-implementation" title="Permanent link"></a></h2>
-<p>Register a class in the category and variant it implements:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
+<p>If a candidate's <code>requires</code> package is missing, its <code>_test()</code> fails, its constraints do not match, or its constructor raises, the registry records the exact reason and moves on to the next candidate. Only when every candidate fails does it raise <code>NoImplementationAvailable</code> with a full report of what was tried.</p>
+<h2 id="3-adding-a-drop-in-implementation"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>3. Adding a drop-in implementation<a class="headerlink" href="#3-adding-a-drop-in-implementation" title="Permanent link"></a></h2>
+<p>Suppose you have a custom SwiGLU kernel (say from a Triton library) that you want Matformer models to pick up automatically. Create <code>$PLUGIN_ASSETS/my_swiglu.py</code> (under <code>$MATFORMER_ASSETS/extra_plugins/</code>):</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.dataclasses.tensors_dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_kernel</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
 
-<span class="nd">@registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;mlp&quot;</span><span class="p">,</span> <span class="s2">&quot;swiglu&quot;</span><span class="p">,</span> <span class="s2">&quot;my_kernel&quot;</span><span class="p">,</span>
-                   <span class="n">priority</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
-                   <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;torch&quot;</span><span class="p">,</span> <span class="s2">&quot;my_package&quot;</span><span class="p">],</span>
-                   <span class="n">params_names</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;w13.weight&quot;</span><span class="p">:</span> <span class="s2">&quot;gate_proj.weight&quot;</span><span class="p">,</span>
-                                 <span class="s2">&quot;w2.weight&quot;</span><span class="p">:</span> <span class="s2">&quot;down_proj.weight&quot;</span><span class="p">})</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">MySwiGLU</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+
+<span class="nd">@registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+    <span class="s2">&quot;mlp&quot;</span><span class="p">,</span> <span class="s2">&quot;swiglu&quot;</span><span class="p">,</span> <span class="s2">&quot;my_triton_swiglu&quot;</span><span class="p">,</span>
+    <span class="n">priority</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;torch&quot;</span><span class="p">,</span> <span class="s2">&quot;my_triton_lib&quot;</span><span class="p">],</span>
+    <span class="n">constraints</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;is_training&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;is_inference&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+    <span class="n">params_names</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">&quot;w_gate.weight&quot;</span><span class="p">:</span> <span class="s2">&quot;gate_proj.weight&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;w_up.weight&quot;</span><span class="p">:</span> <span class="s2">&quot;up_proj.weight&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;w_down.weight&quot;</span><span class="p">:</span> <span class="s2">&quot;down_proj.weight&quot;</span><span class="p">,</span>
+    <span class="p">},</span>
+<span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyTritonSwiGLU</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span> <span class="n">ffn_factor</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="n">inter</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">hidden_size</span> <span class="o">*</span> <span class="n">ffn_factor</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_gate</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden_size</span><span class="p">,</span> <span class="n">inter</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="n">bias</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_up</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">hidden_size</span><span class="p">,</span> <span class="n">inter</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="n">bias</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_down</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="n">inter</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="n">bias</span><span class="p">)</span>
+
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_test</span><span class="p">():</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-        <span class="n">module</span> <span class="o">=</span> <span class="n">MySwiGLU</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">)</span>
-        <span class="n">module</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
+        <span class="c1"># Cheap hardware/runtime smoke test; runs once per process on first instantiation</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+            <span class="k">return</span> <span class="kc">False</span>
         <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">apply_kernel</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forward_tensor</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_forward_tensor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_down</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">functional</span><span class="o">.</span><span class="n">silu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">w_gate</span><span class="p">(</span><span class="n">t</span><span class="p">))</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_up</span><span class="p">(</span><span class="n">t</span><span class="p">))</span>
 </code></pre></div>
 
-<p>Place the file in <code>matformer/modules</code> or in <code>MATFORMER_ASSETS/extra_plugins</code>; both are scanned at import time. <code>_test()</code> runs at the first instantiation, not during the scan. <code>params_names</code> maps the internal parameter names to the stable names used by checkpoints, so the new kernel can load a checkpoint written by another implementation.</p>
-<p>Test a selection directly:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="n">module</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s2">&quot;mlp&quot;</span><span class="p">,</span> <span class="s2">&quot;swiglu&quot;</span><span class="p">,</span> <span class="n">hidden_size</span><span class="o">=</span><span class="mi">768</span><span class="p">,</span> <span class="n">ffn_factor</span><span class="o">=</span><span class="mf">4.0</span><span class="p">)</span>
-<span class="n">module</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">768</span><span class="p">))</span>
-</code></pre></div>
+<p>Four subtle rules make custom implementations play cleanly with the entire framework:</p>
+<ul>
+<li><strong>Literal decorator arguments</strong>: because the registry reads decorators by AST without importing your file, pass literal strings, numbers, lists, and dicts (no variables or <code>**kwargs</code> unpacking). Also pick a class name that is unique across the registry.</li>
+<li><strong>Accept <code>TensorDC</code> and plain tensors</strong>: wrapping your inner tensor op in <code>apply_kernel(fn, x)</code> guarantees the kernel works whether called inside a <code>TransformerBlock</code> (which passes a <code>TensorDC</code>) or directly on a plain <code>torch.Tensor</code>.</li>
+<li><strong>Declare <code>params_names</code></strong>: mapping your internal parameter names to the variant's stable names lets checkpoints trained with vanilla PyTorch or Liger load straight into your kernel (and vice versa).</li>
+<li><strong>Separate <code>requires</code>, <code>constraints</code>, <code>metadata</code>, and <code>_test</code> / <code>_test_config</code></strong>:</li>
+<li><code>requires</code>: external packages that must be importable.</li>
+<li><code>constraints</code>: selection filters (<code>is_training</code>, <code>is_inference</code>, <code>is_interpretable</code>, <code>has_word_mapping</code>, etc.). If an implementation declares positive capabilities, any active constraint not listed excludes it; declaring <code>{"is_training": False}</code> explicitly blocks training.</li>
+<li><code>metadata</code>: descriptive facts attached as <code>instance._matformer_metadata</code> after selection (never filters candidates).</li>
+<li><code>_test()</code>: runs once per process and caches the pass/fail result globally. If compatibility depends on specific constructor arguments (rather than the machine itself), implement <code>_test_config(**kwargs)</code> instead, its outcome is checked per call and never cached globally.</li>
+</ul>
+<h2 id="4-binding-a-configuration-dataclass"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>4. Binding a configuration dataclass<a class="headerlink" href="#4-binding-a-configuration-dataclass" title="Permanent link"></a></h2>
+<p>If you are registering a brand-new variant that needs its own YAML section (such as a new sequence mixer, logger, or plugin), pair it with a <code>MatformerConfig</code> dataclass:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.dataclasses.matformer_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">MatformerConfig</span>
 
-<p><code>registry.create</code> accepts the constructor arguments of the implementation. The model code passes <code>config</code>, <code>hidden_size</code> and the other fields of the layer; a custom implementation must accept the arguments of the variant it replaces.</p>
-<h2 id="conditions">Conditions<a class="headerlink" href="#conditions" title="Permanent link"></a></h2>
-<p><code>requires</code> is for external libraries that must exist for the implementation to be considered. <code>constraints</code> is for the context: <code>is_training</code>, <code>is_inference</code>, a softcap the kernel does not support, and so on. <code>metadata</code> is free data attached to the instance as <code>_matformer_metadata</code>; it describes how to call the selected implementation and does not affect the choice.</p>
-<h2 id="dataclasses">Dataclasses<a class="headerlink" href="#dataclasses" title="Permanent link"></a></h2>
-<p>A variant can carry a configuration dataclass:</p>
-<div class="highlight"><pre><span></span><code><span class="nd">@registry</span><span class="o">.</span><span class="n">register_dataclass</span><span class="p">(</span><span class="s2">&quot;mlp&quot;</span><span class="p">,</span> <span class="s2">&quot;swiglu&quot;</span><span class="p">)</span>
+<span class="nd">@registry</span><span class="o">.</span><span class="n">register_dataclass</span><span class="p">(</span><span class="s2">&quot;logger&quot;</span><span class="p">,</span> <span class="s2">&quot;my_logger&quot;</span><span class="p">)</span>
 <span class="nd">@dataclass</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">SwiGLUConfig</span><span class="p">(</span><span class="n">MatformerConfig</span><span class="p">):</span>
-    <span class="n">hidden_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">768</span>
-    <span class="n">ffn_factor</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">4.0</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyLoggerConfig</span><span class="p">(</span><span class="n">MatformerConfig</span><span class="p">):</span>
+    <span class="n">endpoint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;http://localhost:8080&quot;</span>
 </code></pre></div>
 
-<p><code>registry.get_definition("mlp", "swiglu")</code> returns the class. A section with <code>type: swiglu</code> in YAML is parsed with that class, and <code>instantiate()</code> calls <code>registry.create</code> for the same category and variant.</p>  </main>
+<p>Once registered, <code>type: my_logger</code> becomes valid in YAML, <code>configs.logger.instantiate()</code> invokes <code>registry.create("logger", "my_logger", config=...)</code>, and the documentation build automatically generates a configuration reference page from the dataclass's AST fields and <code>#</code> comments.</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#1-inspect-what-is-already-registered">1. Inspect what is already registered</a></li><li><a href="#2-overriding-which-implementation-gets-picked">2. Overriding which implementation gets picked</a></li><li><a href="#3-adding-a-drop-in-implementation">3. Adding a drop-in implementation</a></li><li><a href="#4-binding-a-configuration-dataclass">4. Binding a configuration dataclass</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

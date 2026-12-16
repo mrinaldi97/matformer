@@ -1,0 +1,221 @@
+# Runs & Compare: multi-run dashboard, interactive plots, metrics table and config diff.
+
+[page]
+id = "runs"
+title = "Runs & Compare"
+on_open = ["runs"]
+actions = [
+  { type = "button", text = "+ Add plot…", variant = "primary", do = [ { handler = "runs_edit_panel" } ] },
+  { type = "button", text = "View…", variant = "ghost", do = [ { handler = "view_menu", keys = ["panels", "focus", "baseline", "wide_columns"] } ] },
+  { type = "button", text = "Export…", variant = "ghost", do = [ { handler = "runs_export" } ] },
+  { type = "button", text = "Refresh", variant = "ghost", do = [ { handler = "runs_refresh" } ] },
+]
+
+[source.runs]
+rpc = "runs.list"
+on_answer = "runs_loaded"
+
+[source.runrows]
+local = "runs.rows"
+
+[source.projects]
+local = "runs.projects"
+
+[source.statuses]
+local = "runs.statuses"
+
+[source.sweeps]
+local = "runs.sweeps"
+
+[source.metrics]
+local = "runs.metrics"
+
+[source.metrics_table]
+local = "runs.metrics_table"
+
+[source.panelrows]
+local = "runs.panels"
+
+[source.wide]
+local = "runs.wide"
+
+[source.marks]
+local = "runs.marks"
+
+[source.hparam_keys]
+local = "runs.hparam_keys"
+
+[source.hparam_group_keys]
+local = "runs.hparam_group_keys"
+
+[source.hparam_vals]
+local = "runs.hparam_vals"
+
+[source.hparam_filters]
+local = "runs.hparam_filters"
+
+[source.hparam_runs]
+local = "runs.hparam_runs"
+
+[source.hparam_summary]
+local = "runs.hparam_summary"
+
+[source.plot_state]
+var = "plot_state"
+
+[on.event.metric]
+do = [ { handler = "runs_metric" } ]
+
+[on.event.export_progress]
+do = [ { handler = "runs_export_progress" } ]
+
+# ── Top scope & filter bar ───────────────────────────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 6]] }
+children = [
+  { type = "label", text = "Project", layout = { pad = [[0, 4], 0] } },
+  { type = "combo", id = "project", values_source = "projects", value_column = "project", default = "all projects", width = 16, do = [ { handler = "runs_filter_changed" } ] },
+  { type = "label", text = "Sweep", layout = { pad = [[8, 4], 0] } },
+  { type = "combo", id = "sweep_filter", values_source = "sweeps", value_column = "sweep", default = "all sweeps", width = 16, do = [ { handler = "runs_filter_changed" } ] },
+  { type = "label", text = "Status", layout = { pad = [[8, 4], 0] } },
+  { type = "combo", id = "status_filter", values_source = "statuses", value_column = "status", default = "all", width = 10, do = [ { handler = "runs_filter_changed" } ] },
+  { type = "label", text = "Search", layout = { pad = [[8, 4], 0] } },
+  { type = "entry", id = "search", width = 22, filter_on = "runs_table", layout = { stretch = "x", grow = true } },
+  { type = "label", source = "marks", text = "{marks}", tone = "muted", layout = { pad = [[10, 0], 0] } },
+]
+
+# ── Main split: left sidebar + right workspace tabs ──────────────────────────────────────
+[[view]]
+type = "paned"
+orient = "horizontal"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "box", weight = 2, children = [
+    { type = "tabs", layout = { stretch = "both", grow = true }, children = [
+      { tab = "Runs", type = "box", children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+          { type = "button", text = "All", width = 4, variant = "ghost", do = [ { handler = "runs_all" } ] },
+          { type = "button", text = "None", width = 5, variant = "ghost", layout = { pad = [2, 0] }, do = [ { handler = "runs_none" } ] },
+          { type = "button", text = "Inspect", variant = "primary", right = true, from_table = "runs_table", do = [ { handler = "runs_inspect" } ] },
+        ] },
+        { type = "row", layout = { side = "bottom", stretch = "x", pad = [0, 2] }, children = [
+          { type = "check", id = "logy", text = "Log-Y" },
+          { type = "check", id = "xlink", text = "Link X", default = true, layout = { pad = [4, 0] } },
+          { type = "check", id = "hires", text = "Hi-res", layout = { pad = [4, 0] } },
+        ] },
+        { type = "row", layout = { side = "bottom", stretch = "x", pad = [0, 2] }, children = [
+          { type = "label", text = "X axis" },
+          { type = "combo", id = "xaxis", values = ["step", "epoch", "time"], width = 6, default = "step", do = [ { handler = "runs_apply_globals" } ] },
+          { type = "label", text = "Cols", layout = { pad = [[4, 2], 0] } },
+          { type = "spin", id = "cols", from = 1, to = 4, default = 2, width = 3, do = [ { handler = "runs_redraw" } ] },
+        ] },
+        { type = "row", layout = { side = "bottom", stretch = "x", pad = [0, 2] }, children = [
+          { type = "label", text = "Smooth" },
+          { type = "slider", id = "smooth", from = 0, to = 0.99, default = 0.0, length = 56, layout = { stretch = "x", grow = true, pad = [4, 0] }, do = [ { handler = "runs_apply_smooth" } ] },
+          { type = "button", text = "Clear", width = 5, variant = "ghost", do = [ { handler = "runs_clear_marks" } ] },
+        ] },
+        { type = "table", id = "runs_table", source = "runrows", columns = ["run", "status", "steps", "mark"], status_col = "status", height = 8, empty = "no runs", empty_filtered = "no runs match search", layout = { stretch = "both", grow = true, pad = [0, 2] }, filter_by = "{value.search}", on_click = { column = 0, do = [ { handler = "runs_toggle" } ] }, on_double = [ { handler = "runs_inspect" } ], on_select = [ { handler = "runs_config" } ], menu = [
+          { label = "Open in Run Inspector", do = [ { handler = "runs_inspect" } ] },
+          { label = "Tick / untick", do = [ { handler = "runs_toggle" } ] },
+          { sep = true },
+          { label = "Focus", do = [ { handler = "runs_focus" } ] },
+          { label = "Focus this sweep", do = [ { handler = "runs_focus_sweep" } ] },
+          { label = "Set as baseline", do = [ { handler = "runs_baseline" } ] },
+          { label = "Compare configs diff…", do = [ { handler = "runs_compare_configs" } ] },
+          { sep = true },
+          { label = "Export run…", do = [ { handler = "runs_export", single = true } ] },
+          { label = "Copy id", do = [ { copy = "{row.id}" } ] },
+          { sep = true },
+          { label = "Delete run…", do = [ { confirm = "Remove {row.run} from the run database?\nFiles on disk are untouched.", do = [ { rpc = "runs.delete", params = { run = "{row.id}" }, refresh = ["runs"] } ] } ] },
+        ] },
+      ] },
+      { tab = "Plots", type = "box", children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+          { type = "entry", id = "panel_filter", layout = { stretch = "x", grow = true, pad = [[0, 4], 0] }, filter_on = "panel_list" },
+          { type = "button", text = "+ Add", variant = "primary", do = [ { handler = "runs_edit_panel" } ] },
+        ] },
+        { type = "table", id = "panel_list", source = "panelrows", columns = ["show", "title", "kind"], height = 14, empty = "no plots", layout = { stretch = "both", grow = true }, filter_by = "{value.panel_filter}", on_click = { column = 0, do = [ { handler = "runs_toggle_panel" } ] }, on_double = [ { handler = "runs_edit_panel" } ] },
+        { type = "row", layout = { stretch = "x", pad = [0, [4, 0]] }, children = [
+          { type = "button", text = "Show all", variant = "ghost", do = [ { handler = "runs_show_all_panels" } ] },
+          { type = "button", text = "Hide all", variant = "ghost", layout = { pad = [3, 0] }, do = [ { handler = "runs_hide_all_panels" } ] },
+          { type = "button", text = "↑", width = 3, variant = "ghost", from_table = "panel_list", do = [ { handler = "runs_move_panel", delta = -1 } ] },
+          { type = "button", text = "↓", width = 3, variant = "ghost", from_table = "panel_list", do = [ { handler = "runs_move_panel", delta = 1 } ] },
+          { type = "button", text = "✕", width = 3, variant = "ghost", from_table = "panel_list", do = [ { handler = "runs_del_panel" } ] },
+        ] },
+      ] },
+      { tab = "Metrics", type = "box", children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+          { type = "entry", id = "metric_filter", layout = { stretch = "x", grow = true, pad = [[0, 4], 0] }, filter_on = "metric_list" },
+          { type = "button", text = "+ Plot", variant = "primary", from_table = "metric_list", do = [ { handler = "runs_plot_metric" } ] },
+        ] },
+        { type = "table", id = "metric_list", source = "metrics", columns = ["metric"], height = 16, empty = "tick runs to browse all metrics", layout = { stretch = "both", grow = true }, filter_by = "{value.metric_filter}", on_double = [ { handler = "runs_plot_metric" } ], menu = [
+          { label = "Plot this metric", do = [ { handler = "runs_plot_metric" } ] },
+          { label = "Copy metric name", do = [ { copy = "{row.metric}" } ] },
+        ] },
+      ] },
+    ] },
+  ] },
+  { type = "box", weight = 4, children = [
+    { type = "tabs", id = "runs_tabs", layout = { stretch = "both", grow = true }, children = [
+      { tab = "Plots", type = "box", children = [
+        { type = "plot_grid", id = "grid", source = "plot_state", default_cols = 2, layout = { stretch = "both", grow = true } },
+      ] },
+      { tab = "Metrics Table", type = "box", fetch = ["metrics_table"], children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+          { type = "label", text = "Filter", layout = { pad = [[0, 6], 0] } },
+          { type = "entry", id = "metrics_table_filter", filter_on = "metrics_table_view", layout = { stretch = "x", grow = true } },
+        ] },
+        { type = "table", id = "metrics_table_view", source = "metrics_table", columns = ["run", "metric", "last", "min", "max", "mean", "step", "count"], height = 16, empty = "tick one or more runs to compare metrics", layout = { stretch = "both", grow = true }, filter_by = "{value.metrics_table_filter}", on_double = [ { handler = "runs_plot_metric" } ], menu = [
+          { label = "Plot this metric", do = [ { handler = "runs_plot_metric" } ] },
+          { label = "Copy row", do = [ { copy_row = true } ] },
+        ] },
+      ] },
+      { tab = "Runs & Configs", type = "box", fetch = ["wide"], children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+          { type = "label", text = "Filter", layout = { pad = [[0, 6], 0] } },
+          { type = "entry", id = "wide_filter", filter_on = "wide", layout = { stretch = "x", grow = true } },
+          { type = "button", text = "Columns…", variant = "ghost", right = true, layout = { pad = [4, 0] }, do = [ { handler = "choose_columns", available = "wide_columns_available", current = "wide_columns" } ] },
+          { type = "button", text = "Compare configs diff…", variant = "primary", right = true, layout = { pad = [4, 0] }, from_table = "wide", do = [ { handler = "runs_compare_configs", ask = true } ] },
+        ] },
+        { type = "table", id = "wide", source = "wide", columns = "{wide_columns}", status_col = "status", height = 16, empty = "no runs in scope", layout = { stretch = "both", grow = true }, filter_by = "{value.wide_filter}", on_double = [ { handler = "runs_inspect" } ], menu = [
+          { label = "Open in Run Inspector", do = [ { handler = "runs_inspect" } ] },
+          { label = "Focus this sweep", do = [ { handler = "runs_focus_sweep" } ] },
+          { label = "Compare configs diff…", do = [ { handler = "runs_compare_configs" } ] },
+          { label = "Set as baseline", do = [ { handler = "runs_baseline" } ] },
+          { sep = true },
+          { label = "Copy run id", do = [ { copy = "{row.id}" } ] },
+          { label = "Copy row", do = [ { copy_row = true } ] },
+        ] },
+      ] },
+      { tab = "Hyperparameter Explorer", type = "box", shown = [ { handler = "runs_hparam_open" } ], children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [2, 4]] }, children = [
+          { type = "label", text = "Param", layout = { pad = [[0, 4], 0] } },
+          { type = "combo", id = "hparam_key", searchable = true, readonly = false, values_source = "hparam_keys", value_column = "key", width = 26, do = [ { handler = "runs_hparam_key_changed" } ] },
+          { type = "label", text = "Value", layout = { pad = [[8, 4], 0] } },
+          { type = "combo", id = "hparam_val", searchable = true, readonly = false, values_source = "hparam_vals", value_column = "value", width = 18 },
+          { type = "button", text = "+ Add filter", variant = "primary", layout = { pad = [[6, 2], 0] }, do = [ { handler = "runs_hparam_add" } ] },
+          { type = "button", text = "Clear", variant = "ghost", layout = { pad = [2, 0] }, do = [ { handler = "runs_hparam_clear" } ] },
+          { type = "label", text = "Group by", layout = { pad = [[10, 4], 0] } },
+          { type = "combo", id = "hparam_group", searchable = true, readonly = false, values_source = "hparam_group_keys", value_column = "key", default = "(none)", width = 20, do = [ { handler = "runs_hparam_query" } ] },
+        ] },
+        { type = "table", id = "hparam_filters_table", source = "hparam_filters", columns = ["key", "value"], height = 3, empty = "No filters active — pick a parameter and click + Add filter", layout = { stretch = "x", pad = [0, [0, 4]] }, on_double = [ { handler = "runs_hparam_remove" } ], menu = [
+          { label = "Remove filter", do = [ { handler = "runs_hparam_remove" } ] },
+        ] },
+        { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+          { type = "label", source = "hparam_summary", text = "{hparam_summary}", tone = "muted" },
+          { type = "button", text = "Plot matching runs", variant = "primary", right = true, layout = { pad = [[6, 0], 0] }, do = [ { handler = "runs_hparam_plot" } ] },
+          { type = "button", text = "Compare group", variant = "ghost", right = true, layout = { pad = [4, 0] }, from_table = "hparam_runs_table", do = [ { handler = "runs_hparam_compare_group" } ] },
+          { type = "button", text = "Remove filter", variant = "ghost", right = true, layout = { pad = [4, 0] }, from_table = "hparam_filters_table", do = [ { handler = "runs_hparam_remove" } ] },
+        ] },
+        { type = "table", id = "hparam_runs_table", source = "hparam_runs", columns = ["run", "project", "status", "steps", "group", "started"], status_col = "status", height = 14, empty = "No runs match the active filters", layout = { stretch = "both", grow = true }, on_double = [ { handler = "runs_inspect" } ], menu = [
+          { label = "Open in Run Inspector", do = [ { handler = "runs_inspect" } ] },
+          { label = "Compare group in Plots", do = [ { handler = "runs_hparam_compare_group" } ] },
+          { label = "Tick / untick", do = [ { handler = "runs_toggle" } ] },
+          { sep = true },
+          { label = "Copy id", do = [ { copy = "{row.id}" } ] },
+        ] },
+      ] },
+    ] },
+  ] },
+]

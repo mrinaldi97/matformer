@@ -1,0 +1,490 @@
+# Activations: inspect activation stores, on-demand summaries, and interactive 2D/3D embeddings.
+
+[page]
+id = "activations"
+title = "Activations"
+subtitle = "interactive 2D/3D embedding explorer, distributions and sequences"
+
+[source.banks]
+local = "store.banks"
+
+[source.state]
+rpc = "store.state"
+on_answer = "store_state"
+
+[source.summary]
+rpc = "store.summary"
+params = { address = "{value.address}", start = "{value.start:int}", limit = "{value.limit:int}" }
+when = { field = "value.address", truthy = true }
+on_answer = "summary_rows"
+
+[source.histogram]
+rpc = "store.histogram"
+params = { address = "{value.address}", start = "{value.start:int}", limit = "{value.limit:int}", bins = 50, mode = "{value.dist_mode|values}" }
+when = { field = "value.address", truthy = true }
+on_answer = "plot_answer"
+
+[source.sequences]
+at = "rows"
+rpc = "store.sequences"
+params = { start = "{value.start:int}", limit = "{value.limit:int}" }
+when = { field = "state.stores", truthy = true }
+
+# ── Store bar ─────────────────────────────────────────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "label", text = "Store" },
+  { type = "pathentry", id = "store_filename", exts = [".lmdb", ".duckdb", ".db"], title = "Choose an activation store", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] } },
+  { type = "label", text = "Backend", layout = { side = "left", pad = [[6, 0], 0] } },
+  { type = "combo", id = "store_backend", values = ["lmdb", "duckdb"], width = 8, default = "lmdb", layout = { pad = [3, 0] } },
+  { type = "label", text = "Databank" },
+  { type = "combo", id = "store_databank", searchable = true, readonly = false, values_source = "banks", value_column = "databank", default = "", width = 18, layout = { pad = [3, 0] }, do = [{ handler = "store_publish" }, { rpc = "store.switch", params = { databank = "{store.databank}", rewind = true }, refresh = ["state", "sequences"] }] },
+  { type = "button", text = "Open", variant = "primary", layout = { pad = [3, 0] }, do = [ { handler = "store_open" } ] },
+  { type = "button", text = "Refresh", variant = "ghost", layout = { pad = [2, 0] }, do = [ { handler = "store_refresh" } ] },
+]
+
+# ── Primary Workbench Bar: Prev/Next Address, Plot, Summary & Hierarchical Menus ─────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "label", text = "Address:" },
+  { type = "button", text = "<", width = 3, variant = "ghost", tip = "Previous address", layout = { pad = [[4, 1], 0] }, do = [{ handler = "store_step_address", delta = -1 }] },
+  { type = "combo", id = "address", searchable = true, width = 12, layout = { side = "left", stretch = "x", grow = true, pad = [2, 0] } },
+  { type = "button", text = ">", width = 3, variant = "ghost", tip = "Next address", layout = { pad = [[1, 4], 0] }, do = [{ handler = "store_step_address", delta = 1 }] },
+  { type = "combo", id = "viz_method", values = ["pca", "umap", "tsne"], default = "pca", width = 6, layout = { pad = [[2, 2], 0] } },
+  { type = "combo", id = "viz_dims", values = ["2D", "3D"], default = "2D", width = 4, layout = { pad = [2, 0] } },
+  { type = "button", text = "Plot", variant = "primary", layout = { pad = [2, 0] }, do = [{ handler = "store_reduce" }] },
+  { type = "button", text = "Summary", variant = "ghost", layout = { pad = [1, 0] }, do = [{ refresh = ["summary"] }] },
+  { type = "menubutton", text = "Tools ▾", variant = "ghost", layout = { pad = [1, 0] }, items = [
+    { label = "Pooling ▸", items = [
+      { label = "Mean (default)", do = [{ handler = "store_set_reduce_params", answers = { pool = "mean" } }] },
+      { label = "Last token", do = [{ handler = "store_set_reduce_params", answers = { pool = "last" } }] },
+      { label = "First token", do = [{ handler = "store_set_reduce_params", answers = { pool = "first" } }] },
+      { label = "Max across tokens", do = [{ handler = "store_set_reduce_params", answers = { pool = "max" } }] },
+      { label = "Min across tokens", do = [{ handler = "store_set_reduce_params", answers = { pool = "min" } }] },
+      { label = "Max-norm token", do = [{ handler = "store_set_reduce_params", answers = { pool = "norm_max" } }] },
+      { sep = true },
+      { label = "Custom pooling (token:idx / match:word)…", do = [{ dialog = "reduce_params" }] },
+    ] },
+    { label = "Reductions ▸", items = [
+      { label = "Reduction parameters…", do = [{ dialog = "reduce_params" }] },
+      { label = "Save reduction…", do = [{ dialog = "save_reduction" }] },
+      { label = "Load reduction…", do = [{ dialog = "load_reduction" }] },
+      { sep = true },
+      { label = "Batch projections (cartesian job)…", do = [{ dialog = "batch_project" }] },
+    ] },
+    { label = "Selection & Centroids ▸", items = [
+      { label = "Compute centroid (plot / export / steer)…", do = [{ dialog = "centroid" }] },
+      { label = "Register selection as manual cluster…", do = [{ handler = "cluster_register_manual" }] },
+      { label = "Export selected documents…", do = [{ dialog = "export_selection" }] },
+    ] },
+    { sep = true },
+    { label = "Store & Vectors ▸", items = [
+      { label = "Manage Activation Store…", do = [{ handler = "store_open_manager" }] },
+      { label = "Pool store into vectors (job)…", do = [{ dialog = "vectorize" }] },
+      { label = "Export activations JSON…", do = [{ dialog = "export_activations" }] },
+      { label = "Switch to Vectors & Steering", do = [{ nav = "steering" }] },
+    ] },
+  ] },
+  { type = "menubutton", text = "Analysis ▾", variant = "ghost", layout = { pad = [2, 0] }, items = [
+    { label = "Geometry & Intrinsic Dimensionality", do = [{ handler = "store_geometry" }] },
+    { label = "Linear Separability Probe -> Direction…", do = [{ dialog = "linear_probe" }] },
+    { label = "High-D Nearest Neighbors (selected point)", do = [{ handler = "store_highd_neighbors" }] },
+    { sep = true },
+    { label = "Find K-Means Clusters…", do = [{ dialog = "cluster_kmeans" }] },
+    { label = "Top-Activating Examples (tab)", do = [{ select_tab = { view = "act_tabs", index = 5 } }] },
+  ] },
+  { type = "menubutton", text = "Live ▾", variant = "ghost", layout = { pad = [2, 0] }, items = [
+    { label = "Project prompt(s)…", do = [{ dialog = "project_live_text" }] },
+    { label = "Project dataset…", do = [{ dialog = "project_live_dataset" }] },
+    { label = "Re-project kept live prompts", do = [{ handler = "live_reproject_all" }] },
+    { sep = true },
+    { label = "Neutral Reference PCA ▸", items = [
+      { label = "Fit neutral reference PCA basis…", do = [{ dialog = "fit_reference_basis" }] },
+      { label = "Open empty neutral reference canvas…", do = [{ dialog = "open_reference_basis" }] },
+    ] },
+    { sep = true },
+    { label = "Replay generation trajectory…", do = [{ dialog = "replay_trajectory" }] },
+    { label = "Export trajectory GIF…", do = [{ handler = "store_export_gif" }] },
+  ] },
+]
+
+# ── Main split: Left (Stores + Slice + On-Demand Summary) / Right (Explorer, Hist, Seqs) ──
+[[view]]
+type = "paned"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "box", weight = 2, children = [
+    { type = "head", text = "Stores", layout = { stretch = "x" } },
+    { type = "table", id = "stores_table", source = "state", at = "stores", columns = ["store", "path", "databank", "sequences"], height = 4, empty = "open a store file above or mount one in Inspector", layout = { stretch = "x" }, on_select = [{ rpc = "store.use", params = { store = "{row.store}" }, as = "state" }], menu = [
+      { label = "Use store", do = [{ rpc = "store.use", params = { store = "{row.store}" }, refresh = ["state"] }] },
+      { label = "Flush store", do = [{ rpc = "store.flush", params = { store = "{row.store}" }, toast = "store flushed", refresh = ["state"] }] },
+      { label = "Close store", do = [{ rpc = "store.forget", toast = true, refresh = ["state"] }] },
+      { sep = true },
+      { label = "Model config", do = [{ rpc = "store.config", params = { store = "{row.store}" }, window = "Store model config" }] },
+    ] },
+    { type = "row", layout = { stretch = "x", pad = [0, [6, 2]] }, children = [
+      { type = "label", text = "Start:", tone = "muted" },
+      { type = "entry", id = "start", default = "0", width = 4, layout = { pad = [2, 0] } },
+      { type = "label", text = "Limit:", tone = "muted", layout = { pad = [[4, 2], 0] } },
+      { type = "entry", id = "limit", default = "256", width = 5, layout = { pad = [2, 0] } },
+      { type = "label", text = "Max:", tone = "muted", layout = { pad = [[4, 2], 0] } },
+      { type = "entry", id = "viz_max_points", default = "2000", width = 5, layout = { pad = [2, 0] } },
+    ] },
+    { type = "head", text = "Summary", layout = { stretch = "x", pad = [0, [6, 2]] } },
+    { type = "table", id = "summary_table", columns = ["property", "value"], height = 12, empty = "Click 'Summary' above to calculate norms & quantiles.", layout = { stretch = "both", grow = true, pad = [0, 2] } },
+  ] },
+  { type = "tabs", id = "act_tabs", weight = 4, children = [
+    { type = "box", tab = "Scatter", children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+        { type = "label", text = "Color:", tone = "muted" },
+        { type = "combo", id = "viz_color_by", values = ["(none)"], default = "(none)", width = 8, readonly = false, layout = { pad = [3, 0] } },
+        { type = "label", text = "Text:", tone = "muted", layout = { pad = [[6, 2], 0] } },
+        { type = "entry", id = "viz_text_filter", width = 7, layout = { side = "left", stretch = "x", grow = true, pad = [2, 0] }, keys = "return", do = [{ handler = "store_reduce" }] },
+        { type = "label", text = "Label:", tone = "muted", layout = { pad = [[6, 2], 0] } },
+        { type = "entry", id = "viz_label_filter", width = 6, layout = { pad = [2, 0] }, keys = "return", do = [{ handler = "store_reduce" }] },
+        { type = "check", id = "viz_group_avg", text = "Group avg", default = false, layout = { pad = [4, 0] } },
+        { type = "check", id = "viz_live", text = "Live", default = false, layout = { pad = [4, 0] } },
+      ] },
+      { type = "interactive_plot", id = "scatter_plot", height = 340, layout = { stretch = "both", grow = true }, on_point_click = [{ handler = "store_point_clicked" }], on_coord_click = [{ handler = "store_coord_clicked" }], on_region_select = [{ handler = "store_region_selected" }], on_export_gif = [{ handler = "store_export_gif" }], on_detach = [{ handler = "store_detach_plot" }], menu = [
+        { label = "Export selected documents…", do = [{ dialog = "export_selection" }] },
+        { label = "Register selection as manual cluster…", do = [{ handler = "cluster_register_manual" }] },
+        { label = "Compute centroid (plot / steer)…", do = [{ dialog = "centroid" }] },
+        { sep = true },
+        { label = "High-D nearest neighbors", do = [{ handler = "store_highd_neighbors" }] },
+        { label = "Embedding geometry stats", do = [{ handler = "store_geometry" }] },
+        { sep = true },
+        { label = "Clear selection", do = [{ handler = "store_scatter_clear_sel" }] },
+        { label = "Reset view", do = [{ handler = "store_scatter_reset" }] },
+      ] },
+    ] },
+    { type = "box", tab = "Dist", children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+        { type = "label", text = "Metric:", tone = "muted" },
+        { type = "combo", id = "dist_mode", values = ["values", "l2_norm", "cosine_mean", "sparsity"], default = "values", width = 14, layout = { pad = [4, 0] }, do = [{ refresh = ["histogram"] }] },
+        { type = "button", text = "Compute Histogram", variant = "primary", layout = { pad = [4, 0] }, do = [{ refresh = ["histogram"] }] },
+      ] },
+      { type = "label", id = "dist_desc", text = "Choose a metric (values, L2 norm, cosine-to-mean, or sparsity) and click Compute Histogram.", tone = "muted", layout = { stretch = "x", pad = [0, [0, 4]] } },
+      { type = "interactive_plot", id = "dist_plot", height = 340, layout = { stretch = "both", grow = true } },
+    ] },
+    { type = "box", tab = "Sequences", fetch = ["sequences"], children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+        { type = "label", text = "Filter:" },
+        { type = "entry", id = "seq_filter", filter_on = "sequences_table", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] } },
+        { type = "menubutton", text = "Highlight ▾", variant = "ghost", layout = { pad = [2, 0] }, items = [
+          { label = "Single highlight color (selected rows)", do = [{ handler = "store_highlight_group", scheme = "single" }] },
+          { label = "Color by original label (N colors)", do = [{ handler = "store_highlight_group", scheme = "by_label" }] },
+          { sep = true },
+          { label = "Register selected as manual cluster…", do = [{ handler = "cluster_register_manual" }] },
+          { label = "Export selected documents…", do = [{ dialog = "export_selection" }] },
+        ] },
+        { type = "button", text = "Reload", variant = "ghost", layout = { pad = [2, 0] }, do = [{ refresh = ["sequences"] }] },
+        { type = "button", text = "Detach", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "detach_sequences" }] },
+      ] },
+      { type = "table", id = "sequences_table", multi = true, source = "sequences", at = "rows", filter_by = "{value.seq_filter}", height = 14, empty = "no stored sequences", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "store_highlight_sequence" }], on_double = [{ rpc = "store.tensor", params = { address = "{value.address}", id = "{row.id}" }, window = "Tensor seq {row.id}" }], menu = [
+        { label = "Highlight on scatter plot", do = [{ handler = "store_highlight_sequence" }] },
+        { label = "Highlight selected group (1 color)", do = [{ handler = "store_highlight_group", scheme = "single" }] },
+        { label = "Highlight selected group (by label)", do = [{ handler = "store_highlight_group", scheme = "by_label" }] },
+        { label = "Register selected as manual cluster…", do = [{ handler = "cluster_register_manual" }] },
+        { sep = true },
+        { label = "High-D nearest neighbors", do = [{ handler = "store_highd_neighbors" }] },
+        { label = "Inspect tensor slice", do = [{ rpc = "store.tensor", params = { address = "{value.address}", id = "{row.id}" }, window = "Tensor seq {row.id}" }] },
+        { label = "Copy sequence id", do = [{ copy = "{row.id}" }] },
+      ] },
+    ] },
+    { type = "box", tab = "Clusters", children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+        { type = "combo", id = "cluster_catalog_pick", width = 22, layout = { side = "left", stretch = "x", grow = true, pad = [[0, 4], 0] }, do = [{ handler = "cluster_load_catalog" }] },
+        { type = "button", text = "Find K-Means…", variant = "primary", layout = { pad = [2, 0] }, do = [{ dialog = "cluster_kmeans" }] },
+        { type = "button", text = "+ Manual", variant = "ghost", layout = { pad = [2, 0] }, tip = "Register scatter/sequence selection as a manual cluster", do = [{ handler = "cluster_register_manual" }] },
+        { type = "menubutton", text = "Catalog ▾", variant = "ghost", layout = { pad = [2, 0] }, items = [
+          { label = "Refresh catalogs", do = [{ handler = "cluster_refresh" }] },
+          { sep = true },
+          { label = "Export with examples (for LLM annotation)…", do = [{ dialog = "cluster_export" }] },
+          { label = "Import annotated labels…", do = [{ dialog = "cluster_import" }] },
+        ] },
+      ] },
+      { type = "label", id = "cluster_uuid_lbl", text = "Run K-Means or register a manual selection to create a UUID-aligned cluster catalog.", tone = "muted", layout = { stretch = "x", pad = [0, [0, 3]] } },
+      { type = "table", id = "clusters_table", columns = ["id", "label", "source", "size"], height = 14, empty = "no clusters yet", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "cluster_highlight" }], on_double = [{ handler = "cluster_rename" }], menu = [
+        { label = "Highlight cluster on scatter", do = [{ handler = "cluster_highlight" }] },
+        { label = "Edit / rename label…", do = [{ handler = "cluster_rename" }] },
+        { sep = true },
+        { label = "Export catalog with examples…", do = [{ dialog = "cluster_export" }] },
+        { label = "Import annotated labels…", do = [{ dialog = "cluster_import" }] },
+        { sep = true },
+        { label = "Delete cluster", do = [{ handler = "cluster_delete" }] },
+      ] },
+    ] },
+    { type = "box", tab = "Live", children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+        { type = "entry", id = "live_prompt_entry", width = 26, layout = { side = "left", stretch = "x", grow = true, pad = [[0, 4], 0] }, keys = "return", do = [{ handler = "live_add_prompt" }] },
+        { type = "button", text = "+ Project & Keep", variant = "primary", layout = { pad = [2, 0] }, do = [{ handler = "live_add_prompt" }] },
+        { type = "button", text = "Re-project all", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "live_reproject_all" }] },
+        { type = "button", text = "Clear", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "live_clear_all" }] },
+      ] },
+      { type = "label", text = "Kept live prompts stay persisted here and re-project automatically when you switch socket address.", tone = "muted", layout = { stretch = "x", pad = [0, [0, 3]] } },
+      { type = "table", id = "live_table", columns = ["prompt", "pooling", "coords"], height = 14, empty = "add prompts above to project & persist across address switches", layout = { stretch = "both", grow = true }, tracks = true, menu = [
+        { label = "Re-project all onto current address", do = [{ handler = "live_reproject_all" }] },
+        { label = "Remove prompt", do = [{ handler = "live_remove_selected" }] },
+        { label = "Copy prompt", do = [{ copy = "{row.prompt}" }] },
+      ] },
+    ] },
+    { type = "box", tab = "Top Act.", children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+        { type = "combo", id = "topact_kind", values = ["channel", "sae_latent", "vector", "direction"], default = "channel", width = 10, layout = { pad = [[0, 3], 0] } },
+        { type = "entry", id = "topact_target", default = "0", width = 14, layout = { side = "left", stretch = "x", grow = true, pad = [2, 0] }, keys = "return", do = [{ handler = "store_top_activating" }] },
+        { type = "combo", id = "topact_mode", values = ["max", "mean", "abs_max", "last"], default = "max", width = 8, layout = { pad = [2, 0] } },
+        { type = "entry", id = "topact_k", default = "20", width = 4, layout = { pad = [2, 0] } },
+        { type = "button", text = "Find Top", variant = "primary", layout = { pad = [3, 0] }, do = [{ handler = "store_top_activating" }] },
+        { type = "button", text = "Export…", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "topact_export" }] },
+      ] },
+      { type = "paned", orient = "vertical", layout = { stretch = "both", grow = true }, children = [
+        { type = "table", id = "topact_table", columns = ["rank", "id", "score", "mean_score", "peak_token", "label", "text"], height = 9, weight = 3, empty = "Enter a channel index, SAE latent, vector name, or JSON direction and click Find Top.", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "topact_select_row" }] },
+        { type = "console", id = "topact_detail", rows = 5, weight = 2, layout = { stretch = "both", grow = true, pad = [0, [4, 0]] } },
+      ] },
+    ] },
+  ] },
+]
+
+[on]
+open = [{ handler = "store_publish" }, { refresh = ["state"] }]
+server = [{ handler = "store_publish" }, { refresh = ["state"] }]
+
+[dialog.reduce_params]
+title = "Dimensionality reduction parameters"
+accept = "Apply & Recompute"
+min_width = 500
+fields = [
+  { name = "pool", label = "Sequence pooling", kind = "choice", editable = true, default = "mean", options = ["mean", "last", "first", "max", "min", "sum", "norm_max", "token:0", "token:-1", "tokens:0,1", "match:"], doc = "Built-in or custom: token:<idx>, tokens:<i,j>, or match:<substr>." },
+  { name = "perplexity", label = "t-SNE perplexity", kind = "float", default = 30.0 },
+  { name = "n_neighbors", label = "UMAP n_neighbors", kind = "int", default = 15 },
+  { name = "min_dist", label = "UMAP min_dist", kind = "float", default = 0.1 },
+  { name = "metric", label = "Distance metric", kind = "choice", default = "euclidean", options = ["euclidean", "cosine", "manhattan"] },
+  { name = "normalize", label = "L2 normalize vectors", kind = "bool", default = false },
+  { name = "seed", label = "Random seed", kind = "int", default = 42 },
+  { name = "as_job", label = "Always run as background job (abortable)", kind = "bool", default = false },
+]
+do = [{ handler = "store_set_reduce_params" }]
+
+[dialog.project_live_text]
+title = "Project live prompt(s) onto frozen space"
+accept = "Project prompts"
+min_width = 560
+fields = [
+  { name = "texts", label = "Prompt texts (one per line)", kind = "textarea", rows = 5, doc = "Each prompt is projected as a distinct black cross without recomputing store statistics." },
+  { name = "pooling", label = "Token pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
+  { name = "socket", label = "Socket override (optional)", kind = "text", default = "{value.address}" },
+]
+require = ["texts"]
+do = [{ handler = "store_project_live" }]
+
+[dialog.project_live_dataset]
+title = "Project dataset onto frozen space"
+accept = "Project dataset"
+min_width = 580
+fields = [
+  { name = "dataset_path", label = "Lazy dataset file", kind = "path", exts = [".jsonl", ".csv", ".json"] },
+  { name = "text_column", label = "Text column", kind = "text", default = "text" },
+  { name = "label_column", label = "Label column (optional)", kind = "text" },
+  { name = "aggregate_by_label", label = "Aggregate one cross per label", kind = "bool", default = false },
+  { name = "limit", label = "Sample limit", kind = "int", default = 64 },
+  { name = "pooling", label = "Token pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
+  { name = "socket", label = "Socket override (optional)", kind = "text", default = "{value.address}" },
+]
+require = ["dataset_path"]
+do = [{ handler = "store_project_live" }]
+
+[dialog.centroid]
+title = "Compute cluster / selection centroid"
+accept = "Compute"
+min_width = 520
+fields = [
+  { name = "label", label = "Label value (blank = selected region)", kind = "text" },
+  { name = "show_on_plot", label = "Show centroid marker on scatter plot", kind = "bool", default = true },
+  { name = "only_plot", label = "Only plot marker (skip vector actions dialog)", kind = "bool", default = false },
+  { name = "save_as", label = "Save centroid as vector name (optional)", kind = "text" },
+  { name = "vector_store", label = "Target vector store (optional)", kind = "path", exts = [".lmdb"] },
+]
+do = [{ handler = "store_centroid" }]
+
+[dialog.export_selection]
+title = "Export selected documents"
+accept = "Export"
+min_width = 540
+fields = [
+  { name = "destination", label = "Destination", kind = "choice", default = "textarea", options = ["textarea", "local", "remote"], doc = "Textarea opens immediately for copy/paste; local saves on this computer; remote saves on server." },
+  { name = "output_path", label = "Server output path (if remote)", kind = "path" },
+  { name = "format", label = "Format", kind = "choice", default = "jsonl", options = ["jsonl", "csv"] },
+  { name = "assign_label", label = "Assign new label (optional)", kind = "text", doc = "Tag exported rows with a cluster label for downstream datasets." },
+  { name = "label_column", label = "Label column name", kind = "text", default = "label" },
+]
+do = [{ handler = "store_export_selection" }]
+
+[dialog.cluster_kmeans]
+title = "Find Clusters (K-Means)"
+accept = "Run clustering"
+min_width = 500
+fields = [
+  { name = "n_clusters", label = "Number of clusters (K)", kind = "int", default = 5 },
+  { name = "space", label = "Feature space", kind = "choice", default = "vectors", options = ["vectors", "coords"], doc = "vectors = original high-D model activations; coords = 2D/3D reduced coordinates." },
+  { name = "metric", label = "Distance metric", kind = "choice", default = "euclidean", options = ["euclidean", "cosine"] },
+  { name = "init", label = "Initialization", kind = "choice", default = "k-means++", options = ["k-means++", "random"] },
+  { name = "n_init", label = "Restarts (n_init)", kind = "int", default = 10 },
+  { name = "max_iter", label = "Max iterations", kind = "int", default = 300 },
+  { name = "random_state", label = "Random seed", kind = "int", default = 42 },
+]
+do = [{ handler = "cluster_run" }]
+
+[dialog.cluster_export]
+title = "Export Clusters with Examples"
+accept = "Export"
+min_width = 520
+fields = [
+  { name = "max_examples", label = "Examples per cluster (0 = all)", kind = "int", default = 10 },
+  { name = "format", label = "Format", kind = "choice", default = "json", options = ["json", "jsonl", "csv"] },
+  { name = "destination", label = "Destination", kind = "choice", default = "textarea", options = ["textarea", "local", "remote"] },
+  { name = "remote_path", label = "Server path (if remote)", kind = "text" },
+]
+do = [{ handler = "cluster_export" }]
+
+[dialog.cluster_import]
+title = "Import Annotated Cluster Labels"
+accept = "Import labels"
+min_width = 560
+fields = [
+  { name = "format", label = "Format", kind = "choice", default = "json", options = ["json", "jsonl", "csv"] },
+  { name = "path", label = "Annotated file path (optional)", kind = "path", exts = [".json", ".jsonl", ".csv"] },
+  { name = "content", label = "Or paste annotated JSON / CSV", kind = "textarea", rows = 6 },
+  { name = "strict_uuid", label = "Reject if catalog UUID does not match", kind = "bool", default = false },
+]
+do = [{ handler = "cluster_import" }]
+
+[dialog.linear_probe]
+title = "Linear Separability Probe (High-D)"
+accept = "Fit probe"
+min_width = 520
+fields = [
+  { name = "pos_label", label = "Positive label", kind = "text", doc = "Target class value in the current color-by column." },
+  { name = "neg_label", label = "Negative label (blank = rest)", kind = "text" },
+  { name = "reg", label = "L2 regularization", kind = "float", default = 1.0 },
+  { name = "save_vector_name", label = "Save direction as vector (optional)", kind = "text" },
+  { name = "vector_store", label = "Vector store path (optional)", kind = "path", exts = [".lmdb"] },
+]
+require = ["pos_label"]
+do = [{ handler = "store_linear_probe" }]
+
+[dialog.batch_project]
+title = "Batch Projections Job (Cartesian Product)"
+accept = "Queue batch job"
+min_width = 580
+fields = [
+  { name = "addresses", label = "Addresses (comma-separated, blank = all)", kind = "text", default = "{value.address}" },
+  { name = "methods", label = "Methods (comma-separated)", kind = "text", default = "pca, umap" },
+  { name = "dims", label = "Dimensions (comma-separated)", kind = "text", default = "2, 3" },
+  { name = "poolings", label = "Poolings (comma-separated)", kind = "text", default = "mean, last" },
+  { name = "output_dir", label = "Output directory on server", kind = "path" },
+  { name = "export_mode", label = "Export", kind = "choice", default = "both", options = ["both", "images", "data"] },
+  { name = "fmt", label = "Image format", kind = "choice", default = "png", options = ["png", "svg", "pdf"] },
+  { name = "dpi", label = "Image DPI", kind = "int", default = 200 },
+  { name = "width_cm", label = "Width (cm)", kind = "float", default = 19.0 },
+  { name = "height_cm", label = "Height (cm)", kind = "float", default = 11.5 },
+  { name = "color_by", label = "Color by column (optional)", kind = "text" },
+  { name = "normalize", label = "L2 normalize vectors", kind = "bool", default = false },
+]
+require = ["output_dir"]
+do = [{ handler = "store_batch_project" }]
+
+[dialog.fit_reference_basis]
+title = "Fit Neutral Reference PCA Basis"
+accept = "Fit & Save"
+min_width = 560
+fields = [
+  { name = "name", label = "Basis name", kind = "text", default = "neutral_pca" },
+  { name = "address", label = "Socket address", kind = "text", default = "{value.address}" },
+  { name = "pooling", label = "Pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
+  { name = "n_components", label = "Dimensions", kind = "choice", default = "2D", options = ["2D", "3D"] },
+  { name = "texts", label = "Reference prompts (blank = use open ActivationStore)", kind = "textarea", rows = 4 },
+  { name = "dataset_desc", label = "Description / dataset note", kind = "text" },
+  { name = "normalize", label = "L2 normalize before centering", kind = "bool", default = false },
+  { name = "open_now", label = "Open empty neutral canvas immediately", kind = "bool", default = true },
+]
+require = ["name"]
+do = [{ handler = "store_fit_reference_basis" }]
+
+[dialog.open_reference_basis]
+title = "Open Neutral Reference PCA Canvas"
+accept = "Open canvas"
+min_width = 520
+fetch = [ { rpc = "store.list_reference_bases", at = "bases", value_key = "basis_id", into_field = "basis_id" } ]
+fields = [
+  { name = "basis_id", label = "Saved reference basis", kind = "choice", editable = true },
+  { name = "show_cloud", label = "Show faint reference dataset cloud", kind = "bool", default = false },
+]
+require = ["basis_id"]
+do = [{ handler = "store_open_reference_basis" }]
+
+[dialog.save_reduction]
+title = "Save computed reduction on server"
+accept = "Save"
+min_width = 480
+fields = [
+  { name = "name", label = "Name", kind = "text", default = "reduction" },
+  { name = "path", label = "Custom file path (optional)", kind = "path" },
+]
+do = [{ handler = "store_save_reduction" }]
+
+[dialog.load_reduction]
+title = "Load saved reduction"
+accept = "Load"
+min_width = 480
+fields = [
+  { name = "path", label = "Saved reduction file", kind = "path", exts = [".pt", ".pkl", ".json"] },
+]
+require = ["path"]
+do = [{ handler = "store_load_reduction" }]
+
+[dialog.replay_trajectory]
+title = "Replay generation trajectory"
+accept = "Load trajectory"
+min_width = 480
+fields = [
+  { name = "generation_id", label = "Generation ID (blank = latest live)", kind = "text" },
+]
+do = [{ handler = "store_replay_trajectory" }]
+
+[dialog.vectorize]
+title = "Pool activation store into vectors (background job)"
+accept = "Queue pooling job"
+min_width = 640
+explicit = true
+fields = [
+  { name = "source_file", label = "Source activation store", kind = "path", default = "{store.filename}" },
+  { name = "source_backend", label = "Source backend", kind = "choice", default = "{store.backend|lmdb}", options = ["lmdb", "duckdb"] },
+  { name = "source_databank", label = "Source databank", kind = "text", default = "{store.databank|activations}" },
+  { name = "target_file", label = "Target vector store", kind = "path" },
+  { name = "target_databank", label = "Target databank", kind = "text", default = "vectors" },
+  { name = "kind", label = "Vector kind", kind = "choice", default = "embedding", options = ["embedding", "prototype", "steering", "probe", "vector"] },
+  { name = "pool", label = "Pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max", "in_context"] },
+  { name = "pooling_column", label = "In-context target column (if in_context)", kind = "text" },
+  { name = "lemma_column", label = "Lemma / group column (optional)", kind = "text" },
+  { name = "label_key", label = "Metadata label key", kind = "text", default = "label" },
+  { name = "name_prefix", label = "Name prefix", kind = "text", default = "act" },
+]
+require = [ "source_file", "target_file" ]
+do = [ { rpc = "collect.vectorize", params = { store = { filename = "{answers.source_file}", backend = "{answers.source_backend}", databank = "{answers.source_databank}" }, vectorize = { filename = "{answers.target_file}", backend = "lmdb", databank = "{answers.target_databank}", kind = "{answers.kind}", pool = "{answers.pool}", pooling_column = "{answers.pooling_column}", lemma_column = "{answers.lemma_column}", name_prefix = "{answers.name_prefix}" }, label_key = "{answers.label_key}", as_job = true }, toast = true } ]
+
+[dialog.export_activations]
+title = "Export activations to JSON"
+accept = "Export"
+min_width = 560
+explicit = true
+fields = [
+  { name = "path", label = "Output JSON path", kind = "path" },
+  { name = "pool", label = "Sequence pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
+  { name = "limit", label = "Sequence limit", kind = "int", default = 256 },
+]
+require = ["path"]
+do = [ { rpc = "store.export", params = { address = "{value.address}", path = "{answers.path}", start = "{value.start:int}", limit = "{answers.limit}", pool = "{answers.pool}" }, toast = "activations exported" } ]

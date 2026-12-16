@@ -1,0 +1,209 @@
+# Reusable target-rule selector shared across LoRA, future DoRA, and custom parametrizations.
+# Populates `parametrization.0.targets` (runs at priority 25 after the variant fragment creates `parametrization.0`).
+
+[[fields]]
+name = "param_target_mode"
+kind = "radio"
+label = "Target layers & components"
+default = "preset"
+required = true
+options = [
+  { value = "preset", label = "Quick preset", doc = "Standard sets of linear projections across all layers." },
+  { value = "builder", label = "Component & layer rules", doc = "Combine separate layer rules for attention, MLP, embeddings, and extra patterns." },
+  { value = "custom", label = "Custom patterns", doc = "Enter globs or layer-rule patterns directly." },
+]
+
+[[fields]]
+name = "param_target_preset"
+kind = "choice"
+label = "Target preset"
+default = "attn_qv"
+when = { field = "param_target_mode", is = "preset" }
+options = [
+  { value = "attn_qv", label = "Attention Q + V (*.q_proj, *.v_proj)" },
+  { value = "attn_all", label = "All Attention projections (Q, K, V, O)" },
+  { value = "mlp_all", label = "All MLP projections (gate, up, down)" },
+  { value = "all_linear", label = "All Attention + MLP linear layers" },
+]
+
+# -- Multi-rule component & layer builder --
+[[fields]]
+name = "param_attn_projs"
+kind = "multi"
+label = "Attention projections"
+default = ["q_proj", "v_proj"]
+doc = "Attention linear modules to adapt."
+when = { field = "param_target_mode", is = "builder" }
+options = ["q_proj", "k_proj", "v_proj", "o_proj", "qkv_proj"]
+
+[[fields]]
+name = "param_attn_layers"
+kind = "choice"
+label = "Attention layer rule"
+default = "all"
+when = { field = "param_target_mode", is = "builder" }
+options = [
+  { value = "all", label = "All layers" },
+  { value = "even", label = "Even layers (0, 2, 4, ...)" },
+  { value = "odd", label = "Odd layers (1, 3, 5, ...)" },
+  { value = "every_2", label = "Every 2nd layer" },
+  { value = "every_3", label = "Every 3rd layer" },
+  { value = "custom", label = "Custom layer spec..." },
+]
+
+[[fields]]
+name = "param_attn_layers_custom"
+kind = "text"
+label = "Attention custom layer spec"
+default = ""
+required = true
+doc = "Range, indices, or rule: e.g. 0-11, 4,8,12, even_start_4_end_20, every_4_offset_1."
+when = { all = [{ field = "param_target_mode", is = "builder" }, { field = "param_attn_layers", is = "custom" }] }
+
+[[fields]]
+name = "param_mlp_projs"
+kind = "multi"
+label = "MLP projections"
+default = []
+doc = "MLP linear modules to adapt (leave empty to skip MLP)."
+when = { field = "param_target_mode", is = "builder" }
+options = ["gate_proj", "up_proj", "down_proj"]
+
+[[fields]]
+name = "param_mlp_layers"
+kind = "choice"
+label = "MLP layer rule"
+default = "all"
+when = { field = "param_target_mode", is = "builder" }
+options = [
+  { value = "all", label = "All layers" },
+  { value = "even", label = "Even layers (0, 2, 4, ...)" },
+  { value = "odd", label = "Odd layers (1, 3, 5, ...)" },
+  { value = "every_2", label = "Every 2nd layer" },
+  { value = "every_3", label = "Every 3rd layer" },
+  { value = "custom", label = "Custom layer spec..." },
+]
+
+[[fields]]
+name = "param_mlp_layers_custom"
+kind = "text"
+label = "MLP custom layer spec"
+default = ""
+required = true
+doc = "Range, indices, or rule: e.g. 0-11, even_start_4_end_20, every_3_offset_1."
+when = { all = [{ field = "param_target_mode", is = "builder" }, { field = "param_mlp_layers", is = "custom" }] }
+
+[[fields]]
+name = "param_include_embed"
+kind = "bool"
+label = "Include token embeddings"
+default = false
+advanced = true
+when = { field = "param_target_mode", is = "builder" }
+
+[[fields]]
+name = "param_include_lm_head"
+kind = "bool"
+label = "Include LM head"
+default = false
+advanced = true
+when = { field = "param_target_mode", is = "builder" }
+
+[[fields]]
+name = "param_extra_targets"
+kind = "text"
+label = "Additional target patterns (optional)"
+default = ""
+doc = "Comma-separated extra patterns, e.g. *layers.0-3.*.o_proj, *layers.even.mlp.*."
+when = { field = "param_target_mode", is = "builder" }
+
+# -- Direct custom patterns mode --
+[[fields]]
+name = "param_custom_targets"
+kind = "textarea"
+label = "Target patterns"
+default = "*.q_proj, *.v_proj"
+required = true
+doc = "Comma- or newline-separated patterns (supports globs and layer rules like *layers.even.mlp.*, *layers.0-11.*.q_proj)."
+when = { field = "param_target_mode", is = "custom" }
+
+# -- Target assembly rules (priority 25) --
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "preset" }, { field = "param_target_preset", is = "attn_qv" }] }
+set = { "parametrization.0.targets" = ["*.q_proj", "*.v_proj"] }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "preset" }, { field = "param_target_preset", is = "attn_all" }] }
+set = { "parametrization.0.targets" = ["*.q_proj", "*.k_proj", "*.v_proj", "*.o_proj"] }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "preset" }, { field = "param_target_preset", is = "mlp_all" }] }
+set = { "parametrization.0.targets" = ["*.gate_proj", "*.up_proj", "*.down_proj"] }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "preset" }, { field = "param_target_preset", is = "all_linear" }] }
+set = { "parametrization.0.targets" = ["*.q_proj", "*.k_proj", "*.v_proj", "*.o_proj", "*.gate_proj", "*.up_proj", "*.down_proj"] }
+
+# Builder mode: normalize lists and compute layer prefixes
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }] }
+set_var = { _attn_list = "${param_attn_projs | list}", _mlp_list = "${param_mlp_projs | list}", _extra_t = "${param_extra_targets | list}", _attn_pfx = "*", _mlp_pfx = "*" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { not = { field = "param_attn_layers", in = ["all", "custom"] } }] }
+set_var = { _attn_pfx = "*layers.${param_attn_layers}.*" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { field = "param_attn_layers", is = "custom" }, { field = "param_attn_layers_custom", truthy = true }] }
+set_var = { _attn_pfx = "*layers.${param_attn_layers_custom | trim}.*" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { not = { field = "param_mlp_layers", in = ["all", "custom"] } }] }
+set_var = { _mlp_pfx = "*layers.${param_mlp_layers}.*" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { field = "param_mlp_layers", is = "custom" }, { field = "param_mlp_layers_custom", truthy = true }] }
+set_var = { _mlp_pfx = "*layers.${param_mlp_layers_custom | trim}.*" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { field = "_attn_list", truthy = true }] }
+for_each = "_attn_list"
+append = { path = "parametrization.0.targets", item = "${_attn_pfx}.${_item}" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { field = "_mlp_list", truthy = true }] }
+for_each = "_mlp_list"
+append = { path = "parametrization.0.targets", item = "${_mlp_pfx}.${_item}" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { field = "param_include_embed", truthy = true }] }
+append = { path = "parametrization.0.targets", item = "*embed_tokens*" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { field = "param_include_lm_head", truthy = true }] }
+append = { path = "parametrization.0.targets", item = "*lm_head*" }
+
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "builder" }, { field = "_extra_t", truthy = true }] }
+for_each = "_extra_t"
+append = { path = "parametrization.0.targets", item = "${_item}" }
+
+# Custom patterns mode
+[[config_rules]]
+priority = 25
+when = { all = [{ field = "parametrization.0", exists = true }, { not = { field = "parametrization.0.path", truthy = true } }, { field = "param_target_mode", is = "custom" }] }
+set = { "parametrization.0.targets" = "${param_custom_targets | list}" }

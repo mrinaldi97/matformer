@@ -1,0 +1,90 @@
+| File | LOC | Tag | Classes | Annotation |
+|---|---:|---|---|---|
+| `__init__.py` | 1 | [L] | — |  |
+| `commands/__init__.py` | 34 | [L] | — |  |
+| `commands/base.py` | 896 | [H] | `NamespaceShell`, `RemoteCommands`, `CommandContext`, `ServerControls`, `_CommandParser`, `MatformerCommands` | Unified command & RPC abstraction for Matformer. |
+| `commands/checkpoints.py` | 253 | [M] | `CheckpointCommands` | Unified `checkpoints` RPC CommandSet over CheckpointDirectoryManager and holders. |
+| `commands/command_utils.py` | 237 | [M] | — | Shared non-trivial infrastructure helpers for MatformerCommands modules. |
+| `commands/config.py` | 334 | [M] | `ConfigCommands` | Structured config access, built on the framework itself: |
+| `commands/data.py` | 488 | [M] | `DataCommands` | Core data commands for lazy and generative datasets plus shared formatting helpers. |
+| `commands/fs.py` | 474 | [M] | `FsCommands`, `FavCommands` | Real filesystem commands, jailed to the roots declared in server.ini (a datasets folder, the |
+| `commands/jobs.py` | 81 | [L] | `JobsCommands` | Job queue RPC commands over matformer.interface.server.jobs. |
+| `commands/mdat.py` | 766 | [H] | `MDatCommands` | UI-agnostic MDat command facade and queued execution runner. |
+| `commands/model.py` | 74 | [L] | `ModelCommands` | Thin command facade over the process's loaded TaskSession model. |
+| `commands/parametrizations.py` | 151 | [L] | `ParametrizationCommands` | Weight-space parametrizations (LoRA, adapters, hooks) as a thin command group. |
+| `commands/plugins.py` | 534 | [H] | `PluginCommands`, `ParamCommands`, `SteerCommands` | Plugins and weight-space interventions, as command groups. |
+| `commands/preferences.py` | 109 | [L] | `PreferencesCommands` | Machine-local Matformer preferences commands. |
+| `commands/runs.py` | 541 | [H] | `RunsCommands`, `ProjectsCommands`, `CatalogCommands`, `Tailer` | Runs served from the SQLite run database. |
+| `commands/sae.py` | 69 | [L] | `SAECommands` | Live Sparse Autoencoder feature inspection and clamping commands. |
+| `commands/slurm.py` | 180 | [L] | `SlurmCommands` | SLURM cluster, queue and job lifecycle commands. |
+| `commands/sysinfo.py` | 172 | [L] | `SysCommands`, `RegCommands` | Machine status and framework registry introspection commands. |
+| `commands/tasks.py` | 523 | [H] | `ServerTaskHost`, `TaskCommands` | TaskCommands: one loaded model, driven from the CLI, the GUI, or a script. |
+| `commands/tokenizer.py` | 58 | [L] | `TokenizerCommands` | Tokenizer introspection: encode text with a named backend and compare two backends. |
+| `commands/training.py` | 169 | [L] | `TrainCommands`, `MemoryCommands` | Training launch, sweeps, memory probes, and live job control commands. |
+| `commands/vectors.py` | 1091 | [H] | `VectorCommands`, `StoreCommands`, `CollectCommands` | Vector stores, activation stores and collection jobs, as command groups. |
+| `commands/wizard.py` | 549 | [H] | `WizardCommands` | Wizard commands: definitions are TOML files, execution is the framework's own job queue. |
+| `gui/__init__.py` | 2 | [L] | — | The Matformer desktop suite (tkinter, zero extra dependencies). Run: python -m matformer.interface.gui |
+| `gui/__main__.py` | 81 | [L] | — | `python -m matformer.interface.gui`. |
+| `gui/core/__init__.py` | 0 | [L] | — |  |
+| `gui/core/analysis.py` | 83 | [L] | — | Analysis maths: flatten a summary, group metrics, build a histogram, rank outliers. This is the |
+| `gui/core/backend.py` | 155 | [L] | `Backend` | Start a new frontend here. |
+| `gui/core/checkpoints.py` | 406 | [M] | — | Frontend-independent handlers for the Checkpoint Manager page (ZERO tkinter imports). |
+| `gui/core/config.py` | 215 | [M] | — | Config editor verbs. The parsing and writing are server commands; these handlers move the answer |
+| `gui/core/exports.py` | 302 | [M] | — | One export path for tables, text and logs: CSV, JSON, HTML or plain text. |
+| `gui/core/expr.py` | 302 | [M] | — | The page expression language: templating, value filters, row transforms, conditions. |
+| `gui/core/files.py` | 683 | [H] | — | Generic filesystem verbs. The file manager and any page can offer them from TOML; the server |
+| `gui/core/interp.py` | 704 | [H] | — | Frontend-independent interpretability handlers (Clusters, Persistent Live, Group Highlight, |
+| `gui/core/mdat.py` | 723 | [H] | — | Frontend-independent helpers for the Data & MDAT workbench (zero toolkit imports). |
+| `gui/core/nav.py` | 127 | [L] | — |  |
+| `gui/core/page.py` | 1220 | [H] | `DeclarativePage`, `PageHost`, `AppHost` | The page runtime: sources, actions, events and dialogs, independent of any toolkit. |
+| `gui/core/panels.py` | 118 | [L] | `Context` | The panel model: which series a panel selects, how it aggregates them, and the options its editor |
+| `gui/core/plugin_panels.py` | 111 | [L] | — | Tk-free core logic for registry-driven declarative plugin GUI panels. |
+| `gui/core/preferences.py` | 16 | [L] | — |  |
+| `gui/core/prompts.py` | 306 | [M] | — | Prompt history and saved prompt library for Task pages (pure Python, zero toolkit imports). |
+| `gui/core/render.py` | 220 | [M] | `Var`, `Renderer` | The contract between a page spec and a frontend. |
+| `gui/core/runs.py` | 2018 | [H] | — | Shared verbs and pure logic for Runs & Compare (`runs.toml`) and Run Inspector (`run_detail.toml`). |
+| `gui/core/schema.py` | 86 | [L] | — | Server method descriptions -> dialog specs. The server owns the signatures; this module maps |
+| `gui/core/server.py` | 97 | [L] | — | Server version inspection and code synchronization (pure Python, zero toolkit imports). |
+| `gui/core/spec.py` | 91 | [L] | — | Page specs: TOML in, plain data out. No frontend here. |
+| `gui/core/store.py` | 1225 | [H] | — | Activation-store and vector verbs (unified, DRY, frontend-independent). |
+| `gui/core/store_manager.py` | 383 | [M] | — | Frontend-independent handlers for the Activation Store Manager page (ZERO tkinter imports). |
+| `gui/core/task.py` | 411 | [M] | — | Task page verbs: send a prompt, stream tokens, show a run summary, export the token table. The |
+| `gui/core/train.py` | 48 | [L] | — | Training page data: the config list, the overrides and a summary line. Only shapes page data; |
+| `gui/core/wizard.py` | 312 | [M] | `WizardSession` | Wizard state and negotiation. A wizard is a definition the server owns: this module walks its |
+| `gui/tk/__init__.py` | 0 | [L] | — |  |
+| `gui/tk/components.py` | 4056 | [H] | `TaskStream`, `MaskingBar`, `TaskParamsPanel`, `TaskInspector`, `DynamicPanelHost`, `CustomLayersDialog`, `PluginAttachDialog`, `ChannelEditorDialog`, `RunDatasetDialog`, `ClusterMapDialog`, `MdatMenus`, `AnalysisView` | The composed components a backend has to provide. |
+| `gui/tk/explorer.py` | 1649 | [H] | `NavHistory`, `_PathCompleter`, `Explorer`, `FileGrid`, `_SyncPane`, `RsyncDialog` |  |
+| `gui/tk/export_dialog.py` | 364 | [M] | `_FilterChecklist`, `ExportSettingsDialog`, `ExportDialog` |  |
+| `gui/tk/panels.py` | 1741 | [H] | `Panel`, `LinePanel`, `ScatterPanel`, `BarPanel`, `HistogramPanel`, `TablePanel`, `MiniPlot`, `TkPlotCanvas`, `DetachedPlotWindow`, `_Getter`, `PlotGrid` | Panels: the abstraction under Runs & Plots, and the one any future visual will attach to. |
+| `gui/tk/render.py` | 1899 | [H] | `TkRenderer`, `LabelBound`, `FieldsWidget`, `ListBound`, `Bound`, `TreeBound`, `WizardDialog` | The Tk backend: every widget the page language can name, and nothing about dataflow. |
+| `gui/tk/scatter_viz.py` | 1044 | [H] | `InteractivePlotCanvas` | Generic, toolkit-only 2D/3D interactive plot renderer consuming Plot / Plot3D payloads. |
+| `gui/tk/server_setup.py` | 586 | [H] | `InstallOutputDialog`, `ServerSetupDialog` |  |
+| `gui/tk/shell.py` | 2217 | [H] | `App`, `CommandPalette`, `PrefsDialog`, `ServerDialog`, `Traffic` | Matformer Console — the desktop shell.   python -m matformer.interface.gui |
+| `gui/tk/splash.py` | 369 | [M] | `LocalSetupDialog`, `ServerPickerDialog`, `ActionHub` |  |
+| `gui/tk/theme.py` | 515 | [H] | `IconManager` | The design system. Everything visual flows from here: token palettes in app.toml, three button |
+| `gui/tk/tkplot.py` | 358 | [M] | `TkPlotCanvas` | A small Tk plot engine for the Runs page. |
+| `gui/tk/widgets.py` | 1937 | [H] | `Console`, `TableList`, `SearchableCombobox`, `ScrollBox`, `CollapsibleSection`, `DockPanel`, `WrapFrame`, `Page`, `CollapsibleTreeTable`, `DualList`, `Form`, `SpecDialog`, `ColumnsDialog`, `DiffDialog` | Shared visual atoms, all following theme.py's design system: |
+| `mcp/__init__.py` | 21 | [L] | — | Matformer Model Context Protocol (MCP) server. |
+| `mcp/__main__.py` | 185 | [L] | — | CLI entrypoint for the Matformer MCP server. |
+| `mcp/log.py` | 148 | [L] | `MCPLogger` | Compact, live terminal & optional file request logger for Matformer MCP. |
+| `mcp/memory.py` | 203 | [M] | `AgentMemory` | Agent memory store managed by the MCP server. |
+| `mcp/protocol.py` | 624 | [H] | `MCPProtocol` | Zero-dependency MCP protocol engine (JSON-RPC 2.0 + Streamable HTTP/SSE + stdio). |
+| `mcp/rpc_client.py` | 149 | [L] | `RPCClient` | Lightweight NDJSON-RPC client and lifecycle helper for matformer.interface.server. |
+| `mcp/shaping.py` | 568 | [H] | — | Output shaping, log cleaning, pagination, and payload-size guards for Matformer MCP. |
+| `mcp/tools.py` | 1582 | [H] | `MatformerMCPBackend` | Matformer MCP backend: compact tools, resources, prompts, and job-backed MCP Tasks. |
+| `mcp/tunnel.py` | 168 | [L] | `CloudflareTunnel` | Lean Cloudflare Quick Tunnel helper for exposing the MCP HTTP server safely. |
+| `remote/__init__.py` | 21 | [L] | — |  |
+| `remote/cli.py` | 234 | [M] | — | Unified synchronous NDJSON-RPC client for the Matformer server. |
+| `remote/local.py` | 70 | [L] | `_Conn`, `LocalServer` | Use every server command directly from python, same process, no socket: |
+| `remote/net.py` | 371 | [M] | `Server` | Renderer-agnostic transport: one Server object per backend ("host:port"), auto-reconnecting; |
+| `remote/servers.py` | 1513 | [H] | — | Shared, zero-torch, zero-Tk server configuration, remote install/sync, and lifecycle manager. |
+| `remote/ssh.py` | 614 | [H] | `Tunnel` | Low-level SSH transport primitives: command execution, RPC probing, remote launch, and tunnels. |
+| `server/__init__.py` | 170 | [L] | — |  |
+| `server/__main__.py` | 45 | [L] | — | The Matformer server, standalone: |
+| `server/core.py` | 381 | [M] | `Conn`, `Server` | The protocol core: a dotted-name command registry plus one asyncio TCP server speaking |
+| `server/jobs/__init__.py` | 346 | [M] | — | Jobs: one queue per machine, one shape for every kind of work. |
+| `server/jobs/cluster.py` | 121 | [L] | `SlurmCluster` | The cluster as a machine: one queue, one Job shape, `sbatch` doing the scheduling. |
+| `server/jobs/job.py` | 416 | [M] | `Job` | One job: identity, request, status, and the files it owns while it runs. |
+| `server/jobs/machine.py` | 633 | [H] | `Machine`, `StandaloneMachine`, `RunWatch` | Machine: a queue and the resources to run what it holds. |
+| `server/jobs/resources.py` | 181 | [L] | `Resources`, `Grant`, `Slots` | What a job asks for, and what a machine grants. |
+| `server/slurm_cmd.py` | 67 | [L] | — |  |

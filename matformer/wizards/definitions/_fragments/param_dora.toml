@@ -1,0 +1,81 @@
+# Decorated DoRA parametrization fields & config assembly rules (priority 20).
+
+[[fields]]
+name = "dora_name"
+kind = "text"
+label = "Adapter name"
+default = "dora"
+required = true
+doc = "Mnemonic group name (e.g. dora_math) for saving, toggling, and stacking."
+
+[[fields]]
+name = "dora_rank"
+kind = "int"
+label = "Rank (r)"
+default = 8
+required = true
+doc = "Low-rank bottleneck dimension for the directional component."
+
+[[fields]]
+name = "dora_alpha"
+kind = "float"
+label = "Alpha"
+default = 16.0
+required = true
+doc = "Scaling factor (effective scale = alpha / rank)."
+
+[[fields]]
+name = "dora_dropout"
+kind = "float"
+label = "DoRA dropout"
+default = 0.0
+doc = "Dropout applied to low-rank A during training."
+
+[[fields]]
+name = "dora_detach_norm"
+kind = "bool"
+label = "Detach directional norm"
+default = true
+advanced = true
+doc = "Detach ||W + dW|| from autograd as in Liu et al. (2024) for lower VRAM and stability."
+
+[[fields]]
+name = "dora_path"
+kind = "path"
+label = "Pretrained adapter bundle (optional)"
+default = ""
+advanced = true
+doc = "Load an existing saved .pt DoRA bundle instead of initializing fresh weights."
+
+[[fields]]
+name = "dora_freeze_backbone"
+kind = "bool"
+label = "Freeze base model"
+default = true
+doc = "Freeze backbone weights and train only the DoRA adapter."
+
+[[fields]]
+name = "dora_save_mode"
+kind = "choice"
+label = "Checkpoint saving"
+default = "parametrizations"
+options = [
+  { value = "parametrizations", label = "Adapter bundle only (.pt)" },
+  { value = "both", label = "Adapter bundle + full checkpoint" },
+  { value = "model", label = "Full checkpoint only" },
+]
+
+[[config_rules]]
+priority = 20
+when = { all = [{ field = "mode", is = "finetune" }, { field = "finetune_method", is = "dora" }] }
+append = { path = "parametrization", unique_name = true, item = { type = "dora", name = "${dora_name ?? 'dora' | trim}", rank = "${dora_rank ?? 8 | int}", lora_alpha = "${dora_alpha ?? 16.0 | float}", lora_dropout = "${dora_dropout ?? 0.0 | float}", detach_norm = "${dora_detach_norm | bool}", path = "${dora_path | nonempty}" } }
+
+[[config_rules]]
+priority = 22
+when = { all = [{ field = "mode", is = "finetune" }, { field = "finetune_method", is = "dora" }, { field = "training", exists = true }, { field = "dora_freeze_backbone", truthy = true }, { field = "freeze_preset", is = "none" }] }
+set = { "training.freeze_config" = { freeze = ["backbone"] } }
+
+[[config_rules]]
+priority = 22
+when = { all = [{ field = "mode", is = "finetune" }, { field = "finetune_method", is = "dora" }, { field = "training", exists = true }] }
+set = { "training.save_what" = "${dora_save_mode ?? 'parametrizations'}" }

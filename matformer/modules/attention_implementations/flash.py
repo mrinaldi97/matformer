@@ -13,7 +13,7 @@ except:
     'attention', 'normal', 'flash',
     requires=['flash_attn'],
     priority=10,
-    constraints={'softcap': False}, # tanh softcapping is not implemented: SDPA takes over
+    constraints={'softcap': False}, # tanh softcapping is not implemented
     metadata={
         'tensor_order_input': 'BSHD',
         'tensor_order_qkv_packed_input': 'BS3HD',
@@ -38,6 +38,14 @@ class FlashAttentionKernel(nn.Module):
         q, k, v = (torch.zeros(1, 2, 1, 16, dtype=torch.float16, device='cuda') for _ in range(3))
         flash_attn_func(q, k, v, causal=True)
         return True
+
+    @staticmethod
+    def _test_config(device=None, **_):
+        if device is not None and torch.device(device).type != "cuda":
+            return False
+        if not registry.default_constraints.get("is_training") and torch.get_default_dtype() not in (torch.float16, torch.bfloat16):
+            return False
+        return True
     
     def __init__(self, nheads, head_dim, is_causal, sliding_window, positional_encoding, cache, device, attn_logit_softcap=None, **kwargs):
         super().__init__()
@@ -58,10 +66,10 @@ class FlashAttentionKernel(nn.Module):
         """
         By default, PaddedTensor are automatically Unpadded because flash attention doesn't support padding mask
         """
-        sliding = self.sliding_window is not None
-        if sliding:
-            right_window = 0 if self.is_causal else self.sliding_window
-            sliding_window = (self.sliding_window, right_window)
+        if self.sliding_window is not None:
+            # Matformer / HF semantics: exclusive |q - k| < sliding_window; flash-attn window_size is inclusive.
+            w = self.sliding_window - 1
+            sliding_window = (w, 0 if self.is_causal else w)
         else:
             sliding_window = (-1, -1)
 

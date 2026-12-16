@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>matformer/interface/commands/slurm.py · Source · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../../../assets/style.css">
+<link rel="stylesheet" href="../../../../assets/themes.css">
+<link rel="stylesheet" href="../../../../assets/pygments.css">
+</head>
+<body class="file-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../../../index.html">Docs</a><a class="nav-tab" href="../../../../registry/index.html">Registry</a><a class="nav-tab" href="../../../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../../../tools/commands.html">Commands</a><a class="nav-tab" href="../../../../wizards/index.html">Wizards</a><a class="nav-tab current" href="../../../index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../index.html">Matformer</a></li><li><a class="nav-link" href="../../../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../../../../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../../../../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../../../../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../../../../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../../../../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../../../index.html">Source</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">matformer/interface/commands/slurm.py</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../../index.html">repo</a> <span class="sep">/</span> <a href="../../index.html">matformer</a> <span class="sep">/</span> <a href="../index.html">interface</a> <span class="sep">/</span> <a href="index.html">commands</a></div><h1>slurm.py</h1><p class="page-subtitle">matformer/interface/commands/slurm.py · 180 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/interface/commands/slurm.py" class="action-btn">View on GitHub</a></div></header><details class="symbol-index collapsible" open data-collapse="true"><summary>Classes and functions (30)</summary><ul><li class="depth-0"><a href="#L14"><code>SlurmCommands</code></a><span class="line">L14</span> <span class="bases">(<a href="base.py.html#L531"><code>MatformerCommands</code></a>)</span><div class="mro">MRO: <code>SlurmCommands</code> &rarr; <a href="base.py.html#L531"><code>MatformerCommands</code></a></div></li><li class="depth-1"><a href="#L27"><code>SlurmCommands.cluster</code></a><span class="line">L27</span></li><li class="depth-1"><a href="#L31"><code>SlurmCommands.queue</code></a><span class="line">L31</span></li><li class="depth-1"><a href="#L39"><code>SlurmCommands.jobs</code></a><span class="line">L39</span></li><li class="depth-1"><a href="#L48"><code>SlurmCommands.nodes</code></a><span class="line">L48</span></li><li class="depth-1"><a href="#L58"><code>SlurmCommands.partitions</code></a><span class="line">L58</span></li><li class="depth-1"><a href="#L64"><code>SlurmCommands.summary</code></a><span class="line">L64</span></li><li class="depth-1"><a href="#L69"><code>SlurmCommands.gres</code></a><span class="line">L69</span></li><li class="depth-1"><a href="#L74"><code>SlurmCommands.shapes</code></a><span class="line">L74</span></li><li class="depth-1"><a href="#L81"><code>SlurmCommands.venvs</code></a><span class="line">L81</span></li><li class="depth-1"><a href="#L85"><code>SlurmCommands.venv</code></a><span class="line">L85</span></li><li class="depth-1"><a href="#L90"><code>SlurmCommands.allocation_fields</code></a><span class="line">L90</span></li><li class="depth-1"><a href="#L94"><code>SlurmCommands.submit</code></a><span class="line">L94</span></li><li class="depth-1"><a href="#L104"><code>SlurmCommands.submit_training</code></a><span class="line">L104</span></li><li class="depth-1"><a href="#L108"><code>SlurmCommands.info</code></a><span class="line">L108</span></li><li class="depth-1"><a href="#L112"><code>SlurmCommands.save</code></a><span class="line">L112</span></li><li class="depth-1"><a href="#L116"><code>SlurmCommands.stop</code></a><span class="line">L116</span></li><li class="depth-1"><a href="#L120"><code>SlurmCommands.setvar</code></a><span class="line">L120</span></li><li class="depth-1"><a href="#L124"><code>SlurmCommands.requeue</code></a><span class="line">L124</span></li><li class="depth-1"><a href="#L128"><code>SlurmCommands.cancel</code></a><span class="line">L128</span></li><li class="depth-1"><a href="#L132"><code>SlurmCommands.hold</code></a><span class="line">L132</span></li><li class="depth-1"><a href="#L136"><code>SlurmCommands.prioritize</code></a><span class="line">L136</span></li><li class="depth-1"><a href="#L140"><code>SlurmCommands.tail</code></a><span class="line">L140</span></li><li class="depth-1"><a href="#L144"><code>SlurmCommands.status</code></a><span class="line">L144</span></li><li class="depth-1"><a href="#L150"><code>SlurmCommands.doctor</code></a><span class="line">L150</span></li><li class="depth-1"><a href="#L154"><code>SlurmCommands.preflight</code></a><span class="line">L154</span></li><li class="depth-1"><a href="#L162"><code>SlurmCommands.probe</code></a><span class="line">L162</span></li><li class="depth-1"><a href="#L168"><code>SlurmCommands.pip</code></a><span class="line">L168</span></li><li class="depth-1"><a href="#L172"><code>SlurmCommands.attach</code></a><span class="line">L172</span></li><li class="depth-1"><a href="#L176"><code>SlurmCommands.env</code></a><span class="line">L176</span></li></ul></details><details class="symbol-index collapsible" open data-collapse="true"><summary>Internal imports (4)</summary><ul class="imports"><li><a href="base.py.html"><code>matformer.interface.commands.base</code></a> <span class="muted">MatformerCommands</span></li><li><a href="../../matformer_registry.py.html"><code>matformer.matformer_registry</code></a> <span class="muted">registry</span></li><li><a href="../../utils/__init__.py.html"><code>matformer.utils</code></a> <span class="muted">slurm</span></li><li><a href="../../utils/presentations/table.py.html"><code>matformer.utils.presentations.table</code></a> <span class="muted">Table</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
+<span class="normal">  2</span>
+<span class="normal">  3</span>
+<span class="normal">  4</span>
+<span class="normal">  5</span>
+<span class="normal">  6</span>
+<span class="normal">  7</span>
+<span class="normal">  8</span>
+<span class="normal">  9</span>
+<span class="normal"> 10</span>
+<span class="normal"> 11</span>
+<span class="normal"> 12</span>
+<span class="normal"> 13</span>
+<span class="normal"> 14</span>
+<span class="normal"> 15</span>
+<span class="normal"> 16</span>
+<span class="normal"> 17</span>
+<span class="normal"> 18</span>
+<span class="normal"> 19</span>
+<span class="normal"> 20</span>
+<span class="normal"> 21</span>
+<span class="normal"> 22</span>
+<span class="normal"> 23</span>
+<span class="normal"> 24</span>
+<span class="normal"> 25</span>
+<span class="normal"> 26</span>
+<span class="normal"> 27</span>
+<span class="normal"> 28</span>
+<span class="normal"> 29</span>
+<span class="normal"> 30</span>
+<span class="normal"> 31</span>
+<span class="normal"> 32</span>
+<span class="normal"> 33</span>
+<span class="normal"> 34</span>
+<span class="normal"> 35</span>
+<span class="normal"> 36</span>
+<span class="normal"> 37</span>
+<span class="normal"> 38</span>
+<span class="normal"> 39</span>
+<span class="normal"> 40</span>
+<span class="normal"> 41</span>
+<span class="normal"> 42</span>
+<span class="normal"> 43</span>
+<span class="normal"> 44</span>
+<span class="normal"> 45</span>
+<span class="normal"> 46</span>
+<span class="normal"> 47</span>
+<span class="normal"> 48</span>
+<span class="normal"> 49</span>
+<span class="normal"> 50</span>
+<span class="normal"> 51</span>
+<span class="normal"> 52</span>
+<span class="normal"> 53</span>
+<span class="normal"> 54</span>
+<span class="normal"> 55</span>
+<span class="normal"> 56</span>
+<span class="normal"> 57</span>
+<span class="normal"> 58</span>
+<span class="normal"> 59</span>
+<span class="normal"> 60</span>
+<span class="normal"> 61</span>
+<span class="normal"> 62</span>
+<span class="normal"> 63</span>
+<span class="normal"> 64</span>
+<span class="normal"> 65</span>
+<span class="normal"> 66</span>
+<span class="normal"> 67</span>
+<span class="normal"> 68</span>
+<span class="normal"> 69</span>
+<span class="normal"> 70</span>
+<span class="normal"> 71</span>
+<span class="normal"> 72</span>
+<span class="normal"> 73</span>
+<span class="normal"> 74</span>
+<span class="normal"> 75</span>
+<span class="normal"> 76</span>
+<span class="normal"> 77</span>
+<span class="normal"> 78</span>
+<span class="normal"> 79</span>
+<span class="normal"> 80</span>
+<span class="normal"> 81</span>
+<span class="normal"> 82</span>
+<span class="normal"> 83</span>
+<span class="normal"> 84</span>
+<span class="normal"> 85</span>
+<span class="normal"> 86</span>
+<span class="normal"> 87</span>
+<span class="normal"> 88</span>
+<span class="normal"> 89</span>
+<span class="normal"> 90</span>
+<span class="normal"> 91</span>
+<span class="normal"> 92</span>
+<span class="normal"> 93</span>
+<span class="normal"> 94</span>
+<span class="normal"> 95</span>
+<span class="normal"> 96</span>
+<span class="normal"> 97</span>
+<span class="normal"> 98</span>
+<span class="normal"> 99</span>
+<span class="normal">100</span>
+<span class="normal">101</span>
+<span class="normal">102</span>
+<span class="normal">103</span>
+<span class="normal">104</span>
+<span class="normal">105</span>
+<span class="normal">106</span>
+<span class="normal">107</span>
+<span class="normal">108</span>
+<span class="normal">109</span>
+<span class="normal">110</span>
+<span class="normal">111</span>
+<span class="normal">112</span>
+<span class="normal">113</span>
+<span class="normal">114</span>
+<span class="normal">115</span>
+<span class="normal">116</span>
+<span class="normal">117</span>
+<span class="normal">118</span>
+<span class="normal">119</span>
+<span class="normal">120</span>
+<span class="normal">121</span>
+<span class="normal">122</span>
+<span class="normal">123</span>
+<span class="normal">124</span>
+<span class="normal">125</span>
+<span class="normal">126</span>
+<span class="normal">127</span>
+<span class="normal">128</span>
+<span class="normal">129</span>
+<span class="normal">130</span>
+<span class="normal">131</span>
+<span class="normal">132</span>
+<span class="normal">133</span>
+<span class="normal">134</span>
+<span class="normal">135</span>
+<span class="normal">136</span>
+<span class="normal">137</span>
+<span class="normal">138</span>
+<span class="normal">139</span>
+<span class="normal">140</span>
+<span class="normal">141</span>
+<span class="normal">142</span>
+<span class="normal">143</span>
+<span class="normal">144</span>
+<span class="normal">145</span>
+<span class="normal">146</span>
+<span class="normal">147</span>
+<span class="normal">148</span>
+<span class="normal">149</span>
+<span class="normal">150</span>
+<span class="normal">151</span>
+<span class="normal">152</span>
+<span class="normal">153</span>
+<span class="normal">154</span>
+<span class="normal">155</span>
+<span class="normal">156</span>
+<span class="normal">157</span>
+<span class="normal">158</span>
+<span class="normal">159</span>
+<span class="normal">160</span>
+<span class="normal">161</span>
+<span class="normal">162</span>
+<span class="normal">163</span>
+<span class="normal">164</span>
+<span class="normal">165</span>
+<span class="normal">166</span>
+<span class="normal">167</span>
+<span class="normal">168</span>
+<span class="normal">169</span>
+<span class="normal">170</span>
+<span class="normal">171</span>
+<span class="normal">172</span>
+<span class="normal">173</span>
+<span class="normal">174</span>
+<span class="normal">175</span>
+<span class="normal">176</span>
+<span class="normal">177</span>
+<span class="normal">178</span>
+<span class="normal">179</span>
+<span class="normal">180</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="c1"># matformer/interface/commands/slurm.py</span>
+<a id="L2" name="L2"></a><span class="sd">&quot;&quot;&quot;SLURM cluster, queue and job lifecycle commands.&quot;&quot;&quot;</span>
+<a id="L3" name="L3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<a id="L4" name="L4"></a>
+<a id="L5" name="L5"></a><span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+<a id="L6" name="L6"></a>
+<a id="L7" name="L7"></a><span class="kn">from</span><span class="w"> </span><a href="base.py.html"><span class="nn">matformer.interface.commands.base</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">MatformerCommands</span>
+<a id="L8" name="L8"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer_registry.py.html"><span class="nn">matformer.matformer_registry</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
+<a id="L9" name="L9"></a><span class="kn">from</span><span class="w"> </span><a href="../../utils/__init__.py.html"><span class="nn">matformer.utils</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">slurm</span> <span class="k">as</span> <span class="n">S</span>
+<a id="L10" name="L10"></a><span class="kn">from</span><span class="w"> </span><a href="../../utils/presentations/table.py.html"><span class="nn">matformer.utils.presentations.table</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">Table</span>
+<a id="L11" name="L11"></a>
+<a id="L12" name="L12"></a>
+<a id="L13" name="L13"></a><span class="nd">@registry</span><span class="o">.</span><span class="n">register_commands</span><span class="p">(</span><span class="s2">&quot;slurm&quot;</span><span class="p">,</span> <span class="n">expose_meta</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">&quot;SLURM cluster, queue and job lifecycle commands&quot;</span><span class="p">)</span>
+<a id="L14" name="L14"></a><span class="k">class</span><span class="w"> </span><span class="nc">SlurmCommands</span><span class="p">(</span><a href="base.py.html#L531"><span class="n">MatformerCommands</span></a><span class="p">):</span>
+<a id="L15" name="L15"></a>    <span class="n">namespace</span> <span class="o">=</span> <span class="s2">&quot;slurm&quot;</span>
+<a id="L16" name="L16"></a>    <span class="n">expose_meta</span> <span class="o">=</span> <span class="kc">True</span>
+<a id="L17" name="L17"></a>    <span class="n">skip_methods</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;submit_training&quot;</span><span class="p">,)</span>
+<a id="L18" name="L18"></a>    <span class="n">positionals</span> <span class="o">=</span> <span class="p">{</span>
+<a id="L19" name="L19"></a>        <span class="s2">&quot;submit&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;info&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;save&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;stop&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span>
+<a id="L20" name="L20"></a>        <span class="s2">&quot;setvar&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,</span> <span class="s2">&quot;field&quot;</span><span class="p">,</span> <span class="s2">&quot;value&quot;</span><span class="p">),</span> <span class="s2">&quot;requeue&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;cancel&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span>
+<a id="L21" name="L21"></a>        <span class="s2">&quot;hold&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;prioritize&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;tail&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;status&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span>
+<a id="L22" name="L22"></a>        <span class="s2">&quot;doctor&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;probe&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;partition&quot;</span><span class="p">,),</span> <span class="s2">&quot;pip&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;venv&quot;</span><span class="p">,</span> <span class="s2">&quot;packages&quot;</span><span class="p">),</span>
+<a id="L23" name="L23"></a>        <span class="s2">&quot;attach&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;job&quot;</span><span class="p">,),</span> <span class="s2">&quot;venv&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">,),</span> <span class="s2">&quot;submit_training&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;spec&quot;</span><span class="p">,</span> <span class="s2">&quot;allocation&quot;</span><span class="p">),</span>
+<a id="L24" name="L24"></a>    <span class="p">}</span>
+<a id="L25" name="L25"></a>    <span class="n">flag_aliases</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;config_paths&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;--configs&quot;</span><span class="p">,),</span> <span class="s2">&quot;free_only&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;--free&quot;</span><span class="p">,)}</span>
+<a id="L26" name="L26"></a>
+<a id="L27" name="L27"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">cluster</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L28" name="L28"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Is there a cluster here, which one, and what slurm complained about lately.&quot;&quot;&quot;</span>
+<a id="L29" name="L29"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">cluster</span><span class="p">()</span>
+<a id="L30" name="L30"></a>
+<a id="L31" name="L31"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">queue</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">states</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;ALL&quot;</span><span class="p">,</span> <span class="n">mine</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L32" name="L32"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;The queue: state, why a job waits, walltime used and left, nodes held.&quot;&quot;&quot;</span>
+<a id="L33" name="L33"></a>        <span class="n">cols</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">&quot;id&quot;</span><span class="p">,</span> <span class="s2">&quot;JobID&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;UserName&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;Name&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;partition&quot;</span><span class="p">,</span> <span class="s2">&quot;Partition&quot;</span><span class="p">),</span>
+<a id="L34" name="L34"></a>                <span class="p">(</span><span class="s2">&quot;state&quot;</span><span class="p">,</span> <span class="s2">&quot;State&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;nodes&quot;</span><span class="p">,</span> <span class="s2">&quot;NumNodes&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;gpus&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;gpus&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span>
+<a id="L35" name="L35"></a>                <span class="p">(</span><span class="s2">&quot;limit&quot;</span><span class="p">,</span> <span class="s2">&quot;Timelimit&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;left&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">S</span><span class="o">.</span><span class="n">from_seconds</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;seconds_left&quot;</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))),</span>
+<a id="L36" name="L36"></a>                <span class="p">(</span><span class="s2">&quot;nodelist&quot;</span><span class="p">,</span> <span class="s2">&quot;NodeList&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;reason&quot;</span><span class="p">,</span> <span class="s2">&quot;ReasonList&quot;</span><span class="p">)]</span>
+<a id="L37" name="L37"></a>        <span class="k">return</span> <span class="n">Table</span><span class="o">.</span><span class="n">from_rows</span><span class="p">(</span><span class="n">S</span><span class="o">.</span><span class="n">queue</span><span class="p">(</span><span class="n">states</span><span class="o">=</span><span class="n">states</span><span class="p">,</span> <span class="n">mine</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">mine</span><span class="p">)),</span> <span class="n">cols</span><span class="p">)</span>
+<a id="L38" name="L38"></a>
+<a id="L39" name="L39"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">jobs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fast</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L40" name="L40"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;The trainings this cluster is running: step, loss, last checkpoint, time left.&quot;&quot;&quot;</span>
+<a id="L41" name="L41"></a>        <span class="n">cols</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">&quot;job&quot;</span><span class="p">,</span> <span class="s2">&quot;matformer_id&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;slurm&quot;</span><span class="p">,</span> <span class="s2">&quot;slurm_id&quot;</span><span class="p">),</span> <span class="s2">&quot;state&quot;</span><span class="p">,</span> <span class="s2">&quot;partition&quot;</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">,</span> <span class="s2">&quot;gpus&quot;</span><span class="p">,</span>
+<a id="L42" name="L42"></a>                <span class="p">(</span><span class="s2">&quot;step&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">&#39;step&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">&#39;total&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">&quot;step&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">),</span>
+<a id="L43" name="L43"></a>                <span class="p">(</span><span class="s2">&quot;loss&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">&quot;loss&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">&quot;loss&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">),</span>
+<a id="L44" name="L44"></a>                <span class="p">(</span><span class="s2">&quot;saved&quot;</span><span class="p">,</span> <span class="s2">&quot;saved_step&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;left&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">S</span><span class="o">.</span><span class="n">from_seconds</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;seconds_left&quot;</span><span class="p">])),</span>
+<a id="L45" name="L45"></a>                <span class="s2">&quot;venv&quot;</span><span class="p">,</span> <span class="s2">&quot;host&quot;</span><span class="p">]</span>
+<a id="L46" name="L46"></a>        <span class="k">return</span> <span class="n">Table</span><span class="o">.</span><span class="n">from_rows</span><span class="p">(</span><span class="n">S</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">fast</span><span class="o">=</span><span class="n">fast</span><span class="p">),</span> <span class="n">cols</span><span class="p">)</span>
+<a id="L47" name="L47"></a>
+<a id="L48" name="L48"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">nodes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">free_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L49" name="L49"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Nodes with their architecture and free GPUs.&quot;&quot;&quot;</span>
+<a id="L50" name="L50"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">one</span> <span class="k">for</span> <span class="n">one</span> <span class="ow">in</span> <span class="n">S</span><span class="o">.</span><span class="n">nodes</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">partition</span> <span class="ow">or</span> <span class="n">partition</span> <span class="ow">in</span> <span class="n">one</span><span class="p">[</span><span class="s2">&quot;partitions&quot;</span><span class="p">]]</span>
+<a id="L51" name="L51"></a>        <span class="k">if</span> <span class="n">free_only</span><span class="p">:</span>
+<a id="L52" name="L52"></a>            <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">one</span> <span class="k">for</span> <span class="n">one</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">one</span><span class="p">[</span><span class="s2">&quot;down&quot;</span><span class="p">]</span> <span class="ow">and</span> <span class="n">one</span><span class="p">[</span><span class="s2">&quot;gpus_free&quot;</span><span class="p">]]</span>
+<a id="L53" name="L53"></a>        <span class="n">cols</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">,</span> <span class="s2">&quot;state&quot;</span><span class="p">,</span> <span class="s2">&quot;arch&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;gpu&quot;</span><span class="p">,</span> <span class="s2">&quot;gpu_model&quot;</span><span class="p">),</span> <span class="s2">&quot;gpus_free&quot;</span><span class="p">,</span> <span class="s2">&quot;cpus_free&quot;</span><span class="p">,</span>
+<a id="L54" name="L54"></a>                <span class="p">(</span><span class="s2">&quot;mem_mb&quot;</span><span class="p">,</span> <span class="s2">&quot;free_memory&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;partitions&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="s2">&quot;,&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;partitions&quot;</span><span class="p">])),</span>
+<a id="L55" name="L55"></a>                <span class="p">(</span><span class="s2">&quot;reason&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">&quot;reason&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">&quot;down&quot;</span><span class="p">]</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">)]</span>
+<a id="L56" name="L56"></a>        <span class="k">return</span> <span class="n">Table</span><span class="o">.</span><span class="n">from_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">)</span>
+<a id="L57" name="L57"></a>
+<a id="L58" name="L58"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">partitions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L59" name="L59"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Partitions: state, size, walltime ceiling, GPU models, exclusivity.&quot;&quot;&quot;</span>
+<a id="L60" name="L60"></a>        <span class="n">cols</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;avail&quot;</span><span class="p">,</span> <span class="s2">&quot;state&quot;</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;usable&quot;</span><span class="p">,</span> <span class="s2">&quot;nodes_usable&quot;</span><span class="p">),</span>
+<a id="L61" name="L61"></a>                <span class="s2">&quot;max_time&quot;</span><span class="p">,</span> <span class="s2">&quot;gres&quot;</span><span class="p">,</span> <span class="s2">&quot;gpus_free&quot;</span><span class="p">,</span> <span class="s2">&quot;exclusive&quot;</span><span class="p">,</span> <span class="s2">&quot;hidden&quot;</span><span class="p">]</span>
+<a id="L62" name="L62"></a>        <span class="k">return</span> <span class="n">Table</span><span class="o">.</span><span class="n">from_rows</span><span class="p">(</span><span class="n">S</span><span class="o">.</span><span class="n">partitions</span><span class="p">(),</span> <span class="n">cols</span><span class="p">)</span>
+<a id="L63" name="L63"></a>
+<a id="L64" name="L64"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L65" name="L65"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;The sinfo view: node states per partition, as the scheduler reports them.&quot;&quot;&quot;</span>
+<a id="L66" name="L66"></a>        <span class="k">return</span> <span class="n">Table</span><span class="p">([</span><span class="s2">&quot;partition&quot;</span><span class="p">,</span> <span class="s2">&quot;avail&quot;</span><span class="p">,</span> <span class="s2">&quot;state&quot;</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">,</span> <span class="s2">&quot;cpus&quot;</span><span class="p">,</span> <span class="s2">&quot;memory&quot;</span><span class="p">,</span> <span class="s2">&quot;gres&quot;</span><span class="p">,</span> <span class="s2">&quot;reason&quot;</span><span class="p">],</span>
+<a id="L67" name="L67"></a>                     <span class="n">S</span><span class="o">.</span><span class="n">summary</span><span class="p">())</span>
+<a id="L68" name="L68"></a>
+<a id="L69" name="L69"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">gres</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L70" name="L70"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;GPU inventory by model and architecture, most free first.&quot;&quot;&quot;</span>
+<a id="L71" name="L71"></a>        <span class="k">return</span> <span class="n">Table</span><span class="p">([</span><span class="s2">&quot;gpu_model&quot;</span><span class="p">,</span> <span class="s2">&quot;arch&quot;</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">,</span> <span class="s2">&quot;nodes_idle&quot;</span><span class="p">,</span> <span class="s2">&quot;gpus&quot;</span><span class="p">,</span> <span class="s2">&quot;gpus_free&quot;</span><span class="p">,</span>
+<a id="L72" name="L72"></a>                      <span class="s2">&quot;gpus_per_node&quot;</span><span class="p">,</span> <span class="s2">&quot;partitions&quot;</span><span class="p">],</span> <span class="n">S</span><span class="o">.</span><span class="n">gres</span><span class="p">())</span>
+<a id="L73" name="L73"></a>
+<a id="L74" name="L74"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">shapes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L75" name="L75"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Groups of interchangeable nodes: what a multi-node job can land on.&quot;&quot;&quot;</span>
+<a id="L76" name="L76"></a>        <span class="n">cols</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;arch&quot;</span><span class="p">,</span> <span class="s2">&quot;gpu_model&quot;</span><span class="p">,</span> <span class="s2">&quot;gpus_per_node&quot;</span><span class="p">,</span>
+<a id="L77" name="L77"></a>                <span class="p">(</span><span class="s2">&quot;usable&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="s2">&quot;usable&quot;</span><span class="p">])),</span> <span class="p">(</span><span class="s2">&quot;total&quot;</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">),</span> <span class="s2">&quot;partitions&quot;</span><span class="p">,</span>
+<a id="L78" name="L78"></a>                <span class="p">(</span><span class="s2">&quot;free_nodes&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">g</span><span class="p">:</span> <span class="s2">&quot;,&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="s2">&quot;usable&quot;</span><span class="p">][:</span><span class="mi">6</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="s2">&quot; …&quot;</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="s2">&quot;usable&quot;</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mi">6</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">))]</span>
+<a id="L79" name="L79"></a>        <span class="k">return</span> <span class="n">Table</span><span class="o">.</span><span class="n">from_rows</span><span class="p">(</span><span class="n">S</span><span class="o">.</span><span class="n">shapes</span><span class="p">(</span><span class="n">partition</span><span class="p">),</span> <span class="n">cols</span><span class="p">)</span>
+<a id="L80" name="L80"></a>
+<a id="L81" name="L81"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">venvs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L82" name="L82"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Virtualenvs: architecture, python, torch, flash attention.&quot;&quot;&quot;</span>
+<a id="L83" name="L83"></a>        <span class="k">return</span> <span class="n">Table</span><span class="o">.</span><span class="n">from_rows</span><span class="p">(</span><span class="n">S</span><span class="o">.</span><span class="n">venvs</span><span class="p">(),</span> <span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;arch&quot;</span><span class="p">,</span> <span class="s2">&quot;python&quot;</span><span class="p">,</span> <span class="s2">&quot;torch&quot;</span><span class="p">,</span> <span class="s2">&quot;flash_attn&quot;</span><span class="p">,</span> <span class="s2">&quot;path&quot;</span><span class="p">])</span>
+<a id="L84" name="L84"></a>
+<a id="L85" name="L85"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">venv</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L86" name="L86"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;One venv in detail, resolved to its real path, footprint included.&quot;&quot;&quot;</span>
+<a id="L87" name="L87"></a>        <span class="n">found</span> <span class="o">=</span> <span class="n">S</span><span class="o">.</span><span class="n">venv_for</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+<a id="L88" name="L88"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">describe_venv</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;path&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">),</span> <span class="n">size</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;path&quot;</span><span class="p">)</span> <span class="k">else</span> <span class="n">found</span>
+<a id="L89" name="L89"></a>
+<a id="L90" name="L90"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">allocation_fields</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<a id="L91" name="L91"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;The knobs that decide where a training runs, with live cluster choices filled in.&quot;&quot;&quot;</span>
+<a id="L92" name="L92"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">allocation_fields</span><span class="p">()</span>
+<a id="L93" name="L93"></a>
+<a id="L94" name="L94"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">submit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">nodes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">gpus</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+<a id="L95" name="L95"></a>               <span class="n">venv</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">time</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">config_paths</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">overrides</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+<a id="L96" name="L96"></a>               <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">allocation</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L97" name="L97"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Submit a training to the cluster.&quot;&quot;&quot;</span>
+<a id="L98" name="L98"></a>        <span class="n">alloc</span> <span class="o">=</span> <span class="n">S</span><span class="o">.</span><span class="n">Allocation</span><span class="o">.</span><span class="n">from_flat</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">allocation</span><span class="p">,</span> <span class="n">partition</span><span class="o">=</span><span class="n">partition</span><span class="p">,</span> <span class="n">nodes</span><span class="o">=</span><span class="n">nodes</span><span class="p">,</span> <span class="n">gpus</span><span class="o">=</span><span class="n">gpus</span><span class="p">,</span>
+<a id="L99" name="L99"></a>                                            <span class="n">venv</span><span class="o">=</span><span class="n">venv</span><span class="p">,</span> <span class="n">time</span><span class="o">=</span><span class="n">time</span><span class="p">))</span>
+<a id="L100" name="L100"></a>        <span class="n">spec</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;config&quot;</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">config_paths</span><span class="p">),</span> <span class="s2">&quot;overrides&quot;</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">overrides</span><span class="p">),</span>
+<a id="L101" name="L101"></a>                <span class="s2">&quot;options&quot;</span><span class="p">:</span> <span class="p">{},</span> <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">job</span> <span class="ow">or</span> <span class="s2">&quot;training&quot;</span><span class="p">}</span>
+<a id="L102" name="L102"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">alloc</span><span class="p">,</span> <span class="n">spec</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">spec</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">dry_run</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">dry_run</span><span class="p">))</span>
+<a id="L103" name="L103"></a>
+<a id="L104" name="L104"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">submit_training</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">allocation</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L105" name="L105"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Submit a programmatic launch spec plus cluster allocation.&quot;&quot;&quot;</span>
+<a id="L106" name="L106"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">S</span><span class="o">.</span><span class="n">Allocation</span><span class="o">.</span><span class="n">from_flat</span><span class="p">(</span><span class="n">allocation</span><span class="p">),</span> <span class="n">spec</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;training&quot;</span><span class="p">))</span>
+<a id="L107" name="L107"></a>
+<a id="L108" name="L108"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L109" name="L109"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Everything known about one job: registry entry, controller state, heartbeat, files.&quot;&quot;&quot;</span>
+<a id="L110" name="L110"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">job_info</span><span class="p">(</span><span class="n">job</span><span class="p">)</span>
+<a id="L111" name="L111"></a>
+<a id="L112" name="L112"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L113" name="L113"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Force a checkpoint in a running training; it keeps going afterwards.&quot;&quot;&quot;</span>
+<a id="L114" name="L114"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">job</span><span class="p">)</span>
+<a id="L115" name="L115"></a>
+<a id="L116" name="L116"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">save</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L117" name="L117"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Ask a running training to finish: checkpoint, exit cleanly.&quot;&quot;&quot;</span>
+<a id="L118" name="L118"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">stop</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="n">save_first</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">save</span><span class="p">))</span>
+<a id="L119" name="L119"></a>
+<a id="L120" name="L120"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">setvar</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L121" name="L121"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Change lr, max_steps or save_every_n_steps of a live training.&quot;&quot;&quot;</span>
+<a id="L122" name="L122"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">setvar</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+<a id="L123" name="L123"></a>
+<a id="L124" name="L124"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">requeue</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">checkpoint</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L125" name="L125"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Have SLURM restart a job, after a checkpoint when asked.&quot;&quot;&quot;</span>
+<a id="L126" name="L126"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">requeue</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="n">checkpoint</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">checkpoint</span><span class="p">))</span>
+<a id="L127" name="L127"></a>
+<a id="L128" name="L128"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">cancel</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L129" name="L129"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;scancel a job (matformer id, slurm id or name).&quot;&quot;&quot;</span>
+<a id="L130" name="L130"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">cancel</span><span class="p">(</span><span class="n">job</span><span class="p">)</span>
+<a id="L131" name="L131"></a>
+<a id="L132" name="L132"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">hold</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">release</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L133" name="L133"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Hold a pending job, or let it go.&quot;&quot;&quot;</span>
+<a id="L134" name="L134"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">hold</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="n">release</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">release</span><span class="p">))</span>
+<a id="L135" name="L135"></a>
+<a id="L136" name="L136"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">prioritize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">adjust</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1000</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L137" name="L137"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Ask the scheduler to look at this job sooner.&quot;&quot;&quot;</span>
+<a id="L138" name="L138"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">prioritize</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">adjust</span><span class="p">))</span>
+<a id="L139" name="L139"></a>
+<a id="L140" name="L140"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">tail</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">lines</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">80</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<a id="L141" name="L141"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;The end of a job&#39;s log.&quot;&quot;&quot;</span>
+<a id="L142" name="L142"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">tail</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">lines</span><span class="p">))</span>
+<a id="L143" name="L143"></a>
+<a id="L144" name="L144"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L145" name="L145"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Live state of one job, or of all of them.&quot;&quot;&quot;</span>
+<a id="L146" name="L146"></a>        <span class="n">cols</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">&quot;job&quot;</span><span class="p">,</span> <span class="s2">&quot;matformer_id&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;slurm&quot;</span><span class="p">,</span> <span class="s2">&quot;slurm_id&quot;</span><span class="p">),</span> <span class="s2">&quot;state&quot;</span><span class="p">,</span> <span class="s2">&quot;step&quot;</span><span class="p">,</span> <span class="s2">&quot;total&quot;</span><span class="p">,</span> <span class="s2">&quot;loss&quot;</span><span class="p">,</span>
+<a id="L147" name="L147"></a>                <span class="p">(</span><span class="s2">&quot;saved&quot;</span><span class="p">,</span> <span class="s2">&quot;saved_step&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;left&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">S</span><span class="o">.</span><span class="n">from_seconds</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;seconds_left&quot;</span><span class="p">])),</span> <span class="s2">&quot;host&quot;</span><span class="p">]</span>
+<a id="L148" name="L148"></a>        <span class="k">return</span> <span class="n">Table</span><span class="o">.</span><span class="n">from_rows</span><span class="p">(</span><span class="n">S</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">job</span><span class="p">),</span> <span class="n">cols</span><span class="p">)</span>
+<a id="L149" name="L149"></a>
+<a id="L150" name="L150"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">doctor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L151" name="L151"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;What is wrong, and the change that fixes it.&quot;&quot;&quot;</span>
+<a id="L152" name="L152"></a>        <span class="k">return</span> <span class="n">Table</span><span class="p">([</span><span class="s2">&quot;severity&quot;</span><span class="p">,</span> <span class="s2">&quot;job&quot;</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">,</span> <span class="s2">&quot;fix&quot;</span><span class="p">],</span> <span class="n">S</span><span class="o">.</span><span class="n">diagnose</span><span class="p">(</span><span class="n">job</span><span class="p">))</span>
+<a id="L153" name="L153"></a>
+<a id="L154" name="L154"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">preflight</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">nodes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">gpus</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">venv</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+<a id="L155" name="L155"></a>                  <span class="n">time</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">config_paths</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Table</span><span class="p">:</span>
+<a id="L156" name="L156"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Test a request before paying for it.&quot;&quot;&quot;</span>
+<a id="L157" name="L157"></a>        <span class="n">alloc</span> <span class="o">=</span> <span class="n">S</span><span class="o">.</span><span class="n">Allocation</span><span class="o">.</span><span class="n">from_flat</span><span class="p">({</span><span class="s2">&quot;partition&quot;</span><span class="p">:</span> <span class="n">partition</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">:</span> <span class="n">nodes</span><span class="p">,</span> <span class="s2">&quot;gpus&quot;</span><span class="p">:</span> <span class="n">gpus</span><span class="p">,</span>
+<a id="L158" name="L158"></a>                                        <span class="s2">&quot;venv&quot;</span><span class="p">:</span> <span class="n">venv</span><span class="p">,</span> <span class="s2">&quot;time&quot;</span><span class="p">:</span> <span class="n">time</span><span class="p">})</span>
+<a id="L159" name="L159"></a>        <span class="k">return</span> <span class="n">Table</span><span class="p">([</span><span class="s2">&quot;severity&quot;</span><span class="p">,</span> <span class="s2">&quot;problem&quot;</span><span class="p">,</span> <span class="s2">&quot;fix&quot;</span><span class="p">],</span>
+<a id="L160" name="L160"></a>                     <span class="n">S</span><span class="o">.</span><span class="n">preflight</span><span class="p">(</span><span class="n">alloc</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;config&quot;</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">config_paths</span><span class="p">)}))</span>
+<a id="L161" name="L161"></a>
+<a id="L162" name="L162"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">probe</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">partition</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">nodes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">gpus</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">gpu_model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+<a id="L163" name="L163"></a>              <span class="n">venv</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">time</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;00:05:00&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L164" name="L164"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Ask a node what it is: hardware, venv contents, GPUs, network, imports.&quot;&quot;&quot;</span>
+<a id="L165" name="L165"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">probe</span><span class="p">(</span><span class="n">partition</span><span class="p">,</span> <span class="n">nodes_count</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">nodes</span><span class="p">),</span> <span class="n">gpus</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">gpus</span><span class="p">),</span> <span class="n">gpu_model</span><span class="o">=</span><span class="n">gpu_model</span><span class="p">,</span>
+<a id="L166" name="L166"></a>                       <span class="n">venv_name</span><span class="o">=</span><span class="n">venv</span><span class="p">,</span> <span class="n">time_limit</span><span class="o">=</span><span class="n">time</span><span class="p">)</span>
+<a id="L167" name="L167"></a>
+<a id="L168" name="L168"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">pip</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">venv</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">packages</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">upgrade</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L169" name="L169"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Install into a venv, on a machine that can actually run it.&quot;&quot;&quot;</span>
+<a id="L170" name="L170"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">pip</span><span class="p">(</span><span class="n">venv</span><span class="p">,</span> <span class="n">packages</span><span class="p">,</span> <span class="n">upgrade</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">upgrade</span><span class="p">))</span>
+<a id="L171" name="L171"></a>
+<a id="L172" name="L172"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">attach</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">job</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L173" name="L173"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;How to talk to the node a job is running on.&quot;&quot;&quot;</span>
+<a id="L174" name="L174"></a>        <span class="k">return</span> <span class="n">S</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">job</span><span class="p">)</span>
+<a id="L175" name="L175"></a>
+<a id="L176" name="L176"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">env</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">partition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">nodes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">gpus</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="n">venv</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L177" name="L177"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;The exact environment a job would get, and the venv it would use.&quot;&quot;&quot;</span>
+<a id="L178" name="L178"></a>        <span class="n">alloc</span> <span class="o">=</span> <span class="n">S</span><span class="o">.</span><span class="n">Allocation</span><span class="o">.</span><span class="n">from_flat</span><span class="p">({</span><span class="s2">&quot;partition&quot;</span><span class="p">:</span> <span class="n">partition</span><span class="p">,</span> <span class="s2">&quot;nodes&quot;</span><span class="p">:</span> <span class="n">nodes</span><span class="p">,</span> <span class="s2">&quot;gpus&quot;</span><span class="p">:</span> <span class="n">gpus</span><span class="p">,</span>
+<a id="L179" name="L179"></a>                                        <span class="s2">&quot;venv&quot;</span><span class="p">:</span> <span class="n">venv</span><span class="p">})</span>
+<a id="L180" name="L180"></a>        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;env&quot;</span><span class="p">:</span> <span class="n">S</span><span class="o">.</span><span class="n">env_for</span><span class="p">(</span><span class="n">alloc</span><span class="p">),</span> <span class="s2">&quot;venv&quot;</span><span class="p">:</span> <span class="n">S</span><span class="o">.</span><span class="n">venv_for</span><span class="p">(</span><span class="n">alloc</span><span class="o">.</span><span class="n">partition</span><span class="p">,</span> <span class="n">alloc</span><span class="o">.</span><span class="n">venv</span><span class="p">)}</span>
+</code></pre></div></td></tr></table></div>
+</div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

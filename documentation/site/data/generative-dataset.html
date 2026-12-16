@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative dataset · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="data-module.html">Data modules</a></li><li><a class="nav-link" href="mdat.html">MDAT</a></li><li><a class="nav-link" href="mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link current" href="generative-dataset.html" aria-current="page">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Data</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Generative dataset</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/data/generative_dataset.py.html"><code>matformer/data/generative_dataset.py</code></a> <a href="../file/matformer/data/streaming_dataset.py.html"><code>matformer/data/streaming_dataset.py</code></a> <a href="../file/matformer/data/matformer_data_module.py.html"><code>matformer/data/matformer_data_module.py</code></a> <a href="../file/matformer/interface/commands/data.py.html"><code>matformer/interface/commands/data.py</code></a></div>
+    
+<a id="top"></a><h1 id="generative-dataset">Generative dataset<a class="headerlink" href="#generative-dataset" title="Permanent link"></a></h1>
+<p><a href="../file/matformer/data/generative_dataset.py.html#L870">GenerativeDataset</a> is a rule-based streaming dataset used by the <a href="../registry/data/generative.html">generative</a> data module (<code>type: generative</code>). Instead of reading static files, it synthesizes samples on the fly from declarative rules or generator functions, sharing all tokenization, label resolution, batch collation, <code>pretokenize()</code>, and <code>to_mdat()</code> pipelines with <a href="lazy-dataset.html">LazyIterableDataset</a> via <a href="../file/matformer/data/streaming_dataset.py.html#L264">StreamingIterableDataset</a>.</p>
+<h2 id="built-in-engines"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Built-in engines<a class="headerlink" href="#built-in-engines" title="Permanent link"></a></h2>
+<p>Two engines are built in, and new engines can be registered with <code>@register_generative_engine(name)</code>:</p>
+<ul>
+<li><strong><code>prolog</code></strong> (default, via <code>janus_swi</code>): consults an inline SWI-Prolog <code>program</code> string or a <code>.pl</code> file at <code>data_root</code> into an isolated module. Config <code>variables</code> and <code>external_data</code> are asserted as <code>mf_var(Key, Value)</code> facts, and <code>seed</code> seeds SWI-Prolog's RNG (<code>set_random(seed(Seed + Rank))</code>).</li>
+<li><strong><code>python</code></strong>: runs a live Python callable, inline Python source string, or <code>.py</code> file at <code>data_root</code>. Function signatures are inspected automatically to inject requested arguments (<code>rng</code>, <code>variables</code>/<code>vars</code>, <code>data</code>/<code>external_data</code>, <code>index</code>/<code>i</code>, <code>n</code>/<code>num_samples</code>, or individual variable names). Both generator functions (<code>yield</code>) and per-sample functions (<code>return</code>) are supported.</li>
+</ul>
+<p>Outputs can be plain strings (auto-wrapped under <code>text_column</code>) or structured dicts (supporting labels, metadata, and raw MDAT materialization).</p>
+<h2 id="configuration"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Configuration<a class="headerlink" href="#configuration" title="Permanent link"></a></h2>
+<div class="highlight"><pre><span></span><code><span class="nt">data</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">generative</span>
+<span class="w">    </span><span class="nt">engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">prolog</span>
+<span class="w">    </span><span class="nt">data_root</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">examples/math_generator.pl</span>
+<span class="w">    </span><span class="nt">entry</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">generate</span>
+<span class="w">    </span><span class="nt">num_samples</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10000</span>
+<span class="w">    </span><span class="nt">seed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">42</span>
+<span class="w">    </span><span class="nt">variables</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Z</span>
+<span class="w">      </span><span class="nt">digits</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<span class="w">      </span><span class="nt">option</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">as_pretrain</span>
+<span class="w">    </span><span class="nt">batch_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span>
+<span class="w">    </span><span class="nt">max_seq_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">128</span>
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>engine</code></td>
+<td><code>"prolog"</code> or <code>"python"</code> (extensible via <code>register_generative_engine</code>)</td>
+</tr>
+<tr>
+<td><code>program</code></td>
+<td>Inline Prolog or Python source string (RPC-friendly); overrides <code>data_root</code></td>
+</tr>
+<tr>
+<td><code>data_root</code></td>
+<td>Optional path to a <code>.pl</code> or <code>.py</code> file when <code>program</code> is not set</td>
+</tr>
+<tr>
+<td><code>entry</code></td>
+<td>Prolog predicate/query (e.g. <code>generate</code> or <code>generate_math(X)</code>) or Python function name</td>
+</tr>
+<tr>
+<td><code>num_samples</code></td>
+<td>Epoch length (<code>None</code> produces an unbounded stream)</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td>Optional RNG seed (offset per distributed rank)</td>
+</tr>
+<tr>
+<td><code>variables</code></td>
+<td>Dict of live parameters injected into the generator</td>
+</tr>
+<tr>
+<td><code>external_data</code></td>
+<td>Dict mapping names to literal lists/dicts or <code>.json</code>/<code>.jsonl</code>/<code>.txt</code>/<code>.csv</code> file paths</td>
+</tr>
+<tr>
+<td><code>engine_args</code></td>
+<td>Optional engine-specific arguments (e.g. <code>{"backtrack": true}</code> for Prolog)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="live-inspection-variables-mdat-materialization"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Live inspection, variables &amp; MDAT materialization<a class="headerlink" href="#live-inspection-variables-mdat-materialization" title="Permanent link"></a></h2>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.dataclasses.data_dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerativeDataModuleConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.generative_dataset</span><span class="w"> </span><span class="kn">import</span> <span class="n">GenerativeDataset</span>
+
+<span class="n">cfg</span> <span class="o">=</span> <span class="n">GenerativeDataModuleConfig</span><span class="p">(</span>
+    <span class="n">data_root</span><span class="o">=</span><span class="s2">&quot;examples/math_generator.pl&quot;</span><span class="p">,</span>
+    <span class="n">engine</span><span class="o">=</span><span class="s2">&quot;prolog&quot;</span><span class="p">,</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
+    <span class="n">variables</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;field&quot;</span><span class="p">:</span> <span class="s2">&quot;Q&quot;</span><span class="p">,</span> <span class="s2">&quot;digits&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;option&quot;</span><span class="p">:</span> <span class="s2">&quot;as_pretrain&quot;</span><span class="p">},</span>
+<span class="p">)</span>
+<span class="n">ds</span> <span class="o">=</span> <span class="n">GenerativeDataset</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">preview</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">preview</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">variables</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;field&quot;</span><span class="p">:</span> <span class="s2">&quot;C&quot;</span><span class="p">,</span> <span class="s2">&quot;option&quot;</span><span class="p">:</span> <span class="s2">&quot;as_benchmark&quot;</span><span class="p">,</span> <span class="s2">&quot;eval_task&quot;</span><span class="p">:</span> <span class="s2">&quot;yes_no&quot;</span><span class="p">})</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">set_seed</span><span class="p">(</span><span class="mi">123</span><span class="p">)</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">set_variables</span><span class="p">(</span><span class="n">digits</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">to_mdat</span><span class="p">(</span><span class="s2">&quot;math_corpus.mdat&quot;</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">5000</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Commands <code>data.gen_examples</code>, <code>data.gen_inspect</code>, <code>data.gen_sample</code>, <code>data.gen_export</code>, <code>data.gen_to_mdat</code>, <code>data.gen_save_program</code>, <code>data.prolog_packs</code>, and <code>data.prolog_pack_install</code> expose live inspection, sampling (with <code>start</code> pagination), JSONL/TXT export (local or remote), MDAT materialization, and SWI-Prolog pack / resource directory management over CLI, RPC, and the GUI <strong>Data &amp; MDAT → Generative Dataset</strong> studio.</p>
+<h2 id="auto-parsed-var-pack-and-env-annotations"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Auto-parsed <code>@var</code>, <code>@pack</code>, and <code>@env</code> annotations<a class="headerlink" href="#auto-parsed-var-pack-and-env-annotations" title="Permanent link"></a></h2>
+<p>Adding <code>% @var</code> (Prolog) or <code># @var</code> (Python) header comments lets <code>parse_generative_schema()</code> and the GUI Generative Dataset studio automatically build interactive controls (dropdowns, radio buttons, sliders, multiselect checkboxes, numeric/text inputs) with live auto-sampling and Prev/Next sample history navigation. Prolog scripts can also declare external packs and resource environment variables:</p>
+<div class="highlight"><pre><span></span><code><span class="c1">% @title WordNet Lexical Generator</span>
+<span class="c1">% @description WordNet lexical relation generator.</span>
+<span class="c1">% @entry generate</span>
+<span class="c1">% @pack wordnet  source=wordnet  library=wn  doc=&quot;SWI-Prolog WordNet pack (pack_install(wordnet))&quot;</span>
+<span class="c1">% @env  WNDB     default=/usr/local/WordNet-3.0  asset_subdir=wordnet  file=wn_s.pl  doc=&quot;WordNet 3.0 Prolog DB folder (WNprolog-3.0); works in $MATFORMER_ASSETS/wordnet without root&quot;</span>
+<span class="c1">% @var  lang     kind=choice default=en options=en,it,fr,es,de label=&quot;Language&quot;</span>
+</code></pre></div>
+
+<ul>
+<li><code>@pack</code>: checked by <code>data.prolog_packs</code> and installable via <code>data.prolog_pack_install(source=...)</code> (pack name, URL, <code>.zip</code>/<code>.tgz</code>, or local <code>.pl</code> file) or the GUI <strong>Packs / Env…</strong> dialog. Optional <code>library=&lt;mod&gt;</code> lets a pack declare a library module name different from the pack name (e.g. pack <code>wordnet</code> provides <code>library(wn)</code>).</li>
+<li><code>@env</code>: resolved automatically from <code>os.environ</code>, persisted overrides in <code>$MATFORMER_ASSETS/prolog_env.json</code> (set via <code>prolog_pack_install(env_var=..., env_path=...)</code> without root), <code>$MATFORMER_ASSETS/&lt;asset_subdir&gt;</code>, or <code>default</code>; optional <code>file=&lt;name&gt;</code> verifies that the required file exists inside the directory (warning clearly if missing or incomplete).</li>
+<li>Supported <code>@var</code> <code>kind</code> values: <code>text</code>, <code>int</code>, <code>float</code>, <code>bool</code>, <code>choice</code>, <code>radio</code>, <code>slider</code>, <code>multi</code>, <code>dual_list</code>, <code>json</code>.</li>
+</ul>
+<h2 id="included-prolog-examples"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Included Prolog examples<a class="headerlink" href="#included-prolog-examples" title="Permanent link"></a></h2>
+<ul>
+<li><span class="broken-link" title="missing target: file:examples/math_generator.pl">examples/math_generator.pl</span>: arithmetic across <code>N</code>/<code>Z</code>/<code>Q</code>/<code>R</code>/<code>C</code> plus <code>modular_addition</code> (<code>modulus</code>, e.g. 97 or 113 for grokking/interpretability studies), multi-language templates (<code>en</code>, <code>it</code>, <code>fr</code>, <code>es</code>, <code>de</code>), configurable <code>tasks</code>, <code>digits</code>, <code>option</code> (<code>as_pretrain</code> / <code>as_benchmark</code>), and <code>eval_task</code> (<code>regression</code> / <code>yes_no</code> / <code>qa</code>).</li>
+<li><span class="broken-link" title="missing target: file:examples/wordnet.pl">examples/wordnet.pl</span>: WordNet lexical tasks (<code>gloss</code>, <code>hypernym</code>, <code>synonym</code>, <code>antonym</code>, <code>part</code>) with multi-language templates (<code>en</code>, <code>it</code>, <code>fr</code>, <code>es</code>, <code>de</code>) across <code>as_pretrain</code>, <code>as_benchmark</code> (<code>qa</code>, <code>cloze</code>, <code>yes_no</code>), and <code>as_probing</code> (<code>binary_probe</code> -&gt; <code>0</code>/<code>1</code> two-word pairs with configurable <code>pair_sep</code>; <code>multiclass_probe</code> -&gt; <code>0..5</code> relation class + <code>label_name</code>), using SWI-Prolog's <code>wordnet</code> pack (<code>library(wn)</code>) + WordNet 3.0 Prolog DB (<code>wn_s.pl</code> in <code>WNDB</code>) when available and warning clearly when falling back to the compact English mini-lexicon.</li>
+</ul>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#built-in-engines">Built-in engines</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#live-inspection-variables-mdat-materialization">Live inspection, variables &amp;amp; MDAT materialization</a></li><li><a href="#auto-parsed-var-pack-and-env-annotations">Auto-parsed @var, @pack, and @env annotations</a></li><li><a href="#included-prolog-examples">Included Prolog examples</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

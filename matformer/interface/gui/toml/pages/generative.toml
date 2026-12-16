@@ -1,0 +1,229 @@
+[page]
+id = "generative"
+title = "Generative Dataset"
+via = "mdat.call"
+on_open = ["gen_programs"]
+
+[[page.actions]]
+type = "button"
+text = "Sample"
+variant = "primary"
+do = [ { python = "matformer.interface.gui.core.mdat:gen_run_sample" } ]
+
+[[page.actions]]
+type = "button"
+text = "Train model…"
+variant = "ghost"
+tip = "Open the Training wizard prefilled with this generative program and its current options"
+do = [ { python = "matformer.interface.gui.core.mdat:gen_launch_wizard", wizard_id = "train" } ]
+
+[[page.actions]]
+type = "button"
+text = "Train MultiProbe…"
+variant = "ghost"
+tip = "Open the MultiProbe wizard prefilled with this generative program and its current options"
+do = [ { python = "matformer.interface.gui.core.mdat:gen_launch_wizard", wizard_id = "train_multiprobe" } ]
+
+[[page.actions]]
+type = "button"
+text = "Convert to MDAT…"
+variant = "ghost"
+do = [ { dialog = "gen_to_mdat" } ]
+
+[[page.actions]]
+type = "menubutton"
+text = "Export…"
+variant = "ghost"
+items = [
+  { label = "Export JSONL / TXT (server)…", do = [ { dialog = "gen_export_remote" } ] },
+  { label = "Export JSONL / TXT (local)…", do = [ { dialog = "gen_export_local" } ] },
+]
+
+[[page.actions]]
+type = "menubutton"
+text = "Packs / Env…"
+variant = "ghost"
+items = [
+  { label = "Check packs & env status", do = [ { python = "matformer.interface.gui.core.mdat:gen_check_packs" } ] },
+  { label = "Install pack / Set env dir…", do = [ { dialog = "prolog_pack_install" } ] },
+]
+
+[source.gen_programs]
+cmd = "gen_examples"
+
+[source.gen_samples]
+cmd = "gen_sample"
+when = { field = "gen_loaded", truthy = true }
+args = { engine = "{value.gen_engine|prolog}", program = "{value.gen_program}", path = "{value.gen_path}", entry = "{value.gen_entry|generate}", n = "{value.gen_n:int}", seed = "{value.gen_seed}", variables = "{value.gen_vars}", external_data = "{value.gen_ext}", text_column = "{value.gen_text_col|text}" }
+
+# ── Toolbar 1: Server-side program management ─────────────────────────────────
+
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [2, 2]] }
+children = [
+  { type = "label", text = "Program:" },
+  { type = "combo", id = "gen_example", values_source = "gen_programs", value_column = "name", width = 22, layout = { side = "left", pad = [4, 0] }, do = [ { python = "matformer.interface.gui.core.mdat:gen_load", mode = "example" } ] },
+  { type = "button", text = "Open from server…", variant = "ghost", layout = { pad = [[4, 0], 0] }, tip = "Browse the connected server filesystem for any .pl or .py program", do = [ { python = "matformer.interface.gui.core.mdat:gen_open_server" } ] },
+  { type = "button", text = "Upload local…", variant = "ghost", layout = { pad = [[4, 0], 0] }, tip = "Upload a local .pl or .py file to $MATFORMER_ASSETS/programs/ on the server", do = [ { python = "matformer.interface.gui.core.mdat:gen_upload_local" } ] },
+  { type = "button", text = "Save", variant = "ghost", layout = { pad = [[4, 0], 0] }, tip = "Save editor buffer back to the server file", do = [ { python = "matformer.interface.gui.core.mdat:gen_save_quick" } ] },
+  { type = "button", text = "Save as…", variant = "ghost", layout = { pad = [[2, 0], 0] }, do = [ { dialog = "gen_save_program" } ] },
+  { type = "button", text = "New template", variant = "ghost", right = true, do = [ { python = "matformer.interface.gui.core.mdat:gen_new_template", template_prolog = "% @title Custom Prolog Generator\n% @description Edit rules and @var annotations, then click Parse @vars or Sample.\n% @entry generate\n% @var max_val kind=slider default=50 min=5 max=500 step=5 label=\"Max value\"\n% @var mode    kind=radio  default=pretrain options=pretrain,benchmark label=\"Mode\"\n\n:- use_module(library(random)).\n\ngenerate(Out) :-\n    (mf_var(max_val, M) -> true ; M = 50),\n    (mf_var(mode, Mode) -> true ; Mode = \"pretrain\"),\n    random_between(0, M, A),\n    random_between(0, M, B),\n    S is A + B,\n    ( Mode == \"benchmark\" ->\n        format(string(P), \"Compute ~w + ~w =\", [A, B]),\n        Out = _{text: P, label: S}\n    ; format(string(Out), \"~w + ~w = ~w\", [A, B, S])\n    ).\n", template_python = "# @title Custom Python Generator\n# @description Edit rules and @var annotations, then click Parse @vars or Sample.\n# @entry generate\n# @var max_val kind=slider default=50 min=5 max=500 step=5 label=\"Max value\"\n# @var prefix  kind=text   default=\"Example\" label=\"Prefix\"\n\ndef generate(rng, max_val=50, prefix=\"Example\", index=0):\n    a, b = rng.randint(0, int(max_val)), rng.randint(0, int(max_val))\n    return {\"text\": f\"{prefix} #{index}: {a} + {b} = {a + b}\", \"label\": a + b}\n" } ] },
+]
+
+# ── Toolbar 2: Engine, entry, sampling & seed ─────────────────────────────────
+
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "label", text = "Server path:" },
+  { type = "entry", id = "gen_path", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] }, keys = "return", do = [ { python = "matformer.interface.gui.core.mdat:gen_load", mode = "file" } ] },
+  { type = "button", text = "Reload", variant = "ghost", do = [ { python = "matformer.interface.gui.core.mdat:gen_load", mode = "file" } ] },
+  { type = "label", text = "Engine:", layout = { side = "left", pad = [[8, 0], 0] } },
+  { type = "combo", id = "gen_engine", values = ["prolog", "python"], default = "prolog", width = 8, layout = { side = "left", pad = [4, 0] } },
+  { type = "label", text = "Entry:" },
+  { type = "entry", id = "gen_entry", default = "generate", width = 12, layout = { side = "left", pad = [4, 0] } },
+  { type = "label", text = "N:" },
+  { type = "entry", id = "gen_n", default = "8", width = 4, layout = { side = "left", pad = [4, 0] }, keys = "return", do = [ { python = "matformer.interface.gui.core.mdat:gen_run_sample" } ] },
+  { type = "label", text = "Seed:" },
+  { type = "entry", id = "gen_seed", default = "42", width = 6, layout = { side = "left", pad = [4, 0] }, keys = "return", do = [ { python = "matformer.interface.gui.core.mdat:gen_run_sample" } ] },
+  { type = "check", id = "gen_auto", text = "Auto-sample", default = true, layout = { side = "left", pad = [6, 0] } },
+  { type = "button", text = "Parse @vars", variant = "ghost", tip = "Parse % @var / # @var comments from the editor into live controls", do = [ { python = "matformer.interface.gui.core.mdat:gen_load", mode = "editor" } ] },
+]
+
+# ── Main tabbed workspace: (Explore & Sample) | (Program Editor) ──────────────
+
+[[view]]
+type = "tabs"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "box", tab = "Explore & Sample", children = [
+    { type = "paned", orient = "horizontal", layout = { stretch = "both", grow = true }, children = [
+      { type = "box", weight = 4, children = [
+        { type = "head", text = "Generator Options (@var)", layout = { stretch = "x", pad = [0, [4, 2]] } },
+        { type = "scrollbox", width = 380, layout = { stretch = "both", grow = true }, children = [
+          { type = "fields", id = "gen_var_form", fields_source = "gen_schema", load = "{data.gen_schema.defaults}", label_minsize = 115, layout = { stretch = "x", pad = [6, 4] }, do = [ { python = "matformer.interface.gui.core.mdat:gen_auto_sample" } ] },
+        ] },
+        { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+          { type = "label", text = "Extra vars:" },
+          { type = "entry", id = "gen_vars", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] }, keys = "return", do = [ { python = "matformer.interface.gui.core.mdat:gen_run_sample" } ] },
+          { type = "label", text = "Ext data:", layout = { side = "left", pad = [[6, 0], 0] } },
+          { type = "entry", id = "gen_ext", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] }, keys = "return", do = [ { python = "matformer.interface.gui.core.mdat:gen_run_sample" } ] },
+          { type = "label", text = "Col:", layout = { side = "left", pad = [[6, 0], 0] } },
+          { type = "entry", id = "gen_text_col", default = "text", width = 7, layout = { side = "left", pad = [4, 0] } },
+        ] },
+      ] },
+      { type = "paned", orient = "vertical", weight = 6, children = [
+        { type = "box", weight = 3, children = [
+          { type = "row", layout = { stretch = "x", pad = [0, [2, 2]] }, children = [
+            { type = "head", text = "Generated Samples" },
+            { type = "button", text = "|<", width = 3, variant = "ghost", layout = { pad = [[8, 0], 0] }, tip = "First page", do = [ { python = "matformer.interface.gui.core.mdat:gen_page_step", mode = "first" } ] },
+            { type = "button", text = "< Prev", variant = "ghost", tip = "Previous already-sampled page", do = [ { python = "matformer.interface.gui.core.mdat:gen_page_step", mode = "prev" } ] },
+            { type = "label", id = "gen_page_label", source = "gen_samples", text = "{data.gen_page_label|page 0/0}", tone = "muted", layout = { side = "left", pad = [6, 0] } },
+            { type = "button", text = "Next >", variant = "ghost", tip = "Next page (samples N more at end)", do = [ { python = "matformer.interface.gui.core.mdat:gen_page_step", mode = "next" } ] },
+          ] },
+          { type = "table", id = "gen_samples", source = "gen_samples", columns = ["sample", "text", "fields"], height = 16, empty = "Pick a Program, click Open from server…, or switch to Program Editor.", layout = { stretch = "both", grow = true }, on_select = [ { python = "matformer.interface.gui.core.mdat:gen_show_sample" } ], menu = [ { label = "Run in Task", do = [ { python = "matformer.interface.gui.core.mdat:gen_run_in_task" } ] }, { label = "Copy row", do = [ { copy_row = true } ] } ] },
+        ] },
+        { type = "box", weight = 2, children = [
+          { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+            { type = "head", text = "Sample / Status Detail" },
+            { type = "button", text = "Clear", variant = "ghost", right = true, do = [ { clear = "gen_detail" } ] },
+          ] },
+          { type = "console", id = "gen_detail", font = "serif", rows = 8, layout = { stretch = "both", grow = true } },
+        ] },
+      ] },
+    ] },
+  ] },
+  { type = "box", tab = "Program Editor", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "head", text = "Program Source" },
+      { type = "button", text = "Parse @vars & Sample", variant = "primary", layout = { pad = [[10, 0], 0] }, tip = "Parse % @var / # @var annotations from this buffer and refresh samples", do = [ { python = "matformer.interface.gui.core.mdat:gen_load", mode = "editor" } ] },
+      { type = "button", text = "Save", variant = "ghost", layout = { pad = [[6, 0], 0] }, do = [ { python = "matformer.interface.gui.core.mdat:gen_save_quick" } ] },
+      { type = "button", text = "Save as…", variant = "ghost", layout = { pad = [[2, 0], 0] }, do = [ { dialog = "gen_save_program" } ] },
+      { type = "button", text = "Download local copy…", variant = "ghost", right = true, do = [ { export_text = true, from = "gen_program", title = "Download copy of program locally", filename = "generator.pl" } ] },
+    ] },
+    { type = "textarea", id = "gen_program", height = 26, wrap = "none", layout = { stretch = "both", grow = true } },
+  ] },
+]
+
+[action.open]
+do = [
+  { python = "matformer.interface.gui.core.mdat:gen_load", mode = "path" },
+]
+
+# ── Dialogs ───────────────────────────────────────────────────────────────────
+
+[dialog.gen_to_mdat]
+title = "Convert Generative Dataset to MDAT"
+accept = "Generate & Save"
+min_width = 580
+check = "Run as background job"
+fields = [
+  { name = "output_dir", label = "Output MDAT folder (server)", kind = "path" },
+  { name = "name", label = "Dataset name (optional)", kind = "text" },
+  { name = "num_samples", label = "Number of samples", kind = "int", default = 1000 },
+  { name = "raw", label = "Archive raw dicts", kind = "bool", default = false },
+  { name = "tokenizer", label = "Tokenizer (if pretokenizing)", kind = "text" },
+  { name = "chunk_size", label = "Chunk size", kind = "int", default = 512 },
+  { name = "pretokenize", label = "Pretokenize immediately", kind = "bool", default = false },
+  { name = "shuffle", label = "Shuffle default view", kind = "bool", default = true },
+]
+require = ["output_dir", "num_samples"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:gen_submit", cmd_name = "gen_to_mdat", open_container = false },
+]
+
+[dialog.gen_export_remote]
+title = "Export Generative Dataset (Server)"
+accept = "Export"
+min_width = 540
+check = "Run as background job"
+fields = [
+  { name = "output", label = "Server output file path", kind = "path" },
+  { name = "format", label = "Format", kind = "choice", default = "jsonl", options = ["jsonl", "txt"] },
+  { name = "num_samples", label = "Number of samples", kind = "int", default = 1000 },
+]
+require = ["output", "num_samples"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:gen_submit", cmd_name = "gen_export", open_container = false },
+]
+
+[dialog.gen_export_local]
+title = "Export Generative Dataset (Local)"
+accept = "Choose local file…"
+min_width = 460
+fields = [
+  { name = "format", label = "Format", kind = "choice", default = "jsonl", options = ["jsonl", "txt"] },
+  { name = "num_samples", label = "Number of samples", kind = "int", default = 500 },
+]
+require = ["num_samples"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:gen_export_local" },
+]
+
+[dialog.gen_save_program]
+title = "Save Program on Server"
+accept = "Save"
+min_width = 540
+fields = [
+  { name = "path", label = "Server path (or filename for $MATFORMER_ASSETS/programs/)", kind = "path", default = "{value.gen_path}" },
+]
+require = ["path"]
+do = [
+  { python = "matformer.interface.gui.core.mdat:gen_submit", cmd_name = "gen_save_program", open_container = false, refresh = ["gen_programs"] },
+]
+
+[dialog.prolog_pack_install]
+title = "Install SWI-Prolog Pack / Configure Resource Env"
+accept = "Apply"
+min_width = 580
+fields = [
+  { name = "source", label = "Pack name, URL, .zip, or .pl (optional)", kind = "text", doc = "e.g. wordnet, a pack URL, or a server .zip/.pl path (supports $MATFORMER_ASSETS)." },
+  { name = "upgrade", label = "Upgrade if already installed", kind = "bool", default = false },
+  { name = "env_var", label = "Resource env var (optional)", kind = "text", doc = "e.g. WNDB (persisted across restarts without needing root)." },
+  { name = "env_path", label = "Resource directory path (optional)", kind = "path", doc = "Directory on server (e.g. $MATFORMER_ASSETS/wordnet)." },
+]
+do = [
+  { python = "matformer.interface.gui.core.mdat:gen_submit", cmd_name = "prolog_pack_install", open_container = false },
+]

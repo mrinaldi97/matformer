@@ -1,0 +1,72 @@
+# Registry: browse registered components AND inspect/edit repo-root registry.ini overrides.
+
+[page]
+id = "registry"
+title = "Registry"
+subtitle = "categories, variants, implementations & registry.ini overrides"
+on_open = ["categories", "ini_entries"]
+
+[source.categories]
+local = "registry.categories"
+
+[source.detail]
+local = "registry.detail"
+
+[source.ini_entries]
+rpc = "reg.ini_get"
+at = "entries"
+
+[[view]]
+type = "tabs"
+id = "reg_tabs"
+layout = { stretch = "both", grow = true }
+children = [
+  { tab = "Catalog", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "button", text = "Refresh", variant = "primary", do = [{ refresh = ["categories", "detail"] }] },
+      { type = "entry", id = "filter", layout = { side = "left", stretch = "x", grow = true, pad = [8, 0] }, filter_on = "cats" },
+    ] },
+    { type = "paned", layout = { stretch = "both", grow = true }, children = [
+      { type = "table", id = "cats", weight = 2, source = "categories", columns = ["category", "default", "variants"], height = 16, empty = "Registry is empty.", filter_by = "{value.filter}", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ refresh = ["detail"] }], menu = [
+        { label = "Set override in registry.ini…", do = [{ dialog = "edit_ini" }] },
+        { label = "Copy category", do = [{ copy = "{row.category}" }] },
+      ] },
+      { type = "box", weight = 3, children = [
+        { type = "head", id = "detail_title", text = "Category detail", layout = { stretch = "x" } },
+        { type = "tree", id = "detail", source = "detail", group_by = "variant", label = "{row.entry}", child_label = "{row.detail}", key_heading = "entry", width = 520, height = 16, layout = { stretch = "both", grow = true } },
+      ] },
+    ] },
+  ] },
+  { tab = "Overrides (registry.ini)", type = "box", fetch = ["ini_entries"], children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "button", text = "+ Add / Edit override…", variant = "primary", do = [{ dialog = "edit_ini" }] },
+      { type = "button", text = "Remove selected", variant = "danger", from_table = "ini_table", enable_if = "{row.category}", layout = { pad = [6, 0] }, do = [
+        { confirm = "Remove override [{row.category}] {row.variant} from registry.ini?" },
+        { rpc = "reg.ini_delete", params = { category = "{row.category}", variant = "{row.variant}" }, toast = true, refresh = ["ini_entries"] },
+      ] },
+      { type = "entry", id = "ini_filter", filter_on = "ini_table", layout = { side = "left", stretch = "x", grow = true, pad = [6, 0] } },
+      { type = "button", text = "Refresh", variant = "ghost", do = [{ refresh = ["ini_entries"] }] },
+    ] },
+    { type = "table", id = "ini_table", source = "ini_entries", columns = ["category", "variant", "implementation", "available"], height = 16, empty = "No overrides in registry.ini (default priority queue active).", filter_by = "{value.ini_filter}", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ dialog = "edit_ini" }], menu = [
+      { label = "Edit override…", do = [{ dialog = "edit_ini" }] },
+      { label = "Remove override", do = [
+        { confirm = "Remove override [{row.category}] {row.variant}?" },
+        { rpc = "reg.ini_delete", params = { category = "{row.category}", variant = "{row.variant}" }, toast = true, refresh = ["ini_entries"] },
+      ] },
+    ] },
+  ] },
+]
+
+[dialog.edit_ini]
+title = "Edit registry.ini override"
+accept = "Save override"
+min_width = 460
+fields = [
+  { name = "category", label = "Category", kind = "text", doc = "e.g. attention, mlp, norm, positional_encoding, tokenizer" },
+  { name = "variant", label = "Variant", kind = "text", doc = "e.g. normal, swiglu, rmsnorm, rope" },
+  { name = "implementation", label = "Implementation", kind = "text", doc = "e.g. sdpa, torch, flash, huggingface" },
+]
+require = ["category", "variant", "implementation"]
+do = [
+  { rpc = "reg.ini_set", params = { category = "{answers.category}", variant = "{answers.variant}", implementation = "{answers.implementation}" }, toast = true, refresh = ["ini_entries"] },
+]

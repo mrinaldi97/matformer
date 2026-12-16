@@ -1,103 +1,74 @@
 ---
-title: CheckpointHolder
+title: CheckpointHolder and adapters
+short_description: How CheckpointHolder streams lazy stable weights, applies einx transforms, and maps foreign architectures via YAML adapters.
 sources:
   - matformer/loading/checkpoint_holder.py
   - matformer/loading/matformer_holder.py
   - matformer/loading/huggingface_holder.py
   - matformer/loading/utils.py
+category_docs: [checkpoint_holder]
 ---
-# CheckpointHolder
+# CheckpointHolder and adapters
 
-A `CheckpointHolder` reads one external checkpoint format. The wrapper, the trainer and `load_model` use the holder interface, so a Matformer checkpoint, a HuggingFace folder and a raw safetensors file are loaded through the same path.
+> [!NOTE]
+> If you just want to load a local checkpoint, HuggingFace model, or saved plugin into Matformer, start with [[loading/pretrained-models | Loading pre-trained models]]. This page explains the underlying `CheckpointHolder` abstraction and how YAML adapters translate external architectures.
 
-The base class implements renaming, `N`-templated layer keys, weight transforms, lazy streaming and the missing/unexpected report. A subclass implements the format-specific parts:
+Instead of scattering format-specific `if hf:` or `if gguf:` branches across the wrapper and trainer, Matformer isolates every external checkpoint format behind one interface: [[file:matformer/loading/checkpoint_holder.py:CheckpointHolder | CheckpointHolder]]. The base class owns everything that is format-independent, `N`-templated layer expansion, source-key prefix aliasing, `einx` weight transformations, lazy tensor streaming, `wanted`/`discard` filtering, and unresolved-key reporting, while subclasses only know *where* a format stores its config, raw tensors, chat template, and optional training states or plugins.
 
-* `_DEFS`: the folder with its adapter definitions (YAML);
-* `__init__`: sets `source_config`, `definition` and `num_layers`;
-* `_raw_weights`: returns a dict-like view of the raw source tensors;
-* `get_configs`: converts the native config into `MatformerConfigs`.
+## Lazy streaming and key selection
 
-## Choosing a holder
+Loading a large model by materializing two full copies of its weights in RAM or VRAM is an easy way to OOM before training even begins. Calling `holder.get_weights(definition=None, wanted=None, discard=None)` therefore does not return a giant in-memory dictionary: it returns a lazy [[file:matformer/loading/utils.py:StableWeights | StableWeights]] stream backed by memory-mapped `.ckpt`/`.pt` files or on-demand shard readers (`_ShardedWeights`). Tensors are fetched, transformed, and copied into the model one at a time, and `holder.release()` drops all references as soon as loading completes.
 
-`make_holder(path, **kwargs)` splits a `scheme://path` string and asks the registry for the holder type:
+`wanted` and `discard` (mutually exclusive) accept a stable key, an `fnmatch` glob, or a list of patterns. The filter is pushed right into the stream: plain renames whose target key is filtered out are never read from disk, and any `weight_transforms` rule whose outputs are all discarded is skipped before its operation ever runs. Any real source tensor that was neither consumed by a rename nor used by a transform is recorded in `holder.unresolved` and surfaced in `load_model`'s `unexpected` report rather than silently dropped.
 
-```python
-make_holder("checkpoints/run.ckpt")        # scheme absent -> matformer
-make_holder("hf://meta-llama/Llama-3-8B")  # HuggingFace (local folder or hub id)
-make_holder("modelscope://org/model")      # ModelScope
-make_holder("gguf://path/to/model.gguf")   # GGUF
-```
+## Adapter definitions
 
-The `checkpoint_holder` registry category is where a new format is added. The base class is `CheckpointHolder`; the built-ins are `matformer`, `hf`, `modelscope` and `gguf`.
-
-## The lazy weight view
-
-`get_weights(definition=None, wanted=None, discard=None)` returns a `StableWeights` object. The tensors are materialised when the wrapper iterates it, so a large checkpoint is read one tensor at a time and unwanted tensors are not fetched.
-
-`wanted` and `discard` are mutually exclusive. Each is a stable key, an fnmatch pattern, or a list of them:
-
-```python
-holder.get_weights(wanted=["encoder.*", "lm_head.*"])
-holder.get_weights(discard="*.bias")
-```
-
-The selection applies to the plain renames and to the transform rules. A rule whose outputs are all discarded is skipped before the op runs, which is how loading only the LM head from a donor avoids materialising the backbone.
-
-`holder.unresolved` is filled during the stream with the source keys that could not be placed. The wrapper adds it to the unexpected list, so a key that exists in the source but has no stable name is reported rather than silently dropped.
-
-## The adapter definition
-
-An adapter is a YAML file in `_DEFS/<model_type>.yaml`. Its schema is the same for the built-in adapters and for a user override:
+Foreign formats map onto Matformer's [[components/matformer-module#parameterrenamer | stable parameter names]] and `MatformerConfigs` via declarative YAML adapters living in a holder's `_DEFS` directory (for HuggingFace, `matformer/loading/adapters/huggingface/<model_type>.yaml`):
 
 ```yaml
-alias: mistral                 # another <model_type>.yaml to use instead
-num_layers: 32                 # optional, overrides the holder's own
-source_config: {...}           # optional, overrides the holder's own (for axis sizes)
-weight_mapping:
-  - "model.layers.N.self_attn.q_proj.weight": "encoder.blocks.layers.N.attn.q_proj.weight"
-weight_transforms:
-  - sources: [q_proj, k_proj, v_proj]
-    outputs: [qkv_proj]
-    op: stack
-    pattern: "s ... -> ..."
-    axes: {q: 32, k: 8, v: 8}
+defaults:
+  model:
+    tie_word_embeddings: false
+    lm_head_bias: false
+
+model_mapping:
+  hidden_size: hidden_size
+  num_hidden_layers: num_hidden_layers
+  default_layer.sequence_mixer_config.num_attention_heads: num_attention_heads
+
+derived:
+  model.ffn_factor: "intermediate_size / hidden_size"
+
 source_key_aliases: ["model.", "transformer."]
+
+weight_mapping:
+  - "encoder.blocks.layers.N.attn.q_proj.weight": "model.layers.N.self_attn.q_proj.weight"
+
+weight_transforms:
+  - sources: ["model.layers.N.self_attn.q_proj.weight",
+              "model.layers.N.self_attn.k_proj.weight",
+              "model.layers.N.self_attn.v_proj.weight"]
+    outputs: ["encoder.blocks.layers.N.attn.qkv_proj.weight"]
+    stack: true
+    op: rearrange
+    pattern: "s h c -> (s h) c"
 ```
 
-The `N` token is replaced by the layer index only when it is a whole dot-separated segment, so `LayerNorm` is not touched. `weight_transforms` uses `einx`: the `axes` values may be literals, dotted paths into `source_config`, or products of them. A rule that returns one tensor for several outputs is unbound along axis 0.
+A few details make adapters concise even for tricky architectures:
 
-A definition that is only a pointer (`alias: mistral`) loads another adapter, with cycle detection. This is how a new architecture that is identical to a supported family needs no mapping at all.
+* **Config conversion (`convert_and_import`)**: `defaults` seeds baseline values, every `<section>_mapping` copies fields (with dotted paths into nested configs like `text_config.hidden_size`), and `derived` evaluates simple expressions over `source_config` for values that need arithmetic.
+* **`N` templates**: the token `N` is expanded across `0 .. num_layers - 1` only when it appears as a whole dot-separated segment, so names like `LayerNorm` are never touched.
+* **Weight transforms**: `op` can be any public `einx` operation (default `rearrange`) with `axes` resolved from literals, dotted paths into `source_config`, or products of them, or, when `pattern` is omitted, any plain `torch` function (such as `exp` or `sqrt`). Setting `stack: true` stacks multiple source tensors along a leading axis before applying the pattern; an operation returning one tensor for multiple `outputs` is automatically unbound along axis 0.
+* **Source key aliases**: `source_key_aliases` tries stripping or prepending common prefixes (e.g. `model.` vs bare keys in encoder-only checkpoints) without duplicating mappings.
+* **One-line aliases**: if a new architecture uses the exact same config and weight layout as an existing family, its YAML only needs `alias: mistral` (with built-in cycle detection).
 
-## MatformerCheckpointHolder
+## Built-in holders and adding new ones
 
-This is the native holder. It accepts:
+Holders are registered under [[registry_category:checkpoint_holder | `checkpoint_holder`]] and instantiated by [[file:matformer/loading/utils.py:make_holder | make_holder(path, **kwargs)]], which splits `scheme://path` and defaults to `matformer` when no scheme is present:
 
-* a `.ckpt` file: weights, configs and states from a Matformer checkpoint;
-* a raw weights file (`.pt` or `.safetensors`): weights only, no configs;
-* a folder: all the YAML files as configs plus exactly one weight file.
+* **[[registry:checkpoint_holder.matformer | `matformer`]]** (`MatformerCheckpointHolder`): handles native `.ckpt` files (memory-mapped on CPU, carrying weights, `configs`, optional `chat_template`, and training states filtered by `what_to_reset`), managed checkpoint directories (with `list_checkpoints` / `switch_checkpoint`), folders of YAMLs + weights, raw `.pt`/`.safetensors`, and saved `Plugin.save` files or `*_plugins/` folders.
+* **[[registry:checkpoint_holder.hf | `hf`]]** (`HuggingFaceCheckpointHolder`): resolves local folders or downloads Hub repos, transparently redirects `model_type: "matformer"` repos back to `MatformerCheckpointHolder`, reads `config.json` and `tokenizer_config.json`'s `chat_template`, and lazily streams sharded (`*.index.json`) or single-file weights.
+* **[[registry:checkpoint_holder.modelscope | `modelscope`]]** (`ModelScopeCheckpointHolder`): subclasses the HF holder, overriding only `_resolve_source` to download from ModelScope.
+* **[[registry:checkpoint_holder.sae | `sae`]]** (`SAECheckpointHolder`): handles component-only `sae://` artifacts (`has_model_weights() == False`, exposing `list_plugins()` and `get_plugins()`).
 
-`get_configs()` returns the checkpoint's `MatformerConfigs`, or reconstructs them from a legacy Lightning `hyper_parameters` block with a warning. `get_states()` returns the optimizer, scheduler, datamodule, step and epoch, unless `what_to_reset` excludes them. A raw weights file has no config and no states.
-
-## HuggingFaceCheckpointHolder
-
-The HF holder adds the two HF-specific things: reading `config.json` and downloading a hub repo. `model_type` selects the adapter; `num_hidden_layers`, `n_layer`, `num_layers` and `n_layers` are all accepted, at the top level or under `text_config`. The sharded index (`*.index.json`) is used when present; otherwise the single `.safetensors` or `.bin` is read directly. `get_configs(configs=None)` converts the HF config into Matformer configs and, if a configs object is passed, merges into it.
-
-`ModelScopeCheckpointHolder` overrides only `_resolve_source`. `GGUFFCheckpointHolder` is the GGUF path.
-
-## Additional weights
-
-The `weights` section of a config mounts extra sources on top of the primary checkpoint. Each entry is a `WeightConfig`:
-
-```yaml
-weights:
-  - name: donor
-    type: safetensors
-    path: donors/head.safetensors
-    wanted: ["lm_head.*"]
-```
-
-`definition` overrides the adapter for that source. `wanted` and `discard` select what to inherit, as in `get_weights`. `load_additional_weights()` reports missing and unexpected keys for each source. The wrapper's use of additional weights is described in [[training/wrapper | MatformerWrapper]].
-
-## Releasing
-
-`release()` drops the references to the loaded tensors. `load_model` calls it after the weights have been copied into the model.
+To support a new checkpoint format, subclass `CheckpointHolder`, register it under `"checkpoint_holder"`, set `_DEFS` if it uses YAML adapters, and implement `__init__`, `_raw_weights`, and `get_configs` (plus optionally `get_states`, `get_chat_template`, and `get_plugins`).

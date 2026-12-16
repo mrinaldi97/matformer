@@ -1,5 +1,4 @@
 #matformer/training/lr_scheduler.py
-# TODO2, It works, but has to be revised both in style and in features
 import torch
 import math
 def configure_lr_schedulers(train_config, optimizers):
@@ -25,7 +24,11 @@ def configure_lr_schedulers(train_config, optimizers):
     decay = DECAY_FNS[train_config.scheduler]
      
     def make_schedule(opt):
-        lr           = opt.param_groups[0]["lr"]
+        base_opt = getattr(opt, "_optimizer", opt)
+        for group in base_opt.param_groups:
+            if "initial_lr" in group:
+                group["lr"] = group["initial_lr"]
+        lr           = base_opt.param_groups[0]["lr"]
         end_factor   = train_config.final_lr / lr
         if train_config.annealing_lr is None:
             train_config.annealing_lr=lr
@@ -42,7 +45,7 @@ def configure_lr_schedulers(train_config, optimizers):
             prog = (step - warmup_steps - hold_steps) / decay_steps
             return decay(min(prog, 1.0), 1.0, end_factor)
      
-        return torch.optim.lr_scheduler.LambdaLR(opt, lr_schedule)
+        return torch.optim.lr_scheduler.LambdaLR(base_opt, lr_schedule)
      
     
     return [make_schedule(optimizer) for optimizer in optimizers] 

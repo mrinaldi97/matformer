@@ -39,6 +39,13 @@ from dataclasses import dataclass, fields, asdict, field
 from typing import Optional, Literal, Union, List, Tuple, Dict, Any, ClassVar
 from matformer.dataclasses.matformer_config import MatformerConfig, MatformerMultiConfig, deep_merge
 from matformer.matformer_registry import registry
+from matformer.utils.key_templates import matches_layer_pattern, parse_layer_spec
+
+DISABLED_COMPONENT_VALUES = frozenset({"", "nope", "none"})
+
+
+def is_disabled_component(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and value.strip().lower() in DISABLED_COMPONENT_VALUES)
 
 @registry.register_dataclass("layer", "default", default=True)
 @dataclass
@@ -53,19 +60,17 @@ class LayerConfig(MatformerConfig):
     mlp_bias: Optional[bool] = None
     sequence_mixer: Optional[str] = "attention"
     sequence_mixer_config: Dict[str, Any] = field(default_factory=dict)
-    # position -> hook definition(s); see HooksMixin. A definition is a registry key string
-    # ("probe") or a dict with a mandatory 'type' plus constructor kwargs ({"type": "probe", "scale": 0.1}).
+
     hooks: Dict[str, Union[str, Dict[str, Any]]] = field(default_factory=dict)
     stream_type: Optional[str] = "residual_stream"
     def __post_init__(self):
         if self.mlp_bias is None:
             self.mlp_bias = self.bias
         smc = self.sequence_mixer_config
+        if is_disabled_component(self.sequence_mixer):
+            self.sequence_mixer_config = {}
+            return
         if isinstance(smc, MatformerConfig):
-            # Re-entrant call (dataclasses.replace inside update() re-runs this): the config is
-            # already converted. Keep it as-is for the same mixer, rebuild from a dict if the
-            # mixer changed. Without this guard, any update()/replace on a LayerConfig crashes
-            # in from_dict because it receives an instance instead of a dict.
             if self.sequence_mixer is None or getattr(smc, "_matformer_variant", None) == self.sequence_mixer:
                 return
             smc = smc.asdict()
@@ -79,8 +84,6 @@ class TokenizerConfig(MatformerConfig):
     eos_token_id: Optional[int] = None
     pad_token_id: Optional[int] = None
     mask_token_id: Optional[int] = None
-    # Jinja chat template: either the template source inline, or a path to a .jinja file. Empty
-    # lets the checkpoint holder supply the model's own template; set it to override.
     chat_template: Optional[str] = None
 
 
@@ -99,12 +102,14 @@ class MaskingConfig(MatformerConfig):
 
 
 @registry.register_dataclass("model", "default", default=True)
+@registry.register_dataclass("model", "language_model")
 @dataclass
 class ModelConfig(MatformerConfig):
     _merge_fields: ClassVar[frozenset] = frozenset({"hooks", "custom_layers"})
     _linked_fields: ClassVar[list] = ["tokenizer", "plugins"]
     name: Optional[str] = None
     model_class: Optional[str] = None
+    base_model: Optional[str] = None  # pretrained checkpoint / hf:// URI to inherit config and weights from
 
     # Core dimensions
     hidden_size: Optional[int] = None
@@ -132,6 +137,8 @@ class ModelConfig(MatformerConfig):
 
     # Attention
     attention_type: Optional[List[str]] = field(default_factory=list)
+    num_attention_heads: Optional[int] = None  # inherited by every attention layer unless set there
+    num_key_value_heads: Optional[int] = None  # None -> same as num_attention_heads (MHA)
     sliding_type: Optional[Literal["full", "disabled", "partial"]] = "disabled"
     max_position_embeddings: Optional[int] = None
     block_size_for_attention: Optional[int] = None
@@ -143,13 +150,8 @@ class ModelConfig(MatformerConfig):
     is_causal: Optional[bool] = None
 
     hooks: Dict[str, Union[str, Dict[str, Any]]] = field(default_factory=dict)
-    # Names of the classes a head predicts, as {label: id}. They say something about the model,
-    # not about a dataset: they are declared here, saved with the checkpoint, and read by the
-    # datasets through the linked 'model' field and by anything that has to name a prediction.
     label2id: Optional[Dict[str, int]] = None
-
-    # Nested configs. custom_layers values are *patches* (partial LayerConfig dicts), resolved
-    # lazily and cascaded on top of default_layer by get_layer_config() -- see module docstring.
+    interpretable_layers: Optional[Union[str, int, List[int], bool]] = None
     default_layer: LayerConfig = field(default_factory=LayerConfig)
     custom_layers: Dict[Union[int, str], Dict[str, Any]] = field(default_factory=dict)
 
@@ -174,12 +176,21 @@ class ModelConfig(MatformerConfig):
                     merged = deep_merge(merged, self.custom_layers[key])
                     break
             layer_config = LayerConfig.from_dict(merged)
+            if self.interpretable_layers is not None and not layer_config.interpretability_friendly:
+                n_layers = self.num_hidden_layers or (layer_idx + 1)
+                if layer_idx in parse_layer_spec(self.interpretable_layers, n_layers, self._matches_pattern):
+                    layer_config.interpretability_friendly = True
             if layer_config.sequence_mixer == "attention":
-                layer_config.sequence_mixer_config.q_dim = self.hidden_size
-                layer_config.sequence_mixer_config.k_dim = self.hidden_size
-                layer_config.sequence_mixer_config.v_dim = self.hidden_size
-                layer_config.sequence_mixer_config.is_cross_attention = False
-                layer_config.sequence_mixer_config.hooks = layer_config.hooks
+                smc = layer_config.sequence_mixer_config
+                smc.q_dim = self.hidden_size
+                smc.k_dim = self.hidden_size
+                smc.v_dim = self.hidden_size
+                smc.is_cross_attention = False
+                smc.hooks = layer_config.hooks
+                if smc.num_attention_heads is None:
+                    smc.num_attention_heads = self.num_attention_heads
+                if smc.num_key_value_heads is None:
+                    smc.num_key_value_heads = self.num_key_value_heads or smc.num_attention_heads
             self._layer_cache[layer_idx] = layer_config
         return self._layer_cache[layer_idx]
 
@@ -189,22 +200,7 @@ class ModelConfig(MatformerConfig):
         return isinstance(key, int) or (isinstance(key, str) and key.isdigit())
 
     def _matches_pattern(self, layer_idx: int, pattern: str) -> bool:
-        """Match layer_idx against a custom_layers pattern key. See module docstring for the
-        supported forms. Exact indices never reach this function (handled in get_layer_config)."""
-        parts = pattern.split("_")
-        if parts[0] == "range":
-            parts = parts[1:]  # "range_S_E" and "S_E" are equivalent
-        kw = lambda name, default: next((int(parts[i + 1]) for i, p in enumerate(parts) if p == name), default)
-        if parts[0] == "every":
-            n = int(parts[1])
-            offset = kw("offset", 0)
-            return layer_idx % n == offset % n
-        if parts[0] in ("odd", "even"):
-            start, end = kw("start", 0), kw("end", self.num_hidden_layers or 10**9)
-            return start <= layer_idx < end and (layer_idx % 2 == 1) == (parts[0] == "odd")
-        if len(parts) == 2 and parts[0].lstrip("-").isdigit() and parts[1].isdigit():
-            return int(parts[0]) <= layer_idx < int(parts[1])
-        return False
+        return matches_layer_pattern(layer_idx, pattern, self.num_hidden_layers)
 
 
 

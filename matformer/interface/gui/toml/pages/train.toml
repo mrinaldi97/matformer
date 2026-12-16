@@ -1,0 +1,141 @@
+# Training: compose configs, layer overrides, queue runs, and manage memory/speed probes.
+
+[page]
+id = "training"
+title = "Training"
+subtitle_of = "{summary}"
+on_open = ["config_rows", "override_rows", "summary", "probes"]
+actions = [
+  { type = "button", text = "Training Wizard…", variant = "primary", do = [ { wizard = "train" } ] },
+  { type = "button", text = "Queue training…", do = [ { dialog = "queue" } ] },
+  { type = "button", text = "Memory probe…", variant = "ghost", do = [ { dialog = "probe" } ] },
+  { type = "button", text = "Preview sweep", variant = "ghost", do = [ { rpc = "train.sweep", params = { config = "{data.configs}", overrides = "{data.overrides}", options = "{data.options}" }, at = "points", window = "Sweep points" } ] },
+  { type = "menubutton", text = "More Wizards", variant = "ghost", items = [
+    { label = "Train SAE…", do = [ { wizard = "train_sae" } ] },
+    { label = "Train MultiProbe…", do = [ { wizard = "train_multiprobe" } ] },
+    { sep = true },
+    { label = "Open Checkpoints", do = [ { nav = "checkpoints" } ] },
+    { label = "Open Jobs queue", do = [ { nav = "jobs" } ] },
+    { label = "Open Runs & Plots", do = [ { nav = "runs" } ] },
+  ] },
+]
+
+[source.config_rows]
+local = "train.configs"
+
+[source.override_rows]
+local = "train.overrides"
+
+[source.summary]
+local = "train.summary"
+
+[source.probes]
+rpc = "memory.reports"
+params = { limit = 80 }
+
+[[view]]
+type = "tabs"
+id = "train_tabs"
+layout = { stretch = "both", grow = true }
+children = [
+  { tab = "Compose & Launch", type = "box", children = [
+    { type = "paned", orient = "horizontal", layout = { stretch = "both", grow = true, pad = [0, 4] }, children = [
+      { type = "box", weight = 3, children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+          { type = "head", text = "Config stack (merged top → bottom)" },
+          { type = "button", text = "↑", width = 3, variant = "ghost", right = true, from_table = "configs_list", do = [ { move = { from = "configs", value = "{row.config}", delta = -1 } }, { refresh = ["config_rows", "summary"] } ] },
+          { type = "button", text = "↓", width = 3, variant = "ghost", right = true, from_table = "configs_list", do = [ { move = { from = "configs", value = "{row.config}", delta = 1 } }, { refresh = ["config_rows", "summary"] } ] },
+          { type = "button", text = "Clear", variant = "ghost", right = true, do = [ { pull = { from = "configs", all = true } }, { refresh = ["config_rows", "summary"] } ] },
+        ] },
+        { type = "list", id = "configs_list", source = "config_rows", column = "config", height = 10, multi = true, layout = { stretch = "both", grow = true }, on_double = [ { open = "config", path = "{row.config}" } ], menu = [
+          { label = "Open in Config Editor", do = [ { open = "config", path = "{row.config}" } ] },
+          { sep = true },
+          { label = "Move up", do = [ { move = { from = "configs", value = "{row.config}", delta = -1 } }, { refresh = ["config_rows", "summary"] } ] },
+          { label = "Move down", do = [ { move = { from = "configs", value = "{row.config}", delta = 1 } }, { refresh = ["config_rows", "summary"] } ] },
+          { label = "Remove", do = [ { pull = { from = "configs", value = "{row.config}" } }, { refresh = ["config_rows", "summary"] } ] },
+          { label = "Copy path", do = [ { copy = "{row.config}" } ] },
+        ] },
+        { type = "row", layout = { stretch = "x", pad = [0, [6, 0]] }, children = [
+          { type = "pathentry", id = "config_path", exts = [".yaml", ".yml"], title = "Add a config (base first)", layout = { side = "left", stretch = "x", grow = true } },
+          { type = "button", text = "+ Add", variant = "primary", layout = { pad = [4, 0] }, do = [ { push = { into = "configs", value = "{value.config_path}", unique = true } }, { refresh = ["config_rows", "summary"] } ] },
+          { type = "button", text = "Remove", variant = "ghost", from_table = "configs_list", layout = { pad = [2, 0] }, do = [ { pull = { from = "configs", value = "{row.config}" } }, { refresh = ["config_rows", "summary"] } ] },
+        ] },
+      ] },
+      { type = "box", weight = 2, children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+          { type = "head", text = "Overrides" },
+          { type = "button", text = "Edit all…", variant = "ghost", right = true, do = [ { dialog = "overrides" } ] },
+          { type = "button", text = "Clear", variant = "ghost", right = true, do = [ { pull = { from = "overrides", all = true } }, { refresh = ["override_rows", "summary"] } ] },
+        ] },
+        { type = "list", id = "overrides_list", source = "override_rows", column = "override", height = 10, layout = { stretch = "both", grow = true }, on_double = [ { dialog = "overrides" } ], menu = [
+          { label = "Edit all overrides…", do = [ { dialog = "overrides" } ] },
+          { label = "Remove override", do = [ { pull = { from = "overrides", value = "{row.override}" } }, { refresh = ["override_rows", "summary"] } ] },
+          { label = "Copy override", do = [ { copy = "{row.override}" } ] },
+        ] },
+        { type = "row", layout = { stretch = "x", pad = [0, [6, 0]] }, children = [
+          { type = "entry", id = "quick_override", layout = { side = "left", stretch = "x", grow = true }, keys = "return", do = [ { push = { into = "overrides", value = "{value.quick_override}", unique = true } }, { refresh = ["override_rows", "summary"] } ] },
+          { type = "button", text = "+ Add", variant = "ghost", layout = { pad = [4, 0] }, do = [ { push = { into = "overrides", value = "{value.quick_override}", unique = true } }, { refresh = ["override_rows", "summary"] } ] },
+        ] },
+        { type = "label", text = "Tip: e.g. training.lr=3e-4 or training.batch_size=16", tone = "muted", layout = { align = "start", pad = [0, [2, 0]] } },
+      ] },
+    ] },
+  ] },
+  { tab = "Memory & Speed Probes", type = "box", fetch = ["probes"], children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "label", text = "Filter:" },
+      { type = "entry", id = "probe_filter", filter_on = "probes_table", layout = { side = "left", stretch = "x", grow = true, pad = [6, 0] } },
+      { type = "button", text = "Run probe…", variant = "primary", do = [ { dialog = "probe" } ] },
+      { type = "button", text = "Inspect", variant = "ghost", from_table = "probes_table", enable_if = "{row.path}", layout = { pad = [4, 0] }, do = [ { rpc = "memory.report", params = { path = "{row.path}" }, window = "Probe — {row.run}" } ] },
+      { type = "button", text = "Use batch size", variant = "ghost", from_table = "probes_table", enable_if = "{row.rows}", layout = { pad = [2, 0] }, do = [ { push = { into = "overrides", value = "training.batch_size={row.rows}", unique = true } }, { refresh = ["override_rows", "summary"] }, { toast = "added training.batch_size={row.rows} to overrides" } ] },
+      { type = "button", text = "Delete", variant = "danger", from_table = "probes_table", enable_if = "{row.path}", layout = { pad = [4, 0] }, do = [ { confirm = "Delete probe report '{row.run}'?" }, { rpc = "memory.delete", params = { path = "{row.path}" }, toast = true, refresh = ["probes"] } ] },
+      { type = "button", text = "Refresh", variant = "ghost", do = [ { refresh = ["probes"] } ] },
+    ] },
+    { type = "table", id = "probes_table", source = "probes", columns = ["at", "run", "gpu", "rows", "tokens", "peak MiB", "vram MiB", "tok/s"], height = 16, empty = "No saved memory probes yet. Click 'Run probe…' to measure batch size & throughput.", filter_by = "{value.probe_filter}", layout = { stretch = "both", grow = true }, tracks = true, on_double = [ { rpc = "memory.report", params = { path = "{row.path}" }, window = "Probe — {row.run}" } ], menu = [
+      { label = "Inspect probe details", do = [ { rpc = "memory.report", params = { path = "{row.path}" }, window = "Probe — {row.run}" } ] },
+      { label = "Apply batch_size={row.rows} to overrides", do = [ { push = { into = "overrides", value = "training.batch_size={row.rows}", unique = true } }, { refresh = ["override_rows", "summary"] }, { toast = "added training.batch_size={row.rows}" } ] },
+      { label = "Copy report path", do = [ { copy = "{row.path}" } ] },
+      { sep = true },
+      { label = "Delete probe report", do = [ { confirm = "Delete probe report '{row.run}'?" }, { rpc = "memory.delete", params = { path = "{row.path}" }, toast = true, refresh = ["probes"] } ] },
+    ] },
+  ] },
+]
+
+[dialog.queue]
+title = "Queue training"
+accept = "Queue"
+min_width = 560
+defaults = "{data.options}"
+fields = [
+  { name = "backend", label = "Runs on", kind = "choice", options = ["this box", "cluster"], default = "this box", group = "options" },
+  { name = "run", label = "Run name", kind = "text" },
+  { name = "project", label = "Project", kind = "text", default = "gui" },
+]
+fields_from = [
+  { rpc = "train.options", group = "options", append = true },
+  { rpc = "slurm.fields", group = "options", append = true },
+]
+do = [ { rpc = "train.start", params = { config = "{data.configs}", overrides = "{data.overrides}", options = "{answers.options}", name = "{answers.run}", project = "{answers.project}" }, toast = true, on_answer = "train_queued" } ]
+
+[dialog.probe]
+title = "Memory & speed probe"
+accept = "Run probe"
+min_width = 580
+fields = [ { name = "run", label = "Run name", kind = "text" } ]
+fields_from = [
+  { rpc = "train.probeOptions", group = "probe", append = true },
+  { rpc = "train.options", group = "options", append = true },
+]
+do = [ { rpc = "train.probe", params = { config = "{data.configs}", overrides = "{data.overrides}", options = "{answers.options}", probe = "{answers.probe}", name = "probe-{answers.run}", project = "gui" }, toast = true, refresh = ["probes"] } ]
+
+[dialog.overrides]
+title = "Training overrides"
+accept = "Keep"
+min_width = 560
+fields = [ { name = "overrides", label = "One override per line", kind = "textarea", rows = 12, default = "{data.overrides:lines}" } ]
+do = [ { set = { overrides = "{answers.overrides:splitlines}" } }, { refresh = ["override_rows", "summary"] } ]
+
+[action.add_config]
+do = [ { push = { into = "configs", value = "{path ?? value.config_path}", unique = true } }, { refresh = ["config_rows", "summary"] } ]
+
+[action.queue]
+do = [ { dialog = "queue" } ]

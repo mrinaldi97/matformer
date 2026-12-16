@@ -1,0 +1,468 @@
+# Shared data source fields, dynamic @var discovery, validation, and config rules
+# for lazy datasets, MDAT containers, and generative rule scripts.
+
+[[fields]]
+name = "data_kind"
+kind = "radio"
+label = "Dataset type"
+default = "lazy"
+source = "registry.data"
+options = [
+  { value = "lazy", label = "Files (lazy)", doc = "JSONL, CSV, CoNLL, or HuggingFace stream." },
+  { value = "mdat", label = "MDAT container", doc = "Pretokenized view of an MDAT container." },
+  { value = "generative", label = "Generative rules", doc = "Prolog or Python rule-based dataset generator." },
+]
+
+[[fields]]
+name = "data.gen_example"
+kind = "choice"
+label = "Example generator (optional)"
+default = ""
+source = "generative.examples"
+refresh_on_change = true
+when = { field = "data_kind", is = "generative" }
+lookup = { rpc = "wizard.generative_inspect", args = { example = "data.gen_example", path = "data.data_root", program = "data.program", engine = "data.engine", entry = "data.entry", variables = "data.variables" }, label = "Discover @vars & labels" }
+doc = "Pick a bundled Prolog/Python example, or leave empty to specify a custom script or inline program."
+
+[[fields]]
+name = "data.data_root"
+kind = "path"
+label = "Dataset path"
+default = ""
+refresh_on_change = true
+required_when = { field = "data_kind", in = ["lazy", "mdat"] }
+doc = "File, folder, HuggingFace repo, MDAT container, or optional .pl/.py script for generative."
+
+# -- Generative dataset options --
+[[fields]]
+name = "data.engine"
+kind = "choice"
+label = "Generator engine"
+default = "prolog"
+options = ["prolog", "python"]
+when = { field = "data_kind", is = "generative" }
+doc = "Rule engine used to synthesize samples."
+
+[[fields]]
+name = "data.entry"
+kind = "text"
+label = "Entry predicate / function"
+default = "generate"
+when = { field = "data_kind", is = "generative" }
+doc = "Prolog predicate/query (e.g. generate) or Python function name."
+
+[[fields]]
+name = "data.num_samples"
+kind = "int"
+label = "Samples per epoch"
+default = 1000
+optional = true
+when = { field = "data_kind", is = "generative" }
+doc = "Number of generated samples per epoch. Leave empty for an unbounded stream."
+
+[[fields]]
+name = "data.seed"
+kind = "int"
+label = "Random seed"
+default = 42
+optional = true
+when = { field = "data_kind", is = "generative" }
+doc = "RNG seed (offset per distributed rank) for reproducible generation."
+
+[[fields]]
+name = "data.program"
+kind = "textarea"
+label = "Inline program (optional)"
+default = ""
+rows = 5
+advanced = true
+when = { field = "data_kind", is = "generative" }
+doc = "Prolog or Python source. Leave empty to load from Example generator or Dataset path."
+
+[[fields]]
+name = "data.variables"
+kind = "json"
+label = "Extra generator variables (JSON)"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "generative" }
+lookup = { rpc = "wizard.generative_inspect", args = { example = "data.gen_example", path = "data.data_root", program = "data.program", engine = "data.engine", entry = "data.entry", variables = "data.variables" }, label = "Discover @vars & labels" }
+doc = "Optional JSON dict merged with any @var controls above (mf_var/2 in Prolog or kwargs in Python)."
+
+[[fields]]
+name = "data.external_data"
+kind = "json"
+label = "External data (JSON)"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "generative" }
+doc = "Optional JSON dict mapping names to literal lists/dicts or file paths."
+
+# -- Lazy datamodule options --
+[[fields]]
+name = "data.file_format"
+kind = "choice"
+label = "File format"
+default = "jsonl"
+options = ["jsonl", "csv", "conll", "conllu", "hf", "mdat"]
+when = { field = "data_kind", is = "lazy" }
+doc = "Input file or stream format."
+
+[[fields]]
+name = "data.text_column"
+kind = "choice"
+label = "Text column"
+default = "text"
+editable = true
+when = { field = "data_kind", is = "lazy" }
+lookup = { rpc = "wizard.dataset_columns", args = { path = "data.data_root", data_type = "data_kind" }, label = "Load columns" }
+doc = "Column containing raw input text."
+
+# -- MDAT container options --
+[[fields]]
+name = "data.mdat_strategy"
+kind = "choice"
+label = "MDAT strategy"
+default = ""
+editable = true
+source = "mdat.strategies"
+depends_on = ["data.data_root"]
+when = { field = "data_kind", is = "mdat" }
+required_when = { field = "data_kind", is = "mdat" }
+lookup = { rpc = "wizard.mdat_strategies", args = { path = "data.data_root" }, label = "Load strategies" }
+doc = "Pretokenization strategy registered in the MDAT container."
+
+[[fields]]
+name = "data.mdat_view"
+kind = "choice"
+label = "MDAT view"
+default = "default"
+editable = true
+source = "mdat.views"
+depends_on = ["data.data_root"]
+when = { field = "data_kind", is = "mdat" }
+doc = "Shuffled container view to iterate over."
+
+[[fields]]
+name = "data.transform_fn"
+kind = "choice"
+label = "MDAT transform function"
+default = ""
+editable = true
+advanced = true
+source = "mdat.transforms"
+depends_on = ["data.data_root"]
+when = { any = [{ field = "data_kind", is = "mdat" }, { all = [{ field = "data_kind", is = "lazy" }, { field = "data.file_format", is = "mdat" }] }] }
+lookup = { rpc = "wizard.mdat_transforms", args = { path = "data.data_root" }, label = "Load transforms" }
+doc = "Optional registered Jinja2/Python transform for raw MDAT datasets."
+
+# -- Shared focused options --
+[[fields]]
+name = "data.label_column"
+kind = "choice"
+label = "Label column"
+default = ""
+editable = true
+advanced = true
+lookup = { rpc = "wizard.dataset_columns", args = { path = "data.data_root", data_type = "data_kind", example = "data.gen_example", program = "data.program", engine = "data.engine", entry = "data.entry", variables = "data.variables" }, label = "Load columns" }
+doc = "Optional supervision label column."
+
+[[fields]]
+name = "data.batch_size"
+kind = "int"
+label = "Batch size"
+default = 8
+doc = "Sequences per batch."
+
+[[fields]]
+name = "data.max_seq_len"
+kind = "int"
+label = "Max sequence length"
+default = 1024
+optional = true
+doc = "Sequence truncation or chunk window length. Empty inherits from model."
+
+# -- Shared advanced options --
+[[fields]]
+name = "data.task"
+kind = "choice"
+label = "Data task"
+default = "lm"
+options = ["lm", "sentence-level", "token-level", "regression"]
+advanced = true
+
+[[fields]]
+name = "data.keep_metadata"
+kind = "bool"
+label = "Keep metadata"
+default = false
+advanced = true
+doc = "Preserve row metadata and labels in batches."
+
+[[fields]]
+name = "data.metadata_columns"
+kind = "json"
+label = "Metadata columns"
+default = ""
+advanced = true
+doc = "Optional JSON list of metadata columns to retain."
+
+[[fields]]
+name = "data.num_workers"
+kind = "int"
+label = "DataLoader workers"
+default = 2
+advanced = true
+
+[[fields]]
+name = "data.varlen_strategy"
+kind = "choice"
+label = "Varlen strategy"
+default = "unpadding"
+options = ["unpadding", "padding"]
+advanced = true
+
+[[fields]]
+name = "data.head_samples"
+kind = "int"
+label = "Head samples"
+default = ""
+optional = true
+positive = true
+advanced = true
+doc = "Limit to first N samples. Leave empty for entire dataset."
+
+[[fields]]
+name = "data.partition_start"
+kind = "int"
+label = "Partition start"
+default = ""
+optional = true
+advanced = true
+doc = "Start sample index (inclusive). Leave empty for entire dataset."
+
+[[fields]]
+name = "data.partition_end"
+kind = "int"
+label = "Partition end"
+default = ""
+optional = true
+positive = true
+advanced = true
+doc = "End sample index (exclusive). Leave empty for entire dataset."
+
+[[fields]]
+name = "data.label2id"
+kind = "json"
+label = "Label mapping (label2id)"
+default = ""
+advanced = true
+doc = "Optional JSON dict mapping label strings to integer IDs."
+
+[[fields]]
+name = "data.scan_labels"
+kind = "choice"
+label = "Scan labels"
+default = ""
+options = ["", "true", "false"]
+advanced = true
+doc = "Empty chooses automatically."
+
+# -- MDAT advanced options --
+[[fields]]
+name = "data.iteration_modality"
+kind = "choice"
+label = "Iteration modality"
+default = "chunked_tokens"
+options = ["chunked_tokens", "document", "tokens", "chunks", "chunked_features", "chunked_for_recurrence"]
+advanced = true
+when = { field = "data_kind", is = "mdat" }
+
+[[fields]]
+name = "data.token_label_column"
+kind = "choice"
+label = "Token label column"
+default = ""
+editable = true
+advanced = true
+when = { field = "data_kind", is = "mdat" }
+lookup = { rpc = "wizard.dataset_columns", args = { path = "data.data_root", data_type = "data_kind" }, label = "Load columns" }
+
+[[fields]]
+name = "data.extra_columns"
+kind = "json"
+label = "Extra MDAT columns"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "mdat" }
+
+[[fields]]
+name = "data.modality_mask"
+kind = "bool"
+label = "Emit modality mask"
+default = false
+advanced = true
+when = { field = "data_kind", is = "mdat" }
+
+# -- Lazy advanced options --
+[[fields]]
+name = "data.split"
+kind = "text"
+label = "HF split"
+default = "train"
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+doc = "HuggingFace split name when file format is hf."
+
+[[fields]]
+name = "data.hf_config"
+kind = "text"
+label = "HF config"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+doc = "Optional HuggingFace dataset configuration name."
+
+[[fields]]
+name = "data.mdat_dataset"
+kind = "text"
+label = "MDAT sub-dataset"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+doc = "Dataset name inside a container when file format is mdat."
+
+[[fields]]
+name = "data.input_ids_column"
+kind = "text"
+label = "Input IDs column"
+default = "input_ids"
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.tokenize"
+kind = "bool"
+label = "Tokenize on the fly"
+default = true
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.add_bos"
+kind = "bool"
+label = "Add BOS token"
+default = true
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.add_eos"
+kind = "bool"
+label = "Add EOS token"
+default = false
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.keep_original_text"
+kind = "bool"
+label = "Keep original text"
+default = false
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.precompute_len"
+kind = "bool"
+label = "Precompute dataset length"
+default = true
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.use_chat_template"
+kind = "bool"
+label = "Use chat template"
+default = false
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.chat_column"
+kind = "text"
+label = "Chat column"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.role_column"
+kind = "text"
+label = "Role column"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.system_prompt"
+kind = "text"
+label = "System prompt"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.prompt_prefix"
+kind = "text"
+label = "Prompt prefix"
+default = ""
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.add_generation_prompt"
+kind = "bool"
+label = "Add generation prompt"
+default = false
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.continue_final_message"
+kind = "bool"
+label = "Continue final message"
+default = false
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+[[fields]]
+name = "data.store_template_in_input_ids"
+kind = "bool"
+label = "Fuse template into input ids"
+default = false
+advanced = true
+when = { field = "data_kind", is = "lazy" }
+
+# -- Dynamic @var discovery, validation & config rules --
+[[dynamic_fields]]
+provider = "generative.vars"
+after = "data.seed"
+when = { field = "data_kind", is = "generative" }
+
+[[validations]]
+when = { field = "data_kind", is = "generative" }
+require_any = ["data.data_root", "data.gen_example", "data.program"]
+message = "Dataset path, Example generator, or Inline program is required"
+
+[[config_rules]]
+when = { all = [{ field = "data_kind", is = "generative" }, { not = { field = "data.0.program", truthy = true } }, { field = "data.gen_example", truthy = true }] }
+set = { "data.0.data_root" = "${data.gen_example}" }
+
+[[config_rules]]
+when = { field = "data.0.partition_start", lt = 0 }
+unset = ["data.0.partition_start"]
+
+[[config_rules]]
+when = { all = [{ field = "data.0.partition_start", is = 0 }, { not = { field = "data.0.partition_end", exists = true } }] }
+unset = ["data.0.partition_start"]

@@ -1,8 +1,22 @@
   </main>
+  <aside class="toc-rail" aria-label="On this page">{{toc}}</aside>
 </div>
+<script defer src="{{root}}assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built {{build_time}} from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built {{build_time}} from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

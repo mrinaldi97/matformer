@@ -4,150 +4,116 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Logging · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section" open><summary>Training</summary><ul><li><a href="wrapper.html">MatformerWrapper</a></li><li><a href="trainer.html">MatformerTrainer</a></li><li><a href="learning-signals.html">Learning signals</a></li><li><a class="current" href="logger.html">Logging</a></li><li><a href="control.html">Control</a></li><li><a href="analysis.html">Model and activation analysis</a></li><li><a href="checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section"><summary>Tutorials</summary><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/registry.html">Use the registry</a></li><li><a href="../tutorials/add-a-task.html">Add a task</a></li><li><a href="../tutorials/use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a href="../tutorials/custom-tokenizer.html">Add a tokenizer</a></li><li><a href="../tutorials/train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="checkpointing.html">CheckpointManager</a></li><li><a class="nav-link current" href="logger.html" aria-current="page">Logging</a></li><li><a class="nav-link" href="control.html">Live training control</a></li><li><a class="nav-link" href="analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Training <span class="sep">/</span> Logging</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/training/logger.py.html"><code>matformer/training/logger.py</code></a> <a href="../file/matformer/training/sqlite_logger.py.html"><code>matformer/training/sqlite_logger.py</code></a> <a href="../file/matformer/utils/run_db.py.html"><code>matformer/utils/run_db.py</code></a></div>
-<h1 id="logging">Logging<a class="headerlink" href="#logging" title="Permanent link"></a></h1>
-<p><code>MatformerLogger</code> collects the metrics of one optimizer step and sends the row to every backend.
-Backends are registered in the <code>logger</code> category.</p>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Training</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Logging</span></nav>
+    <div class="sync-warning" role="note"><strong>Out of sync with repository:</strong> listed source file(s) no longer exist: <code>matformer/training/logger/base.py</code>, <code>matformer/training/logger/sqlite.py</code>, <code>matformer/training/logger/writers.py</code> (+1 more).</div>
+    <div class="page-sources"><span class="label">Source</span><code>matformer/training/logger/base.py</code> <code>matformer/training/logger/sqlite.py</code> <code>matformer/training/logger/writers.py</code> <code>matformer/utils/run_db.py</code></div>
+    
+<a id="top"></a><h1 id="logging">Logging<a class="headerlink" href="#logging" title="Permanent link"></a></h1>
+<p>Logging in Matformer follows the same modular philosophy as the rest of the framework: neither <a href="trainer.html">MatformerTrainer</a>, <a href="../components/wrapper.html">MatformerModelWrapper</a>, nor <a href="../tasks/index.html">MatformerTask</a> knows where metrics, task summaries, or per-item records end up. Everything flows through a single dispatcher, <span class="broken-link" title="missing target: file:matformer/training/logger/base.py:MatformerLogger">MatformerLogger</span>, which fans out to whatever backends are enabled in the configuration (and registered in the [[registry_category:logger | <code>logger</code>]] category of the registry).</p>
 <div class="highlight"><pre><span></span><code><span class="nt">training</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">logger</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">sqlite</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">tqdm</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 
-<h2 id="the-run-database">The run database<a class="headerlink" href="#the-run-database" title="Permanent link"></a></h2>
-<p>The default backend is <code>sqlite</code>: every run is written to one SQLite database, and the framework
-reads it from there (server, GUI, scripts). The location defaults to <code>$LOG_ASSETS/matformer.db</code>;
-<code>training.log_db</code> picks another path:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">training</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">log_db</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;$LOG_ASSETS/my_runs.db&quot;</span><span class="w">   </span><span class="c1"># optional; $LOG_ASSETS or an absolute path</span>
-</code></pre></div>
-
-<p>Writes are buffered and committed in batches (1024 rows, or at most once per second), with WAL
-enabled, so a log step costs a list append instead of a disk round-trip. The queue and the GUI read
-the same file while the training writes it.</p>
-<p>The schema has five tables:</p>
-<table>
-<thead>
-<tr>
-<th>Table</th>
-<th>Holds</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>runs</code></td>
-<td>identity: project, run name, version, checkpoint, host, start/end, elapsed, status, sweep</td>
-</tr>
-<tr>
-<td><code>parameters</code></td>
-<td>flattened hyperparameters, one row per <code>section/entry/field</code> key</td>
-</tr>
-<tr>
-<td><code>metrics</code></td>
-<td>step metrics: run, step, key, value (numbers only)</td>
-</tr>
-<tr>
-<td><code>task_runs</code></td>
-<td>one row per task execution: training run, task, phase, step, epoch, start/end, elapsed</td>
-</tr>
-<tr>
-<td><code>task_summaries</code></td>
-<td>the end-of-task result, linked to its <code>task_runs</code> row: key, JSON value</td>
-</tr>
-<tr>
-<td><code>task_records</code></td>
-<td>per-item task output when <code>save_batch: true</code>, linked to its <code>task_runs</code> row</td>
-</tr>
-</tbody>
-</table>
-<p>A run is identified by <code>project/name</code>, with <code>@vN</code> appended when it is not version 1. Resuming the
-same run reopens its row and keeps the original start time.</p>
-<p>A task executed during training (the validation/evaluation tasks) opens one <code>task_runs</code> row with
-<code>phase='training'</code> and the step and epoch it ran at; every summary and record it produces points
-there. A task driven by a script with a logger uses <code>phase='standalone'</code>. This is what makes an
-evaluation inside a training run unambiguous: one execution, one step, one epoch.</p>
-<h2 id="reading-runs">Reading runs<a class="headerlink" href="#reading-runs" title="Permanent link"></a></h2>
-<p><code>matformer.utils.run_db.RunDB</code> is the read and write API. The server uses it for every run
-command: <code>runs.list</code>, <code>runs.query</code>, <code>runs.config</code>, <code>runs.metrics</code>, <code>runs.get</code>, <code>runs.tasks</code>, <code>runs.summaries</code>,
-<code>runs.records</code>, <code>runs.watch</code>, plus the management commands <code>runs.delete</code>, <code>projects.delete</code>, <code>projects.list</code>,
-<code>sweeps.list</code> and <code>runs.plot</code>. Nothing parses log files.</p>
+<h2 id="matformerlogger-and-the-step-lifecycle"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>MatformerLogger and the step lifecycle<a class="headerlink" href="#matformerlogger-and-the-step-lifecycle" title="Permanent link"></a></h2>
+<p><code>MatformerLogger</code> separates its attached components into two kinds: <strong>backends</strong> (persistent or in-memory writers) and <strong>progress bars</strong> (anything exposing a <code>buffer</code> method, such as <code>tqdm</code>).</p>
+<p>During a training step, the wrapper, learning signals, plugins (via <code>cache.additional_logs</code>), and the trainer all call <code>logger.log(key, value, step=..., prog_bar=...)</code>. Values are accumulated into a single row for the current step (detaching tensors automatically) and, when <code>prog_bar=True</code>, forwarded to the progress bar buffer. When the optimizer step finishes, <code>advance()</code> flushes the complete row to every backend in one shot and increments the step counter. <code>flush()</code> emits the current row without advancing, <code>drain()</code> additionally flushes each backend's internal buffers to disk, <code>reset()</code> resets progress bars between epochs, and <code>close()</code> flushes and closes everything cleanly.</p>
+<p>The same logger also owns <strong>task execution logging</strong>: when a <a href="../tasks/index.html">MatformerTask</a> runs (either during validation or standalone), it brackets its work with <code>start_task(task, step=..., epoch=..., phase=...)</code> and <code>finish_task(handle)</code>, writes end-of-task metrics via <code>log_summary(...)</code>, and, when <code>save_batch: true</code>, emits per-item outputs via <code>log_records(...)</code>. That keeps training curves, periodic evaluations, model diagnostics, and dataset annotations aligned under a single interface.</p>
+<h3 id="scoped-loggers">Scoped loggers<a class="headerlink" href="#scoped-loggers" title="Permanent link"></a></h3>
+<p>Sometimes a training run launches nested inner runs, for instance, [[registry:task.sandbox_train | <code>sandbox_train</code>]] running probe fine-tunes inside a validation step. Calling <code>logger.scoped("prefix")</code> returns a lightweight <code>_ScopedLogger</code> that prefixes every logged key and task name with <code>prefix/</code> and tracks its own <code>prefix/step</code>, without advancing the parent trainer's step counter or closing the parent backends when the inner run finishes.</p>
+<h2 id="writing-a-custom-backend-loggerbackend"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Writing a custom backend (<code>LoggerBackend</code>)<a class="headerlink" href="#writing-a-custom-backend-loggerbackend" title="Permanent link"></a></h2>
+<p>Every persistent backend inherits from <span class="broken-link" title="missing target: file:matformer/training/logger/base.py:LoggerBackend">LoggerBackend</span> and registers itself with <code>@registry.register("logger", "&lt;name&gt;", "default")</code>.</p>
+<p><code>LoggerBackend</code> handles two recurring distributed-training concerns for you:</p>
+<ul>
+<li><strong>Rank-0 gating</strong>: <code>self._zero</code> is <code>True</code> only on global rank 0 (or in non-distributed runs), so backends avoid duplicate writes automatically.</li>
+<li><strong>Distributed record gathering</strong>: <code>LoggerBackend.gather_records(records)</code> gathers per-rank record lists onto rank 0 via <code>torch.distributed.gather_object</code> before writing, returning <code>None</code> on non-zero ranks.</li>
+</ul>
+<p>A subclass only needs to override the hooks it cares about, <code>log(metrics, step)</code>, <code>log_hyperparameters(configs)</code> (using <code>flatten_configs(configs)</code> to turn a <code>MatformerConfigs</code> tree into <code>section/entry/field</code> keys), <code>log_summary(...)</code>, <code>log_records(...)</code>, <code>flush()</code>, and <code>close()</code>. Backends that integrate with Lightning Fabric can also implement <code>build_fabric_logger(training_configs)</code>.</p>
+<h2 id="built-in-backends-and-the-rundb"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Built-in backends and the RunDB<a class="headerlink" href="#built-in-backends-and-the-rundb" title="Permanent link"></a></h2>
+<p>Out of the box, Matformer registers six backends under [[registry_category:logger | <code>logger</code>]]:</p>
+<ul>
+<li><strong><code>sqlite</code></strong> (default): writes runs, flattened hyperparameters, step metrics, task executions, task summaries, and per-item records into a single WAL-mode SQLite database (<code>$LOG_ASSETS/matformer.db</code>, or <code>training.log_db</code>). Writes are buffered in memory and committed in batches so logging adds negligible overhead, while the server, CLI, GUI, and <a href="../intro/agents_mcp.html">MCP</a> can read live runs concurrently through <span class="broken-link" title="missing target: file:matformer/utils/run_db.py:RunDB">RunDB</span> without parsing ad-hoc log files.</li>
+<li><strong><code>tqdm</code></strong>: terminal progress bar (rank 0 only) displaying buffered <code>prog_bar=True</code> metrics.</li>
+<li><strong><code>wandb</code></strong>: integrates Weights &amp; Biases through Fabric's <code>WandbLogger</code>, including scoped step metrics for nested runs.</li>
+<li><strong><code>jsonl</code></strong>: writes plain-text JSONL (<code>run.jsonl</code>, <code>meta.json</code>, <code>config.json</code>, <code>summary.jsonl</code>, <code>records.jsonl</code>) in training mode, or streams task annotations to an explicit file path.</li>
+<li><strong><code>mdat</code></strong>: writes task records directly into an <a href="../data/mdat.html">MDAT</a> dataset (including compact <code>keys_only</code> label outputs).</li>
+<li><strong><code>memory</code></strong>: keeps task summaries and records in Python memory for programmatic scripts and tests.</li>
+</ul>
+<h3 id="reading-runs-programmatically">Reading runs programmatically<a class="headerlink" href="#reading-runs-programmatically" title="Permanent link"></a></h3>
+<p>When using the default <code>sqlite</code> backend, <code>RunDB</code> provides a clean read API over the database (covering the <code>runs</code>, <code>parameters</code>, <code>metrics</code>, <code>task_runs</code>, <code>task_summaries</code>, and <code>task_records</code> tables):</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.utils.run_db</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunDB</span>
 
 <span class="k">with</span> <span class="n">RunDB</span><span class="p">(</span><span class="s2">&quot;$LOG_ASSETS/matformer.db&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
     <span class="n">run</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="s2">&quot;my-project/my-run&quot;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">db</span><span class="o">.</span><span class="n">parameters</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]))</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">db</span><span class="o">.</span><span class="n">metrics</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]))</span>          <span class="c1"># {key: [[step, value], ...]}</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">db</span><span class="o">.</span><span class="n">task_runs</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]))</span>        <span class="c1"># one row per evaluation, with step and epoch</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">db</span><span class="o">.</span><span class="n">summaries</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]))</span>        <span class="c1"># {task: [{task_run_id, phase, step, epoch, key, value}]}</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">parameters</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">])</span>
+    <span class="n">curves</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">metrics</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">])</span>        <span class="c1"># {key: [[step, value], ...]}</span>
+    <span class="n">tasks</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">task_runs</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">])</span>       <span class="c1"># every validation / analysis execution</span>
+    <span class="n">summaries</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">summaries</span><span class="p">(</span><span class="n">run</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">])</span>   <span class="c1"># structured end-of-task summaries</span>
 </code></pre></div>
 
-<h2 id="matformerlogger">MatformerLogger<a class="headerlink" href="#matformerlogger" title="Permanent link"></a></h2>
-<p><code>log(key, value, step=None, prog_bar=False)</code> writes to the current row. <code>advance()</code> sends the row
-to the backends and advances the step. <code>flush()</code> sends the row without advancing. <code>reset()</code> clears
-the bars, and <code>close()</code> flushes and closes the backends.</p>
-<p>A backend with a <code>buffer</code> method is treated as a progress bar. It receives <code>buffer</code>, <code>advance</code>,
-<code>reset</code> and <code>close</code>. Other backends receive <code>log(row, step)</code>, and the optional <code>log_summary</code> and
-<code>log_records</code> calls used by tasks.</p>
-<h2 id="backends">Backends<a class="headerlink" href="#backends" title="Permanent link"></a></h2>
-<table>
-<thead>
-<tr>
-<th>Variant</th>
-<th>Output</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>sqlite</code></td>
-<td>the run database: runs, parameters, metrics, task summaries and records</td>
-</tr>
-<tr>
-<td><code>wandb</code></td>
-<td>a Fabric <code>WandbLogger</code>; hyperparameters and one row per step</td>
-</tr>
-<tr>
-<td><code>tqdm</code></td>
-<td>a progress bar, disabled on every rank except 0</td>
-</tr>
-<tr>
-<td><code>memory</code></td>
-<td>task summaries kept in the process, for experiments that want Python objects</td>
-</tr>
-</tbody>
-</table>
-<p><code>flatten_configs(configs)</code> converts a <code>MatformerConfigs</code> object to <code>section/entry/field</code> keys. It is
-used by the backends that store hyperparameters.</p>
-<h2 id="scoped-logging">Scoped logging<a class="headerlink" href="#scoped-logging" title="Permanent link"></a></h2>
-<p><code>logger.scoped(prefix)</code> returns a logger that prefixes each key with <code>prefix/</code> and uses its own
-<code>prefix/step</code>. It does not advance the parent step or close the parent backends. <code>sandbox_train</code>
-uses it for the training runs it starts inside a validation step.</p>
-<h2 id="logged-metrics">Logged metrics<a class="headerlink" href="#logged-metrics" title="Permanent link"></a></h2>
-<p>The wrapper logs <code>train/loss</code>, <code>train/aux_loss</code>, the learning-signal metrics (<code>train/accuracy</code> from
-<code>post_loss</code>), <code>train/skipped_oom</code>, <code>train/EXCEPTIONS</code>, and <code>lr0</code>, <code>lr1</code>, ... for the schedulers. The
-trainer adds <code>speed/*</code>: tokens per second, sequences per second, TFLOPs, MFU and step time, measured
-over <code>log_speed_every_n_steps</code> steps. Tasks log their summary under <code>&lt;task name&gt;/&lt;metric&gt;</code>, and the
-rich summary goes to <code>task_summaries</code>.</p>
-<p>The analysis tasks add <code>weights/*</code>, <code>activations/*</code>, <code>gradients/*</code>, <code>diagnostics/*</code> and, when
-component profiling is enabled, <code>profile/*</code>. They use the same logger and the same <code>task_runs</code>
-row as any other validation task, so no separate log file or reader is involved. See
-<a href="analysis.html">model and activation analysis</a>.</p>  </main>
+<h3 id="standard-metric-namespaces">Standard metric namespaces<a class="headerlink" href="#standard-metric-namespaces" title="Permanent link"></a></h3>
+<p>During training, the wrapper logs <code>train/loss</code>, <code>train/aux_loss</code> (plus individual <code>train/&lt;name&gt;</code> terms from <code>cache.additional_losses</code> and <code>cache.additional_logs</code>), learning-signal metrics from <code>post_loss</code>, <code>lr</code> / <code>lr0</code>..., and exception counters (<code>train/skipped_oom</code>, <code>train/EXCEPTIONS</code>). The trainer adds throughput metrics under <code>speed/*</code> every <code>log_speed_every_n_steps</code> steps. Validation and <a href="analysis.html">analysis tasks</a> log their summaries under their task name (<code>weights/*</code>, <code>activations/*</code>, <code>gradients/*</code>, <code>diagnostics/*</code>, <code>profile/*</code>) linked to the exact <code>(step, epoch)</code> row in <code>task_runs</code>.</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#matformerlogger-and-the-step-lifecycle">MatformerLogger and the step lifecycle</a></li><li><a href="#writing-a-custom-backend-loggerbackend">Writing a custom backend (LoggerBackend)</a></li><li><a href="#built-in-backends-and-the-rundb">Built-in backends and the RunDB</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

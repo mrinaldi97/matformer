@@ -2,8 +2,13 @@ from matformer.matformer_registry import registry
 import importlib
 import torch.nn as nn
 import torch
-from matformer.dataclasses.tensors_dataclasses import apply_kernel
-from matformer.utils.kernel_tests import kernel_runs
+from matformer.dataclasses.tensors_dataclasses import NormalTensor, apply_kernel
+
+def _cuda_runs(build, shape=(2, 3, 16)):
+    if not torch.cuda.is_available():
+        return False
+    build().cuda()(NormalTensor(tensor=torch.randn(*shape, device="cuda")))
+    return True
 
 def _load(module: str, attr: str):
     return getattr(importlib.import_module(module), attr)
@@ -39,7 +44,7 @@ class TE_RMSNorm(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TE_RMSNorm(16), torch.randn(2, 3, 16))
+        return _cuda_runs(lambda: TE_RMSNorm(16))
 
     def forward(self, x):
         return apply_kernel(self.inner, x)
@@ -66,7 +71,7 @@ class TE_LayerNorm(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TE_LayerNorm(16), torch.randn(2, 3, 16))
+        return _cuda_runs(lambda: TE_LayerNorm(16))
 
     def forward(self, x):
         return apply_kernel(self.inner, x)
@@ -90,7 +95,7 @@ class TE_Linear(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: TE_Linear(16, 8), torch.randn(2, 3, 16))
+        return _cuda_runs(lambda: TE_Linear(16, 8))
 
     def forward(self, inp, *args, **kwargs):
         return apply_kernel(self.inner, inp, *args, **kwargs)

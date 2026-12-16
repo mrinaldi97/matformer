@@ -2,8 +2,13 @@ from matformer.matformer_registry import registry
 import importlib
 import torch.nn as nn
 import torch
-from matformer.dataclasses.tensors_dataclasses import apply_kernel
-from matformer.utils.kernel_tests import kernel_runs
+from matformer.dataclasses.tensors_dataclasses import NormalTensor, apply_kernel
+
+def _cuda_runs(build, shape=(2, 3, 16)):
+    if not torch.cuda.is_available():
+        return False
+    build().cuda()(NormalTensor(tensor=torch.randn(*shape, device="cuda")))
+    return True
 
 def _load(module: str, attr: str):
     return getattr(importlib.import_module(module), attr)
@@ -27,7 +32,7 @@ class LigerRMSNorm(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: LigerRMSNorm(16), torch.randn(2, 3, 16))
+        return _cuda_runs(lambda: LigerRMSNorm(16))
 
     def forward(self, x):
         return apply_kernel(self.inner, x)
@@ -51,7 +56,7 @@ class LigerLayerNorm(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: LigerLayerNorm(16), torch.randn(2, 3, 16))
+        return _cuda_runs(lambda: LigerLayerNorm(16))
 
     def forward(self, x):
         return apply_kernel(self.inner, x)
@@ -84,7 +89,7 @@ class LigerSwiGLU(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: LigerSwiGLU(16, 2), torch.randn(2, 3, 16))
+        return _cuda_runs(lambda: LigerSwiGLU(16, 2))
 
     def forward(self, x):
         return apply_kernel(self.inner, x)
@@ -117,7 +122,7 @@ class LigerGEGLU(nn.Module):
 
     @staticmethod
     def _test():
-        return kernel_runs(lambda: LigerGEGLU(16, 2), torch.randn(2, 3, 16))
+        return _cuda_runs(lambda: LigerGEGLU(16, 2))
 
     def forward(self, x):
         return apply_kernel(self.inner, x)
@@ -139,7 +144,9 @@ class LigerCrossEntropyLoss(nn.Module):
 
     @staticmethod
     def _test():
-        LigerCrossEntropyLoss()(torch.randn(2, 4), torch.tensor([1, 2]))
+        if not torch.cuda.is_available():
+            return False
+        LigerCrossEntropyLoss()(torch.randn(2, 4, device="cuda"), torch.tensor([1, 2], device="cuda"))
         return True
 
     def forward(self, logits, targets, **kwargs):
@@ -162,7 +169,13 @@ class LigerCrossEntropyLossFused(nn.Module):
 
     @staticmethod
     def _test():
-        LigerCrossEntropyLossFused()(torch.randn(2, 4), torch.tensor([1, 2]), lm_head_weight=torch.randn(4, 4))
+        if not torch.cuda.is_available():
+            return False
+        LigerCrossEntropyLossFused()(
+            torch.randn(2, 4, device="cuda"),
+            torch.tensor([1, 2], device="cuda"),
+            lm_head_weight=torch.randn(4, 4, device="cuda"),
+        )
         return True
 
     def forward(self, hidden, targets, **kwargs):

@@ -8,7 +8,7 @@
 # but padded-batch parity checks may differ on pad positions.
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: false
     bias: true
     training_objective: masked

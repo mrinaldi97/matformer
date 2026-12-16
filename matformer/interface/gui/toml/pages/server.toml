@@ -1,0 +1,141 @@
+# Server: the state of the far side.
+# task.state says what is loaded; model.internals only makes sense once something is.
+
+[page]
+id = "server"
+title = "Server"
+subtitle_of = "{server}   ·   {state.source|no model loaded}"
+on_open = ["servers", "state", "mem", "version"]
+
+[source.servers]
+local = "servers"
+
+[source.state]
+rpc = "task.state"
+
+[source.mem]
+rpc = "sys.mem"
+
+[source.version]
+rpc = "sys.version"
+on_answer = "server_check_version"
+
+[source.version_rows]
+local = "server.version"
+
+[source.internals]
+rpc = "model.internals"
+after = "state"
+when = { field = "state.loaded", truthy = true }
+
+[[view]]
+type = "label"
+id = "version_banner"
+tone = "warn"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+
+[[view]]
+type = "row"
+layout = { stretch = "x" }
+children = [
+  { type = "button", text = "Refresh", variant = "primary", do = [{ refresh = true }] },
+  { type = "button", text = "Sync files…", variant = "primary", layout = { pad = [[6, 0], 0] }, do = [{ handler = "open_sync_files" }] },
+  { type = "menubutton", text = "Sync Matformer ▾", variant = "ghost", layout = { pad = [[4, 0], 0] }, items = [
+    { label = "Sync local → remote (rsync)…", do = [{ handler = "server_sync_matformer", method = "rsync" }] },
+    { label = "Update remote via Git (git pull)…", do = [{ handler = "server_sync_matformer", method = "git" }] },
+  ] },
+  { type = "button", text = "Start server", layout = { pad = [[6, 0], 0] }, do = [{ handler = "start_server" }] },
+  { type = "button", text = "Restart server", variant = "ghost", layout = { pad = [[4, 0], 0] }, do = [{ confirm = "Restart the active server?" }, { handler = "restart_server" }] },
+  { type = "button", text = "Terminate server", variant = "danger", layout = { pad = [[4, 0], 0] }, do = [{ confirm = "Terminate the active server?" }, { handler = "stop_server" }] },
+  { type = "button", text = "Force kill (-9)", variant = "danger", layout = { pad = [[4, 0], 0] }, do = [{ confirm = "Send SIGKILL (kill -9) to the active server? Use when stalled." }, { handler = "force_kill_server" }] },
+  { type = "button", text = "Unload model", variant = "danger", layout = { side = "left", pad = [8, 0] }, do = [{ rpc = "task.unload", toast = true, refresh = true }] },
+  { type = "button", text = "Free GPU memory", layout = { pad = [[0, 6], 0] }, do = [{ rpc = "sys.gc", toast = true, refresh = ["mem"] }] },
+  { type = "button", text = "Queue usage", variant = "ghost", do = [{ rpc = "jobs.usage", window = "Queue & GPU usage" }] },
+  { type = "button", text = "Commands", variant = "ghost", right = true, do = [{ nav = "commands" }] },
+  { type = "button", text = "Connections & catalog", variant = "ghost", right = true, layout = { pad = [4, 0] }, do = [{ nav = "local" }] },
+  { type = "button", text = "Jobs", variant = "ghost", right = true, layout = { pad = [4, 0] }, do = [{ nav = "jobs" }] },
+  { type = "button", text = "Internals", variant = "ghost", right = true, layout = { pad = [4, 0] }, do = [{ nav = "internals" }] },
+]
+
+[[view]]
+type = "tabs"
+id = "server_tabs"
+layout = { stretch = "both", grow = true }
+children = [
+  { tab = "Connections", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "button", text = "Connect", variant = "primary", from_table = "connections_table", enable_if = "{row.server}", do = [{ handler = "connect_server" }] },
+      { type = "button", text = "Disconnect", layout = { pad = [[4, 0], 0] }, from_table = "connections_table", enable_if = "{row.server}", do = [{ handler = "disconnect_server" }] },
+      { type = "button", text = "Reconnect", variant = "ghost", layout = { pad = [[4, 0], 0] }, from_table = "connections_table", enable_if = "{row.server}", do = [{ handler = "reconnect_server" }] },
+      { type = "button", text = "Make active", variant = "ghost", layout = { pad = [[4, 0], 0] }, from_table = "connections_table", enable_if = "{row.server}", do = [{ handler = "make_current" }] },
+      { type = "button", text = "Force kill (-9)", variant = "danger", layout = { pad = [[8, 0], 0] }, from_table = "connections_table", enable_if = "{row.server}", do = [{ confirm = "Send SIGKILL (kill -9) to '{row.name}'?" }, { handler = "force_kill_row_server" }] },
+      { type = "button", text = "Launch local", variant = "ghost", right = true, do = [{ handler = "start_local_server" }] },
+      { type = "button", text = "Configure server…", variant = "ghost", right = true, layout = { pad = [4, 0] }, do = [{ handler = "configure_server" }] },
+    ] },
+    { type = "table", id = "connections_table", source = "servers", columns = ["active", "name", "kind", "target", "url", "state"], height = 12, empty = "No servers configured.", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ handler = "toggle_server" }], menu = [
+      { label = "Connect", do = [{ handler = "connect_server" }] },
+      { label = "Disconnect", do = [{ handler = "disconnect_server" }] },
+      { label = "Reconnect", do = [{ handler = "reconnect_server" }] },
+      { label = "Make active server", do = [{ handler = "make_current" }] },
+      { label = "Force kill (-9)", do = [{ confirm = "Send SIGKILL (kill -9) to '{row.name}'?" }, { handler = "force_kill_row_server" }] },
+    ] },
+  ] },
+  { tab = "Status", type = "paned", layout = { stretch = "both", grow = true, pad = [0, 6] }, children = [
+  { type = "box", weight = 2, children = [
+    { type = "head", text = "Loaded", layout = { stretch = "x" } },
+    { type = "table", source = "state", transform = "pairs", height = 5, empty = "server offline", layout = { stretch = "x" }, columns = ["property", "value"], pairs = [ { property = "model", from = "source", fallback = "none" }, { property = "active task", from = "task" }, { property = "device", from = "device" }, { property = "configured tasks", from = "tasks", join = ", " } ] },
+    { type = "head", text = "Version", layout = { stretch = "x", pad = [0, [8, 0]] } },
+    { type = "table", id = "version_table", source = "version_rows", height = 5, empty = "connect to check version", layout = { stretch = "x" }, columns = ["property", "value"] },
+    { type = "head", text = "Memory", layout = { stretch = "x", pad = [0, [8, 0]] } },
+    { type = "table", source = "mem", transform = "pool", height = 5, layout = { stretch = "x" }, columns = ["pool", "value"] },
+  ] },
+  { type = "box", weight = 3, children = [ { type = "head", text = "Model internals", layout = { stretch = "x" } }, { type = "table", source = "internals", height = 12, empty = "no model loaded", layout = { stretch = "both", grow = true }, columns = ["what", "name", "detail"] }, ] },
+] },
+  { tab = "Preferences", type = "box", fetch = ["pref_entries"], children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "combo", id = "pref_file", values_source = "pref_files", value_column = "name", width = 20, do = [{ refresh = ["pref_entries"] }, { python = "matformer.interface.gui.core.preferences:raw_load" }] },
+      { type = "button", text = "Edit value…", variant = "primary", from_table = "pref_table", enable_if = "{row.key}", layout = { pad = [6, 0] }, do = [{ dialog = "pref_edit" }] },
+      { type = "button", text = "Add…", layout = { pad = [4, 0] }, do = [{ dialog = "pref_edit" }] },
+      { type = "button", text = "Remove override", variant = "danger", from_table = "pref_table", enable_if = "{row.key}", layout = { pad = [4, 0] }, do = [
+        { confirm = "Remove {row.key} from the {value.pref_file} overrides?" },
+        { rpc = "preferences.unset", params = { file = "{value.pref_file}", key = "{row.key}" }, toast = true, refresh = ["pref_entries"] },
+      ] },
+      { type = "button", text = "Refresh", variant = "ghost", right = true, do = [{ refresh = ["pref_files", "pref_entries"] }, { python = "matformer.interface.gui.core.preferences:raw_load" }] },
+    ] },
+    { type = "paned", layout = { stretch = "both", grow = true }, children = [
+      { type = "table", id = "pref_table", weight = 3, source = "pref_entries", columns = ["key", "value"], height = 16, empty = "Nothing set.", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ dialog = "pref_edit" }] },
+      { type = "box", weight = 2, children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+          { type = "head", text = "Raw file", layout = { stretch = "x" } },
+          { type = "button", text = "Save file", variant = "primary", right = true, do = [{ python = "matformer.interface.gui.core.preferences:raw_save" }, { refresh = ["pref_entries"] }] },
+        ] },
+        { type = "textarea", id = "pref_raw", height = 16, wrap = "none", layout = { stretch = "both", grow = true } },
+      ] },
+    ] },
+  ] },
+]
+
+[source.pref_files]
+rpc = "preferences.files"
+
+[source.pref_entries]
+rpc = "preferences.entries"
+args = { file = "{value.pref_file|registry}" }
+at = "entries"
+
+[dialog.pref_edit]
+title = "Edit preference"
+accept = "Save"
+min_width = 460
+fields = [
+  { name = "key", label = "Key", kind = "text", default = "{row.key}" },
+  { name = "value", label = "Value", kind = "text", default = "{row.value}" },
+]
+require = ["key"]
+do = [
+  { rpc = "preferences.set", params = { file = "{value.pref_file|registry}", key = "{answers.key}", value = "{answers.value}" }, toast = true, refresh = ["pref_entries"] },
+  { python = "matformer.interface.gui.core.preferences:raw_load" },
+]
+
+[on.event.task_state]
+do = [{ refresh = true }]

@@ -22,8 +22,7 @@ class BaseClassificationLearningSignal(LearningSignal):
 
 @registry.register("learning_signal", "sequence_classification", "default")
 class ClassificationLearningSignal(BaseClassificationLearningSignal):
-    """Sentence-level classification: one label per sequence.
-    Targets are None on unlabelled data, so the same signal also drives plain inference."""
+    """Sentence-level classification: one label per sequence."""
     def select_targets(self, predictions, batch, metadata):
         if hasattr(predictions,'tensor'):
             predictions=predictions.tensor
@@ -31,13 +30,7 @@ class ClassificationLearningSignal(BaseClassificationLearningSignal):
 
 @registry.register("learning_signal", "token_classification", "default")
 class TokenClassificationLearningSignal(BaseClassificationLearningSignal):
-    """Token-level classification: one label per token.
-
-    Labels travel inside the sequence's following_attributes, so they have already been padded or
-    unpadded exactly like the tokens they belong to. Positions marked with IGNORE_INDEX (subword
-    continuations, special tokens, padding) are dropped before the loss: masking on them, and not
-    on the pad id, is what keeps class 0 a trainable class.
-    """
+    """Token-level classification: one label per token."""
     def select_targets(self, predictions, batch, metadata):
         if isinstance(predictions, TensorDC):
             predictions = predictions.tensor

@@ -8,12 +8,19 @@ from __future__ import annotations
 
 import os
 import math
+import threading
 from typing import Dict
 
 import lmdb
-import orjson
 
-USE_ZLIB = os.environ.get('USE_ZLIB', 'false').lower() == 'true'
+from matformer.utils.env_variables import (
+    LMDB_MAX_READERS,
+    MDAT_COMPRESSION_RETRIES,
+    MDAT_LMDB_BATCH_SIZE,
+    MDAT_LMDB_DEFAULT_MAP_SIZE,
+    USE_ZLIB,
+)
+from .mdat_common import json_dumps_bytes, sanify_name
 
 if USE_ZLIB:
     import zlib
@@ -24,18 +31,43 @@ if USE_ZLIB:
     COMPRESSION_BACKEND = "zlib"
 else:
     import zstandard as zstd
-    _zstd_compressors = {}
-    _zstd_decompressor = zstd.ZstdDecompressor()
+    _zstd_local = threading.local()
 
     def compress_func(data, level):
-        if level not in _zstd_compressors:
-            _zstd_compressors[level] = zstd.ZstdCompressor(level=level)
-        return _zstd_compressors[level].compress(data)
+        cache = getattr(_zstd_local, "compressors", None)
+        if cache is None:
+            cache = {}
+            _zstd_local.compressors = cache
+        comp = cache.get(level)
+        if comp is None:
+            comp = zstd.ZstdCompressor(level=level)
+            cache[level] = comp
+        return comp.compress(data)
 
     def decompress_func(data):
-        return _zstd_decompressor.decompress(data)
+        decomp = getattr(_zstd_local, "decompressor", None)
+        if decomp is None:
+            decomp = zstd.ZstdDecompressor()
+            _zstd_local.decompressor = decomp
+        return decomp.decompress(data)
 
     COMPRESSION_BACKEND = "zstd"
+
+
+_registry_lock = threading.RLock()
+
+
+def _can_lock(path: str, subdir: bool) -> bool:
+    abspath = os.path.abspath(path)
+    if subdir:
+        lock_file = os.path.join(abspath, "lock.mdb")
+        lock_dir = abspath
+    else:
+        lock_file = abspath + "-lock"
+        lock_dir = os.path.dirname(abspath) or "."
+    if os.path.exists(lock_file):
+        return os.access(lock_file, os.R_OK | os.W_OK)
+    return os.access(lock_dir, os.W_OK)
 
 
 class LMDBDataset:
@@ -51,36 +83,43 @@ class LMDBDataset:
     _registry: Dict[str, 'LMDBDataset'] = {}
 
     @classmethod
-    def open(cls, path, readonly=True, lock=False, compressed=False, compression_level=0,
-             map_size=1 << 44, batch_size=50000):
+    def open(cls, path, readonly=True, lock=None, compressed=False, compression_level=0,
+             map_size=MDAT_LMDB_DEFAULT_MAP_SIZE, batch_size=MDAT_LMDB_BATCH_SIZE):
         key = os.path.abspath(path)
-        existing = cls._registry.get(key)
-        if existing is not None:
-            if existing.compressed != compressed or existing.compression_level != compression_level:
-                raise RuntimeError(f"{path}: already opened in this process with different "
-                                   "compression settings.")
-            if existing.readonly and not readonly:
-                raise RuntimeError(f"{path}: already opened read-only in this process; "
-                                   "cannot open it for writing. Close the reader first.")
-            # A read request can share an existing handle (writable or not):
-            # lmdb forbids a second environment on the same path anyway.
-            existing._refcount += 1
-            if not readonly and map_size > existing.map_size:
-                existing.env.set_mapsize(math.ceil(map_size))
-                existing.map_size = math.ceil(map_size)
-            return existing
-        return cls(path, readonly=readonly, lock=lock, compressed=compressed,
-                   compression_level=compression_level, map_size=map_size, batch_size=batch_size)
+        with _registry_lock:
+            existing = cls._registry.get(key)
+            if existing is not None and not existing._closed:
+                if existing.compressed != compressed or existing.compression_level != compression_level:
+                    raise RuntimeError(f"{path}: already opened in this process with different "
+                                       "compression settings.")
+                if existing.readonly and not readonly:
+                    raise RuntimeError(f"{path}: already opened read-only in this process; "
+                                       "cannot open it for writing. Close the reader first.")
+                with existing._lock:
+                    existing._refcount += 1
+                    if not readonly and map_size > existing.map_size:
+                        existing.env.set_mapsize(math.ceil(map_size))
+                        existing.map_size = math.ceil(map_size)
+                return existing
+            return cls(path, readonly=readonly, lock=lock, compressed=compressed,
+                       compression_level=compression_level, map_size=map_size, batch_size=batch_size)
 
-    def __init__(self, path, readonly=True, lock=False, compressed=False, compression_level=0, map_size=1 << 44, batch_size=50000):
+    def __init__(self, path, readonly=True, lock=None, compressed=False, compression_level=0,
+                 map_size=MDAT_LMDB_DEFAULT_MAP_SIZE, batch_size=MDAT_LMDB_BATCH_SIZE):
+        subdir = os.path.isdir(path)
+        if lock is None:
+            effective_lock = True if not readonly else _can_lock(path, subdir)
+        else:
+            effective_lock = bool(lock)
+        self._lock = threading.RLock()
         self.env = lmdb.open(
             path,
-            subdir=os.path.isdir(path),
+            subdir=subdir,
             readonly=readonly,
-            lock=lock,
+            lock=effective_lock,
             readahead=True,
             meminit=False,
-            max_readers=1,
+            max_readers=LMDB_MAX_READERS,
             map_size=map_size
         )
         self.map_size = map_size
@@ -90,10 +129,12 @@ class LMDBDataset:
         self.compression_level = compression_level
         self.batch_size = batch_size
         self.batch_buffer = []
-        self.compression_attempts = 100  # Transient zstd/zlib failures are retried before giving up
+        self.compression_attempts = MDAT_COMPRESSION_RETRIES
         self.compression_backend = COMPRESSION_BACKEND
         self._refcount = 1
-        LMDBDataset._registry[os.path.abspath(path)] = self
+        self._closed = False
+        with _registry_lock:
+            LMDBDataset._registry[os.path.abspath(path)] = self
         with self.env.begin(write=False) as txn:
             try:
                 self.length = int(txn.get(b"__len__").decode())
@@ -106,17 +147,18 @@ class LMDBDataset:
     def __len__(self):
         return self.length
 
-    def write(self, obj, key=None, batched=False):
-        """
-        "Obj" can be:
-            * A byte object, inserted directly
-            * Any other type, orjson serialized (e.g. python dictionaries)
-        If batched==True, obj is a list and its items are written in order.
+    def _buffer_entry(self, key: int, data):
+        if not isinstance(data, bytes):
+            data = json_dumps_bytes(data)
+        if self.compressed:
+            data = compress_func(data, self.compression_level)
+        self.batch_buffer.append((str(key).encode(), data))
+        if key >= self.length:
+            self.length = key + 1
+        if len(self.batch_buffer) >= self.batch_size:
+            self._flush_batch()
 
-        "key" is honored: data is written at str(key) and length advances
-        accordingly. Without a key, items are appended after the current
-        length. Errors (e.g. full map) raise.
-        """
+    def write(self, obj, key=None, batched=False):
         if batched and key is not None:
             raise ValueError("LMDBDataset.write: a key must not be provided when data is batched")
 
@@ -126,43 +168,31 @@ class LMDBDataset:
 
         for offset, data in enumerate(batch):
             item_key = self.length + offset if key is None else int(key) + offset
-            if not isinstance(data, bytes):
-                data = orjson.dumps(data)
-            if self.compressed:
-                data = compress_func(data, self.compression_level)
-            self.batch_buffer.append((str(item_key).encode(), data))
-            if item_key >= self.length:
-                self.length = item_key + 1
-
-            if len(self.batch_buffer) >= self.batch_size:
-                self._flush_batch()
+            self._buffer_entry(item_key, data)
 
     def write_batch_with_keys(self, key_data_pairs):
-        """
-        Write multiple (key, data) pairs using the existing batch buffer
-        mechanism (auto-flushing on batch_size). The tracked length is kept
-        consistent so that close() persists a correct __len__.
-        """
         for key, data in key_data_pairs:
-            if not isinstance(data, bytes):
-                data = orjson.dumps(data)
-            if self.compressed:
-                data = compress_func(data, self.compression_level)
+            self._buffer_entry(key, data)
 
-            self.batch_buffer.append((str(key).encode(), data))
-            if key >= self.length:
-                self.length = key + 1
-
-            if len(self.batch_buffer) >= self.batch_size:
-                self._flush_batch()
+    def _grow_map_size(self, min_needed: int = 0) -> None:
+        new_size = max(self.map_size * 2, min_needed, 1 << 20)
+        self.env.set_mapsize(math.ceil(new_size))
+        self.map_size = math.ceil(new_size)
 
     def _flush_batch(self):
-        if not self.batch_buffer:
-            return
-        with self.env.begin(write=True) as txn:
-            for key, data in self.batch_buffer:
-                txn.put(key, data)
-        self.batch_buffer.clear()
+        with self._lock:
+            if not self.batch_buffer:
+                return
+            while True:
+                try:
+                    with self.env.begin(write=True) as txn:
+                        for key, data in self.batch_buffer:
+                            txn.put(key, data)
+                    break
+                except lmdb.MapFullError:
+                    payload_bytes = sum(len(k) + len(v) for k, v in self.batch_buffer)
+                    self._grow_map_size(self.map_size + payload_bytes * 4)
+            self.batch_buffer.clear()
 
     def delete_many(self, keys, compact=True):
         """Delete the given keys.
@@ -205,45 +235,52 @@ class LMDBDataset:
         return len(deleted)
 
     def sync_length(self):
-        """Flush buffered writes and persist the current length immediately.
-
-        Normal close() does this too, but an interrupted ingestion/pretokenization
-        (SIGTERM, crash) never reaches close(): a periodic sync is what makes the
-        durable state truthful so the operation can be resumed from it.
-        """
-        self._flush_batch()
-        if self.readonly:
-            return
-        with self.env.begin(write=True) as txn:
-            txn.put(b"__len__", str(self.length).encode())
-        self.env.sync()
+        """Flush buffered writes and persist the current length immediately."""
+        with self._lock:
+            self._flush_batch()
+            if self.readonly:
+                return
+            while True:
+                try:
+                    with self.env.begin(write=True) as txn:
+                        txn.put(b"__len__", str(self.length).encode())
+                    break
+                except lmdb.MapFullError:
+                    self._grow_map_size()
+            self.env.sync()
 
     def close(self):
-        self._flush_batch()  # Flush remaining items
-        self._refcount -= 1
-        if self._refcount > 0:
-            return  # still in use by another holder in this process
-        key = os.path.abspath(self.path)
-        if LMDBDataset._registry.get(key) is self:
-            del LMDBDataset._registry[key]
-        if not self.readonly:
-            with self.env.begin(write=True) as txn:
-                txn.put(b"__len__", str(self.length).encode())  # Synchronizing correct length
-            self.env.sync()
-        self.env.close()
+        with _registry_lock:
+            with self._lock:
+                if getattr(self, '_closed', False):
+                    return
+                self._flush_batch()
+                self._refcount -= 1
+                if self._refcount > 0:
+                    return
+                self._closed = True
+                key = os.path.abspath(self.path)
+                if LMDBDataset._registry.get(key) is self:
+                    del LMDBDataset._registry[key]
+                if not self.readonly:
+                    self.sync_length()
+                self.env.close()
 
     def __getitem__(self, key):
         raw_key = str(key).encode()
-        with self.env.begin(write=False) as txn:
-            data = txn.get(raw_key)
-            if data is None:
-                raise IndexError(f"Index {key} not found in LMDB dataset.")
-            if not self.compressed:
-                return data
-            try:
-                return decompress_func(data)
-            except Exception:
-                return self._decompress_with_retries(raw_key, data)
+        with self._lock:
+            if self._closed:
+                raise RuntimeError(f"LMDBDataset '{self.path}' is closed")
+            with self.env.begin(write=False) as txn:
+                data = txn.get(raw_key)
+        if data is None:
+            raise IndexError(f"Index {key} not found in LMDB dataset.")
+        if not self.compressed:
+            return data
+        try:
+            return decompress_func(data)
+        except Exception:
+            return self._decompress_with_retries(raw_key, data)
 
     def _decompress_with_retries(self, raw_key, data):
         """Guard against the known rare transient zstd/zlib decompression bug.
@@ -252,7 +289,7 @@ class LMDBDataset:
         succeeds, returns None so that training is not broken (the event is
         logged to a local file).
         """
-        safe_path = ''.join(c if c.isalnum() or c in '_-' else '_' for c in self.path)
+        safe_path = sanify_name(self.path)
         log_file = f"compression_error_logs_{safe_path}.txt"
         print(f"LMDBDataset {self.path} WARNING: error loading data at index {raw_key}.")
         print(f"It seems there is a bug with {self.compression_backend}.")

@@ -1,78 +1,55 @@
 ---
-title: Data module
+title: Data modules
+short_description: How Matformer turns datasets into TensorDC batches, resolves labels, and checkpoints distributed iteration state.
 sources:
   - matformer/data/matformer_data_module.py
+  - matformer/data/streaming_dataset.py
   - matformer/dataclasses/data_dataclasses.py
+category_docs: [data]
 ---
-# Data module
+# Data modules
 
-`MatformerDataModule` is the base class of every data module. It defines `setup`, `train_dataloader`, `__len__`, `state_dict` and `load_state_dict`, and it provides the shared `collate_fn`.
+Everything that feeds batches into [[training/trainer | MatformerTrainer]] or [[tasks/index | MatformerTask]] goes through a subclass of [[file:matformer/data/matformer_data_module.py:MatformerDataModule | MatformerDataModule]], registered in the [[registry_category:data | `data`]] category of the registry. Because `data` is a `MatformerMultiConfig` section, a single YAML file can declare as many named datasets as you need (`train`, `val`, `test`, extra benchmark splits) and wire them by name via `ref_data`.
 
-## Contract
+Rather than forcing every data source into one rigid storage format, Matformer factors the common mechanics, configuration inheritance, batch collation into [[components/tensors | TensorDC]], label resolution, and distributed checkpointing, into two abstract base layers (`MatformerDataModule` and `StreamingDataModule`) that any built-in or user-written data module builds on.
 
-A subclass:
+## MatformerDataModule
 
-1. calls `super().__init__(config, num_devices)` and defines `required_keys`;
-2. calls `self._assertions(name, required_keys)` in `__init__`, so a missing field in the data section is reported before the dataset is built;
-3. implements `setup(stage=None)` and calls `super().setup(stage)` first;
-4. implements `train_dataloader()`, returning a `DataLoader` with `batch_size=self.config.batch_size` and `collate_fn=self.collate_fn`;
-5. implements `__len__`, `state_dict()` and `load_state_dict()`.
+[[file:matformer/data/matformer_data_module.py:MatformerDataModule | MatformerDataModule]] defines the contract shared by every data module:
 
-`__len__` returns the number of examples on this rank, already divided by the world size. The trainer uses it to compute the total steps. If the length is not known, `__len__` returns `0` and the trainer disables LR scheduling.
+* **Configuration inheritance**: its `DataConfig` links to the `model`, `tokenizer`, and `training` sections. If `max_seq_len` is omitted in the data section, the data module automatically inherits `model.max_position_embeddings`; when initialized in training mode, it inherits `device_count`, `varlen_strategy`, and `batch_size` from `training` so you do not have to repeat them across sections.
+* **Per-rank length (`__len__`)**: returns the number of examples belonging to the current rank (already divided by world size). The trainer uses this to compute total training steps; returning `0` means the length is unknown and automatically disables LR scheduling.
+* **Distributed state checkpointing**: `state_dict()` and `load_state_dict()` delegate to `_gather_state` and `_restore_state`, which collect every rank's iteration cursor onto rank 0 when saving a checkpoint and hand each rank its cursor back on resume (warning gracefully if the world size changed between runs).
+* **Shared `collate_fn`**: turns a list of raw items into a ready-to-use [[components/tensors | TensorDC]] batch.
 
-`state_dict` and `load_state_dict` use `_gather_state` and `_restore_state`. Every rank sends its dataset position to rank 0, and a resume returns each rank its position. A resume with a different world size is accepted; the positions may overlap or skip a few examples, and the epoch still terminates.
+### What `collate_fn` builds
 
-## Configuration
+Each dataset item is either a raw sequence or a dictionary whose main payload lives under `"object"` (discrete token IDs, or multi-dimensional continuous feature arrays). `MatformerDataModule.collate_fn` handles the rest uniformly:
 
-`DataConfig` contains `data_root`, `batch_size`, `num_workers`, `keep_metadata`, `head_samples`, `partition_start`, `partition_end`, and the linked `tokenizer`, `model` and `training` sections. The subclasses add their own fields:
+* **Packed vs. padded layout**: when `varlen_strategy == "unpadding"` (the default for training), it concatenates all real tokens into a flat [[components/tensors#classes | UnpaddedTensor]] with `cu_seqlens` and `indices`; otherwise it produces a [[components/tensors#classes | PaddedTensor]] padded to `max_seq_len` with a boolean `padding_mask` (`True` = padding).
+* **Labels**: for sequence-level tasks (`sentence-level`, `regression`), labels are stacked into `attributes["labels"]` (`long` or `float32`). For `token-level` tasks, per-token labels are verified for exact token alignment and placed in `following_attributes["labels"]` (padded with `IGNORE_INDEX` in padded mode) so they automatically follow every pad, unpad, or reverse operation.
+* **Document boundaries and metadata**: an item's `is_same_document` flag becomes `attributes["same_document_mask"]` (for recurrent sequence mixers that carry state across chunks), `keep_metadata: true` (or `metadata_columns`) preserves per-item dicts in `attributes["metadata"]` (used by [[components/stores | ActivationStore]] and annotation tasks), `extra_columns` are stacked when uniformly shaped or kept as lists, and `token_modality_ids` / `modality_mask` are routed into `following_attributes` and `attributes` respectively.
+* **Distributed rank termination**: if a rank exhausts its stream early while other ranks are still running, setting `worker_has_finished: True` on the item tags `attributes["worker_has_finished"] = True` so the wrapper produces a zero-loss no-op step instead of deadlocking DDP.
 
-* `LazyDataModuleConfig`: `file_format`, `text_column`, `input_ids_column`, `tokenize`, `add_bos`, `add_eos`, `split`, `max_seq_len`, `hf_config`, `varlen_strategy`, `task`, `label_column`, `label2id`, `id2label`, `scan_labels`, `missing_label_values`.
-* `MDATDataModuleConfig`: `mdat_strategy`, `mdat_view`, `iteration_modality`, and the partition fields.
+### Writing a custom data module
 
-When a model is loaded, the trainer copies `model.max_position_embeddings` into `config.max_seq_len` if the data config does not set it. It also copies `training.batch_size` and `training.varlen_strategy` into the data config for the run.
+To plug your own data pipeline into Matformer, subclass `MatformerDataModule` (or `StreamingDataModule` if your source is an iterable stream), pair it with a `DataConfig` subclass via `@registry.register_dataclass("data", "<name>")`, and register it with `@registry.register("data", "<name>", "default")`:
 
-## collate_fn
+1. Call `super().__init__(config, num_devices)` and validate any mandatory config fields with `self._assertions(name, required_keys)`.
+2. Implement `setup()` (calling `super().setup()` first so `distributed_initialized` is set).
+3. Implement `train_dataloader()` returning a PyTorch `DataLoader` with `batch_size=self.config.batch_size` and `collate_fn=self.collate_fn`.
+4. Implement `__len__`, `state_dict()`, and `load_state_dict()` (using `_gather_state` / `_restore_state`).
 
-`collate_fn` receives a list of items and returns a `TensorDC`.
+## StreamingDataModule and LabelResolver
 
-With `varlen_strategy == "unpadding"` it returns an `UnpaddedTensor`: the sequences are concatenated into one tensor, and `indices`, `cu_seqlens`, `max_seq_len` and `original_seq_len` describe the boundaries. With any other value it returns a `PaddedTensor`: sequences are padded to `max_seq_len` with `pad_token_id`, and `padding_mask` is `True` on the pads.
+For stream-oriented sources, local files, HuggingFace Hub datasets, or synthetic generators, [[file:matformer/data/matformer_data_module.py:StreamingDataModule | StreamingDataModule]] wraps a [[file:matformer/data/streaming_dataset.py:StreamingIterableDataset | StreamingIterableDataset]] and adds shared tokenization, partitioning (`partition_start`, `partition_end`, `head_samples`), live inspection (`sample`, `preview`), offline export (`pretokenize`, `to_mdat`), and automatic label management.
 
-A sequence label becomes `attributes["labels"]`, a tensor of shape `[B]` or `[B, ...]`. A token label becomes `following_attributes["labels"]`, so it is padded, unpadded and reversed with the tokens. A token-level batch must be either fully labelled or fully unlabelled; a mix raises `ValueError`.
+Label management is factored into [[file:matformer/data/streaming_dataset.py:LabelResolver | LabelResolver]] (shared with `MDATDataModule` too). Given a `label_column`, it normalizes missing-value tokens (`missing_label_values`), builds or validates `label2id` / `id2label` (either from config, inherited from the model, or inferred via a scan), computes class distributions (`get_label_distribution`) and class-imbalance weights (`get_class_weights`), and lets the trainer verify that `model.num_classes` matches the dataset before training starts.
 
-`is_same_document` becomes `same_document_mask`, a boolean tensor of shape `[B]`. If no item supplies the field, the tensor is absent.
+## Built-in data modules
 
-`metadata` is collected when `config.keep_metadata` is true and stored in `attributes["metadata"]`.
+Three data modules ship out of the box under [[registry_category:data | `data`]]:
 
-If an item sets `worker_has_finished`, the batch carries `attributes["worker_has_finished"] = True`. The wrapper returns a zero loss for that batch.
-
-## Subclassing
-
-```python
-@registry.register("data", "my_data", "default")
-class MyDataModule(MatformerDataModule):
-    required_keys = ["data_root", "batch_size"]
-
-    def __init__(self, config, num_devices=1, *args, **kwargs):
-        super().__init__(config, num_devices)
-        self._assertions("my_data", self.required_keys)
-        self.dataset = None
-
-    def setup(self, stage=None):
-        super().setup(stage)
-        self.dataset = MyDataset(self.config.data_root)
-
-    def train_dataloader(self):
-        return DataLoader(self.dataset, batch_size=self.config.batch_size,
-                          collate_fn=self.collate_fn, shuffle=False)
-
-    def __len__(self):
-        return len(self.dataset)
-
-    def state_dict(self):
-        return self._gather_state({"position": self.dataset.position})
-
-    def load_state_dict(self, state):
-        self._restore_state(state, lambda one: setattr(self.dataset, "position", one["position"]))
-```
-
-The registry makes the module available as `data: {type: my_data, ...}`. The trainer and the tasks use it through the `data` category.
+* **[[data/lazy-dataset | `lazy`]]**: streams local files (`jsonl`, `csv`, `conll`, `conllu`, `mdat`) or HuggingFace datasets and tokenizes on the fly, ideal for quick experiments, fine-tuning, and benchmarks.
+* **[[data/mdat | `mdat`]]**: Matformer's high-throughput container format with shuffled views, pretokenized chunked streams, range partitions, and resumable multi-GPU iteration for serious pretraining.
+* **[[data/generative-dataset | `generative`]]**: synthesizes samples on the fly from declarative SWI-Prolog or Python generators, with live variable overrides and direct `to_mdat()` materialization.

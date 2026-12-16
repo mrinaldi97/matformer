@@ -91,7 +91,19 @@ class DlaStats(Plugin):
         self.num_batches = 0
         self.bias_diff = 0.0        # b[1] - b[0] of the classifier
         self._totals = {}           # address -> {label: [sum, count]}
-        self._file = open(config.output_file, "w")
+        self._file = None
+
+    def _ensure_file(self):
+        if self._file is None or self._file.closed:
+            self._file = open(self.config.output_file, "w")
+        return self._file
+
+    def close(self):
+        if self._file is not None and not self._file.closed:
+            self._file.close()
+
+    def __del__(self):
+        self.close()
 
     # ---------- configuration from the driver script ----------
     def set_direction(self, direction, bias=None):
@@ -187,14 +199,15 @@ class DlaStats(Plugin):
         out = x if isinstance(x, torch.Tensor) else getattr(x, "tensor", None)
         if out is not None and out.ndim == 2 and out.shape[-1] == 2:
             logit_diff = (out[:, 1] - out[:, 0]).detach().float().cpu().tolist()
-        self._file.write(json.dumps({
+        fh = self._ensure_file()
+        fh.write(json.dumps({
             "offset": self.num_samples,
             "labels": labels,
             "logit_diff": logit_diff,
             "projections": projections,
             "projections_raw_direction": raw_projections or None,
         }) + "\n")
-        self._file.flush()
+        fh.flush()
         if labels is not None:
             for address, proj in projections.items():
                 acc = self._totals.setdefault(address, {})
@@ -223,5 +236,4 @@ class DlaStats(Plugin):
     def save_summary(self):
         with open(self.config.summary_file, "w") as f:
             json.dump(self.summary(), f, indent=2)
-        if not self._file.closed:
-            self._file.close()
+        self.close()

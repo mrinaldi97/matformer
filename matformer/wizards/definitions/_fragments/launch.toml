@@ -1,0 +1,29 @@
+# Shared launch step for training wizards (train, train_sae, train_multiprobe).
+id = "launch"
+title = "Launch"
+description = "Accelerator and checkpoint saving options."
+
+[[fields]]
+name = "device"
+kind = "choice"
+label = "Accelerator"
+default = "auto"
+options = ["auto", "cuda", "cpu", "mps"]
+
+[[fields]]
+name = "gpus"
+kind = "text"
+label = "Pin to GPUs"
+doc = "CUDA_VISIBLE_DEVICES for this job, for example 0."
+
+[[fields]]
+name = "save_model"
+kind = "bool"
+label = "Save model"
+default = true
+
+[[fields]]
+name = "save_plugins"
+kind = "bool"
+label = "Save plugins"
+default = false

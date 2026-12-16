@@ -1,0 +1,86 @@
+[panel]
+id = "sae"
+title = "SAE"
+refresh_on_feed = true
+on_open = ["saes", "features"]
+
+[source.saes]
+rpc = "sae.list"
+at = "saes"
+
+[source.features]
+rpc = "sae.features"
+at = "features"
+params = { topk = 25 }
+
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "button", text = "Clamp…", variant = "primary", do = [{ dialog = "clamp_feature" }] },
+  { type = "button", text = "Clear clamps", variant = "ghost", layout = { pad = [4, 0] }, do = [{ rpc = "sae.clear_clamps", toast = true, refresh = ["saes", "features"] }] },
+  { type = "button", text = "Train SAE…", variant = "ghost", layout = { pad = [4, 0] }, do = [{ wizard = "train_sae" }] },
+  { type = "button", text = "⟳", variant = "ghost", right = true, do = [{ refresh = ["saes", "features"] }] },
+]
+
+[[view]]
+type = "table"
+id = "saes_table"
+source = "saes"
+columns = ["socket", "kind", "d_sae", "clamps", "intervene"]
+height = 3
+empty = "No SAE mounted. Attach one or run Train SAE."
+layout = { stretch = "x", pad = [0, [0, 6]] }
+menu = [
+  { label = "Enable intervention", do = [{ rpc = "sae.set_intervene", params = { id = "{row.id}", enabled = true }, toast = true, refresh = ["saes", "features"] }] },
+  { label = "Disable intervention", do = [{ rpc = "sae.set_intervene", params = { id = "{row.id}", enabled = false }, toast = true, refresh = ["saes", "features"] }] },
+  { label = "Clear clamps", do = [{ rpc = "sae.clear_clamps", params = { id = "{row.id}" }, toast = true, refresh = ["saes", "features"] }] },
+  { sep = true },
+  { label = "Detach", do = [{ rpc = "plugin.detach", params = { id = "{row.id}" }, toast = true, refresh = ["saes", "features"] }] },
+]
+
+[[view]]
+type = "head"
+text = "Top active features (last run)"
+layout = { stretch = "x", pad = [0, [2, 2]] }
+
+[[view]]
+type = "table"
+id = "features_table"
+source = "features"
+columns = ["feature", "max", "mean", "active_tokens", "clamped"]
+height = 10
+empty = "Run a prompt to inspect active SAE features."
+tracks = true
+layout = { stretch = "both", grow = true, pad = [0, [0, 4]] }
+on_double = [{ dialog = "clamp_feature" }]
+menu = [
+  { label = "Clamp value…", do = [{ dialog = "clamp_feature" }] },
+  { label = "Ablate (0.0)", do = [{ rpc = "sae.clamp", params = { feature = "{row.feature}", value = 0.0 }, toast = true, refresh = ["saes", "features"] }] },
+  { label = "Amplify (2x)", do = [{ rpc = "sae.clamp", params = { feature = "{row.feature}", scale = 2.0 }, toast = true, refresh = ["saes", "features"] }] },
+  { sep = true },
+  { label = "Clear this clamp", do = [{ rpc = "sae.clear_clamps", params = { feature = "{row.feature}" }, toast = true, refresh = ["saes", "features"] }] },
+]
+
+[[view]]
+type = "row"
+layout = { stretch = "x" }
+children = [
+  { type = "button", text = "Clamp…", from_table = "features_table", do = [{ dialog = "clamp_feature" }] },
+  { type = "button", text = "Ablate (0)", variant = "ghost", layout = { pad = [4, 0] }, from_table = "features_table", do = [{ rpc = "sae.clamp", when = { field = "row.feature", exists = true }, params = { feature = "{row.feature}", value = 0.0 }, toast = true, refresh = ["saes", "features"] }] },
+  { type = "button", text = "2×", variant = "ghost", layout = { pad = [4, 0] }, from_table = "features_table", do = [{ rpc = "sae.clamp", when = { field = "row.feature", exists = true }, params = { feature = "{row.feature}", scale = 2.0 }, toast = true, refresh = ["saes", "features"] }] },
+  { type = "button", text = "Clear", variant = "ghost", layout = { pad = [4, 0] }, from_table = "features_table", do = [{ rpc = "sae.clear_clamps", when = { field = "row.feature", exists = true }, params = { feature = "{row.feature}" }, toast = true, refresh = ["saes", "features"] }] },
+]
+
+[dialog.clamp_feature]
+title = "Clamp or scale SAE feature"
+accept = "Apply"
+min_width = 480
+explicit = true
+fields = [
+  { name = "feature", label = "Feature index", kind = "int", default = "{row.feature|0}" },
+  { name = "value", label = "Fixed value (blank = none)", kind = "float" },
+  { name = "scale", label = "Multiplier scale (blank = none)", kind = "float" },
+  { name = "intervene", label = "Inject SAE output", kind = "bool", default = true },
+]
+do = [{ rpc = "sae.clamp", params = { feature = "{answers.feature}", value = "{answers.value}", scale = "{answers.scale}", intervene = "{answers.intervene}" }, toast = true, refresh = ["saes", "features"] }]

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>parametrization · Configuration · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="reference-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab current" href="index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Configuration"><div class="ref-context"><div class="ref-pills"><a class="ref-pill" href="../index.html">Documentation</a><a class="ref-pill" href="../registry/index.html">Registry</a><a class="ref-pill active" href="index.html">Config</a><a class="ref-pill" href="../wizards/index.html">Wizards</a></div></div><div class="ref-overview"><a class="nav-cat-link" href="index.html">All sections</a></div><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="activation-store.html">activation store</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="activation-store/duckdb.html">duckdb</a></li><li><a class="nav-var-link" href="activation-store/lmdb.html">lmdb</a></li></ul></details><div class="ref-leaf"><a class="nav-cat-link" href="checkpoint/matformer.html" title="checkpoint.matformer">checkpoint</a></div><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="data.html">data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="data/generative.html">generative</a></li><li><a class="nav-var-link" href="data/lazy.html">lazy</a></li><li><a class="nav-var-link" href="data/mdat.html">mdat</a></li></ul></details><div class="ref-leaf"><a class="nav-cat-link" href="layer/default.html" title="layer.default">layer</a></div><div class="ref-leaf"><a class="nav-cat-link" href="masking/default.html" title="masking.default">masking</a></div><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="model.html">model</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="model/classification.html">classification</a></li><li><a class="nav-var-link" href="model/default.html">default</a></li><li><a class="nav-var-link" href="model/language-model.html">language model</a></li><li><a class="nav-var-link" href="model/multiprobe.html">multiprobe</a></li></ul></details><details class="nav-section ref-section" open><summary class="nav-section-summary"><a class="nav-cat-link current" href="parametrization.html">parametrization</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="parametrization/dora.html">dora</a></li><li><a class="nav-var-link" href="parametrization/lora.html">lora</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="plugin.html">plugin</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="plugin/activation-cache.html">activation cache</a></li><li><a class="nav-var-link" href="plugin/activation-store-duckdb.html">activation store duckdb</a></li><li><a class="nav-var-link" href="plugin/activation-store-lmdb.html">activation store lmdb</a></li><li><a class="nav-var-link" href="plugin/batchtopk-sae.html">batchtopk sae</a></li><li><a class="nav-var-link" href="plugin/classification.html">classification</a></li><li><a class="nav-var-link" href="plugin/dla-stats.html">dla stats</a></li><li><a class="nav-var-link" href="plugin/func-local-eval.html">func local eval</a></li><li><a class="nav-var-link" href="plugin/func-local-scan.html">func local scan</a></li><li><a class="nav-var-link" href="plugin/generation-trajectory.html">generation trajectory</a></li><li><a class="nav-var-link" href="plugin/jumprelu-sae.html">jumprelu sae</a></li><li><a class="nav-var-link" href="plugin/residual-ablator.html">residual ablator</a></li><li><a class="nav-var-link" href="plugin/standard-sae.html">standard sae</a></li><li><a class="nav-var-link" href="plugin/steering.html">steering</a></li><li><a class="nav-var-link" href="plugin/topk-sae.html">topk sae</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="sequence-mixer.html">sequence mixer</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="sequence-mixer/attention.html">attention</a></li><li><a class="nav-var-link" href="sequence-mixer/delta-net.html">delta net</a></li><li><a class="nav-var-link" href="sequence-mixer/gated-deltanet.html">gated deltanet</a></li><li><a class="nav-var-link" href="sequence-mixer/gated-deltanet2.html">gated deltanet2</a></li><li><a class="nav-var-link" href="sequence-mixer/gated-short-conv.html">gated short conv</a></li><li><a class="nav-var-link" href="sequence-mixer/gla.html">gla</a></li><li><a class="nav-var-link" href="sequence-mixer/hgrn2.html">hgrn2</a></li><li><a class="nav-var-link" href="sequence-mixer/kda.html">kda</a></li><li><a class="nav-var-link" href="sequence-mixer/mamba3.html">mamba3</a></li><li><a class="nav-var-link" href="sequence-mixer/rwkv7.html">rwkv7</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="task.html">task</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="task/activation-analysis.html">activation analysis</a></li><li><a class="nav-var-link" href="task/evaluation.html">evaluation</a></li><li><a class="nav-var-link" href="task/forward.html">forward</a></li><li><a class="nav-var-link" href="task/generation.html">generation</a></li><li><a class="nav-var-link" href="task/masking.html">masking</a></li><li><a class="nav-var-link" href="task/sandbox-train.html">sandbox train</a></li><li><a class="nav-var-link" href="task/static-model-analysis.html">static model analysis</a></li></ul></details><div class="ref-leaf"><a class="nav-cat-link" href="tokenizer/huggingface.html" title="tokenizer.huggingface">tokenizer</a></div><div class="ref-leaf"><a class="nav-cat-link" href="training/default.html" title="training.default">training</a></div><div class="ref-leaf"><a class="nav-cat-link" href="validation/default.html" title="validation.default">validation</a></div><div class="ref-leaf"><a class="nav-cat-link" href="virtual-model/default.html" title="virtual_model.default">virtual model</a></div><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="weights.html">weights</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="weights/hf.html">hf</a></li><li><a class="nav-var-link" href="weights/safetensors.html">safetensors</a></li><li><a class="nav-var-link" href="weights/torch.html">torch</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Configuration</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">parametrization</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow">Configuration section</div><h1>Parametrization</h1><p class="page-subtitle">YAML key: <code>parametrization</code></p><div class="page-actions"><a href="../registry/parametrization.html" class="action-btn">Registry category</a></div></header><div class="table-wrap"><table class="data-table registry-table" id="cfg-cat-parametrization"><thead><tr><th>Variant</th><th>Dataclass</th><th>Source</th></tr></thead><tbody><tr data-search="dora dora DoRAConfig plugins/parametrization_modules/dora.py"><td><a class="entity-link" href="parametrization/dora.html">dora</a><span class="entity-key"><code>dora</code></span></td><td><a class="dc-quick-link" href="parametrization/dora.html">DoRAConfig</a></td><td><a href="../file/matformer/plugins/parametrization_modules/dora.py.html#L14"><code>dora.py</code></a></td></tr><tr data-search="lora lora LoRAConfig plugins/parametrization_modules/lora.py"><td><a class="entity-link" href="parametrization/lora.html">lora</a><span class="entity-key"><code>lora</code></span></td><td><a class="dc-quick-link" href="parametrization/lora.html">LoRAConfig</a></td><td><a href="../file/matformer/plugins/parametrization_modules/lora.py.html#L14"><code>lora.py</code></a></td></tr></tbody></table></div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

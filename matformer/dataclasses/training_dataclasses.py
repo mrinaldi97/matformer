@@ -3,6 +3,20 @@ from typing import Optional, Union, List, Tuple, ClassVar, Literal, Any
 from matformer.dataclasses.matformer_config import MatformerConfig
 from matformer.matformer_registry import registry
 
+
+@dataclass
+class FreezeConfig(MatformerConfig):
+    """Freeze/unfreeze rules: presets ('all', 'backbone', 'plugins', 'plugin:<kind>'),
+    socket globs ('socket:<glob>'), layer/component/stable-param globs, or {layer, component} dicts."""
+    freeze: List[Any] = field(default_factory=list)
+    unfreeze: List[Any] = field(default_factory=list)
+
+    def __post_init__(self):
+        if isinstance(self.freeze, (str, dict)):
+            self.freeze = [self.freeze]
+        if isinstance(self.unfreeze, (str, dict)):
+            self.unfreeze = [self.unfreeze]
+
 @registry.register_dataclass("training", "default", default=True)
 @dataclass
 class TrainingConfig(MatformerConfig):
@@ -46,20 +60,21 @@ class TrainingConfig(MatformerConfig):
     # Checkpointing & logging
     save_every_n_steps: int = 5000
     save_every_n_epochs: int = 0   # 0 = disabled; saves at the end of every n-th epoch
-    save_what: Literal['model', 'plugins', 'both'] = 'both'   # what periodic saves (n steps / n epochs) write
+    save_what: Literal['model', 'plugins', 'parametrizations', 'both'] = 'both'   # what periodic saves (n steps / n epochs) write
     validate_every_n_steps: int = -1
     max_epochs: int = 1
     checkpoint_name: str = "checkpoint"
-    save_dir: str = "./checkpoints"
-    logger: Union[List[str], str] = "sqlite"
+    save_dir: Optional[str] = None  # default: $MATFORMER_ASSETS/checkpoints (or ./checkpoints)
+    logger: Union[List[str], str] = field(default_factory=lambda: ['sqlite', 'tqdm'])
     log_db: Optional[str] = None   # database location; default: $LOG_ASSETS/matformer.db
     project_name: str = "default_project"
     run_name: str = "default_run"
+    sweep_group: Optional[str] = None
 
     # Runtime
     seed: int = 27
     varlen_strategy: str = "unpadding"
-    batch_size: Optional[int] = None
+    batch_size: Optional[Union[int, str]] = None   # a number, or "auto": the probe finds the largest that fits
     token_per_batch: Optional[int] = None # Automatically populated: max_seq_len * batch_size * accumulate_grad_batches
     log_speed_every_n_steps: int = 50 # Throughput is reported every n optimizer steps: 0 switches it off
     total_steps: Optional[int] = 0 # Will be automatically populated
@@ -76,50 +91,59 @@ class TrainingConfig(MatformerConfig):
     compile: Optional[bool] = False
     parallel_strategy: Optional[str] = 'ddp'
     virtual_only: Optional[bool] = False #Use only the virtual model without loading weights
-    # Freezing
-    """
-    Resolves one freeze/unfreeze target to a list of parameters.
+    # Freezing (either flat freeze/unfreeze lists or structured FreezeConfig)
+    freeze: Optional[Union[List[Any], str]] = None
+    unfreeze: Optional[Union[List[Any], str]] = None
+    freeze_config: Optional[Union[FreezeConfig, dict]] = None
 
-    target is either a string or a dict:
+    def effective_freeze(self) -> FreezeConfig:
+        if isinstance(self.freeze_config, FreezeConfig):
+            base_f, base_u = list(self.freeze_config.freeze), list(self.freeze_config.unfreeze)
+        elif isinstance(self.freeze_config, dict):
+            fc = FreezeConfig.from_dict(self.freeze_config, strict=False)
+            base_f, base_u = list(fc.freeze), list(fc.unfreeze)
+        else:
+            base_f, base_u = [], []
+        extra_f = [self.freeze] if isinstance(self.freeze, (str, dict)) else list(self.freeze or [])
+        extra_u = [self.unfreeze] if isinstance(self.unfreeze, (str, dict)) else list(self.unfreeze or [])
+        return FreezeConfig(freeze=base_f + extra_f, unfreeze=base_u + extra_u)
 
-      dict: {"layer": "<pattern>", "component": "<name>"}
-          -> that component, on layers matching <pattern> only.
-             "component" is optional (omit it to match the whole layer).
-             Example: {"layer": "8", "component": "mlp"}
-
-      string, matched in this order:
-        "all"                    -> every parameter in the model
-        "plugin_type:<name>"     -> every plugin registered under that name, any address
-        "layer:<pattern>"        -> every layer matching the pattern (every_N, odd/even, S_E, ...)
-        "component:<name>"       -> that named component, on every layer
-        a socket address, e.g. "encoder.final_output"
-                                  -> every plugin mounted there
-        a bare name, tried until one matches:
-          - plugin_type match       "classification"
-          - component match         "mlp"
-          - stable parameter/module name (prefix match)   "encoder.norm"
-
-    Examples:
-        freeze: ["all"]
-        unfreeze: ["classification"]
-        # ---
-        freeze: ["mlp"]
-        # ---
-        freeze: ["all"]
-        unfreeze: ["layer:even"]
-        # ---
-        freeze:
-          - {layer: "8", component: "mlp"}
-          - {layer: "12", component: "self_attn"}
-    """
-    freeze: Optional[List[str]] = None
-    unfreeze: Optional[List[str]] = None
     def __post_init__(self):
+        if isinstance(self.freeze_config, dict):
+            self.freeze_config = FreezeConfig.from_dict(self.freeze_config, strict=False)
         if isinstance(self.logger, str):
-            self.logger = [self.logger]
+            raw = self.logger.strip()
+            if raw.startswith(("[", "(")) and raw.endswith(("]", ")")):
+                import ast
+                try:
+                    parsed = ast.literal_eval(raw)
+                    if isinstance(parsed, (list, tuple)):
+                        self.logger = [str(v).strip() for v in parsed if v is not None and str(v).strip()]
+                    else:
+                        self.logger = [str(parsed).strip()]
+                except (ValueError, SyntaxError):
+                    self.logger = [p.strip().strip("'\"") for p in raw[1:-1].split(",") if p.strip().strip("'\"")]
+            elif "," in raw:
+                self.logger = [p.strip().strip("'\"") for p in raw.split(",") if p.strip().strip("'\"")]
+            else:
+                self.logger = [raw] if raw else ["sqlite"]
         elif isinstance(self.logger, (list, tuple)):
             flat = []
             for entry in self.logger:
                 values = entry if isinstance(entry, (list, tuple)) else [entry]
-                flat.extend(str(value) for value in values if value is not None)
+                for value in values:
+                    if value is None:
+                        continue
+                    s = str(value).strip()
+                    if s.startswith(("[", "(")) and s.endswith(("]", ")")):
+                        import ast
+                        try:
+                            parsed = ast.literal_eval(s)
+                            if isinstance(parsed, (list, tuple)):
+                                flat.extend(str(v).strip() for v in parsed if v is not None and str(v).strip())
+                                continue
+                        except (ValueError, SyntaxError):
+                            pass
+                    if s:
+                        flat.append(s)
             self.logger = flat or ["sqlite"]

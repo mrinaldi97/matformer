@@ -1,66 +1,59 @@
 ---
-title: Virtual models and activation stores
+title: Virtual models
+short_description: Replay stored activations through sockets and plugins without executing the transformer backbone.
 sources:
+  - matformer/virtual_model.py
   - matformer/matformer_wrapper.py
-  - matformer/plugins/plugin_modules/save_activations.py
-  - matformer/utils/matformer_cache.py
 ---
-# Virtual models and activation stores
+# Virtual models
 
-A virtual model reads stored activations instead of executing the backbone. Sockets, plugins and the wrapper forward still run. The transformer is replaced by a lookup in an activation store.
+In many interpretability and adaptation workflows, the transformer backbone is completely frozen and only a lightweight component reading its hidden states is changing, for example, when sweeping hyperparameters for a [[interpretability/probing | MultiProbe]] or training several widths of a [[interpretability/sae | Sparse Autoencoder]]. 
 
-This is useful in three situations:
+A **[[file:matformer/virtual_model.py:VirtualModel | VirtualModel]]** avoids expensive recomputations by replacing the transformer backbone with a lookup into an [[components/stores | ActivationStore]]. To the rest of Matformer, however, almost nothing changes: the virtual model recreates the exact same nested [[components/sockets-and-stream | socket]] tree as the real model (one socket per stored address), mounts the same model default plugins and user [[components/plugins | plugins]], and runs inside [[components/wrapper | MatformerModelWrapper]] through the exact same forward, training, and evaluation paths.
 
-* **Interpretability.** You want to mount a probe on every layer of a model, but running the full model for every probe configuration is wasteful. Store the activations once, then replay them.
-* **Distillation or linear probing.** The backbone is frozen and only the head is trained.
-* **Debugging.** You want to know what a plugin sees without depending on the model's numerical behaviour.
+## How it works
 
-## Runtime modes
+When you instantiate a `VirtualModel` on top of an activation store, it asks the store which socket addresses were recorded (`available_addresses()`) and builds matching sockets automatically. On each forward pass, it only fetches the addresses that actually have plugins mounted on them, feeds those cached tensors through each socket's plugin chain, and advances the store's position (resetting automatically at the start of every epoch).
 
-`MatformerModelWrapper` is constructed with a `runtime_mode`, either `"live"` or `"virtual"`, and keeps one model per mode in `self._models`. `set_runtime_mode(mode)` switches the active one:
+If you also recorded the input token IDs (at `input_address`, defaulting to `encoder.model_input`) and leave `check_input: true`, the virtual model checks on every batch that the sequence entering the forward pass matches the sequence stored at that position, warning immediately if your dataset and activation store ever drift out of sync. For generation-oriented studies, a virtual model can also replay a stored sequence step by step (`replay_generation`).
 
-1. every mounted plugin is unmounted from the current model;
-2. the other model is built (a live model through the registry, a `VirtualModel` from the activation store);
-3. sockets are re-indexed;
-4. every plugin is mounted again on the socket with the same address. If the new model has no such socket, the plugin is dropped with a warning.
+## Switching between live and virtual modes
 
-The plugin objects are moved to the new model, so their parameters and state survive the switch.
+Because [[components/wrapper | MatformerModelWrapper]] can hold both a `"live"` model and a `"virtual"` model, it is possible to move between them.
 
-## The activation store
+* **Virtual-only training (`training.virtual_only: true`)**: the most common setup for training probes or SAEs. `load_model` opens the [[components/stores | activation store]], reads the stored model configuration directly from it, and builds the wrapper in virtual mode from the start, the backbone weights are never even loaded into memory.
+* **Live switching (`wrapper.set_runtime_mode("virtual")` / `"live"`)**: if you started with a live model, switching modes unmounts every mounted plugin from the current model, re-indexes sockets on the target model, and remounts the exact same plugin instances (with their learned weights and state intact) onto the matching socket addresses. Any plugin whose address does not exist in the target model is dropped with a warning.
 
-An activation store is a registered component in the `activation_store` category. It implements two things:
+That symmetry makes the typical workflow seamless: capture activations once into an [[components/stores | ActivationStore]], iterate on [[interpretability/probing | probes]] or [[interpretability/sae | SAEs]] in virtual mode, and then either switch the wrapper back to `"live"` or load the saved plugin `.pt` files onto the live model for interactive evaluation, steering, or early-exit classification.
 
-* `available_addresses()`: the socket addresses for which activations were stored;
-* `fetch_all(indices, addresses)`: the tensors for a batch of item indices.
-
-It also exposes `switch_databank(name, rewind=True)`, which selects which stored dataset is being replayed and rewinds its position. The trainer calls it at the end of an epoch for a virtual model, and the task base class calls it at the start of every task run, so a task that is re-run on a cached instance still reads the right databank.
-
-The `VirtualModel` builds one nested socket per available address and, in `forward`, fetches the needed activations, applies the mounted plugins in address order and returns either `cache.storage['probe_outputs']` or the configured `default_return`. If `check_input` is on (the default), it compares the stored input activation with the ids it received and warns when they diverge.
-
-## Configuration
+## Minimal configuration
 
 ```yaml
+model:
+  type: multiprobe
+  num_classes: 2
+  pooling_type: mean
+  probe_targets:
+    - "*.layers.*.layer_output"
+
 activation_store:
-  type: duckdb          # or lmdb
+  type: lmdb              # or duckdb
+  filename: "$STORE_ASSETS/activations.lmdb"
+  databank: train
+  readonly: true
+
 virtual_model:
   check_input: true
   input_address: encoder.model_input
   return_multiprobe: true
+
 training:
-  virtual_only: true    # use only the virtual model, no backbone weights are loaded
+  data: train
+  learning_signals: [multiprobe_ls]
+  virtual_only: true      # backbone weights are never loaded
+  save_what: plugins
+  optimizer: adamw
+  lr: 1e-3
 ```
 
-With `training.virtual_only`, `load_model` instantiates the store before the wrapper, asks it for the model config, and never loads the backbone weights. The wrapper is built in virtual mode from the start.
-
-Without `virtual_only`, the wrapper is built live, and `set_runtime_mode("virtual")` can switch at any time. This is the usual workflow: run a `forward` task with plugins attached to capture activations, then switch to virtual and replay them.
-
-## Integration
-
-The virtual model is a [[components/matformer-module | MatformerModule]] with sockets, so the [[components/plugins | plugin manager]] mounts plugins in the same way as on a live model. Its `default_plugins()` asks the live model class which plugins it would mount, so a classification head or a set of probes is created automatically.
-
-The activation stores are registered under [[registry:activation_store | activation_store]].
-
-An activation-analysis task runs on a virtual model in the same way: it consumes the replayed
-activations directly, so `activation_analysis` can profile or describe a cached databank without
-loading the backbone. The `default_return` must name an address the store actually contains; the
-`task.info` RPC prints the loaded runtime and `model.internals` lists the mounted plugins.
+When a validation task runs during virtual training, [[training/trainer | MatformerTrainer]] switches the store to the validation databank and then restores the training databank afterwards (resuming where it left off after a step-based validation, or rewinding to the start after an epoch-based validation). To see how activations are captured, organized into databanks, and turned into reusable vector collections, read [[components/stores | Activation and vector stores]].

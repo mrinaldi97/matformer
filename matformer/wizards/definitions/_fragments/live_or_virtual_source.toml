@@ -1,0 +1,30 @@
+# Shared step: select either a live base model or a collected activation store (VirtualModel).
+id = "source"
+title = "Model or activation store"
+description = "Run on a live model or replay activations from a collected store via VirtualModel."
+include_fields = [
+  { path = "_fragments/virtual_source.toml", when = { field = "source_mode", is = "virtual" } },
+]
+
+[[fields]]
+name = "source_mode"
+kind = "radio"
+label = "Source"
+default = "live"
+required = true
+position = "before"
+options = [
+  { value = "live", label = "Live base model", doc = "Run forward passes through a checkpoint or HuggingFace model." },
+  { value = "virtual", label = "Activation store (VirtualModel)", doc = "Replay pre-collected activations without loading the backbone." },
+]
+
+[[fields]]
+name = "base_model"
+kind = "path"
+label = "Base model or checkpoint"
+default = ""
+required = true
+prefill = "model"
+position = "before"
+doc = "Matformer .ckpt file, local folder, or hf://org/model."
+when = { field = "source_mode", is = "live" }

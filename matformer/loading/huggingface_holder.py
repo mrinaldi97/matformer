@@ -95,7 +95,7 @@ class HuggingFaceCheckpointHolder(CheckpointHolder):
             needed = set(rename) | {s for r in rules for s in r["sources"]}
             needed = {c for k in needed for c in self._candidate_source_keys(k, aliases)}
             shard_map = {k: shard.name for k in needed}
-        return _ShardedWeights(self.path, shard_map)
+        return _ShardedWeights(self.path, shard_map, device=self.map_location or "cpu")
 
     def get_configs(self, configs=None):
         """HF config.json -> MatformerConfigs (optionally merged into an existing one)."""

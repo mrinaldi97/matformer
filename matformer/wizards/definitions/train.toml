@@ -3,26 +3,74 @@ title = "Train a model"
 description = "Build a training configuration and queue it as a job."
 category = "Training"
 order = 10
+includes = ["_fragments/presets.toml", "_fragments/training_rules.toml"]
 
 [[steps]]
 id = "mode"
-title = "From scratch or from an existing model"
-description = "Choose how the model starts. A fine-tune inherits the architecture and tokenizer of a checkpoint."
+title = "Approach"
+description = "Choose whether to initialize a new model, fine-tune an existing model, or train on stored activations."
+include_fields = [
+  { path = "_fragments/virtual_source.toml", when = { field = "mode", is = "virtual" } },
+]
 [[steps.fields]]
 name = "mode"
 kind = "radio"
 label = "Approach"
 default = "scratch"
 required = true
+position = "before"
 options = [
   { value = "scratch", label = "Train from scratch", doc = "Initialize a new model." },
-  { value = "finetune", label = "Fine-tune", doc = "Start from an existing checkpoint or HuggingFace model." },
+  { value = "finetune", label = "Fine-tune", doc = "Inherit architecture and weights from a checkpoint or HuggingFace model." },
+  { value = "virtual", label = "VirtualModel (activation store)", doc = "Replay stored activations without loading the backbone." },
 ]
+[[steps.fields]]
+name = "base_model"
+kind = "path"
+label = "Base model or checkpoint"
+default = ""
+required = true
+prefill = "model"
+position = "before"
+doc = "Matformer .ckpt file, local folder, or hf://org/model."
+when = { field = "mode", is = "finetune" }
+[[steps.fields]]
+name = "finetune_method"
+kind = "radio"
+label = "Fine-tuning method"
+default = "full"
+required = true
+position = "before"
+when = { field = "mode", is = "finetune" }
+options = [
+  { value = "full", label = "Full fine-tune", doc = "Update base model weights directly." },
+  { value = "lora", label = "LoRA", doc = "Train low-rank weight-space adapters with optional frozen backbone." },
+  { value = "dora", label = "DoRA", doc = "Weight-Decomposed Low-Rank Adaptation (separate magnitude and directional updates)." },
+  { value = "other_parametrization", label = "Other parametrization", doc = "Configure any registered or custom parametrization directly." },
+]
+[[steps.fields]]
+name = "resume_state"
+kind = "bool"
+label = "Resume optimizer and step state"
+default = false
+advanced = true
+position = "before"
+doc = "Restore training state from a local Matformer .ckpt file."
+when = { field = "mode", is = "finetune" }
+[[steps.fields]]
+name = "what_to_reset"
+kind = "text"
+label = "States to reset"
+default = "optimizer,lr_scheduler"
+advanced = true
+position = "before"
+doc = "Comma-separated checkpoint states to discard when resuming."
+when = { all = [{ field = "mode", is = "finetune" }, { field = "resume_state", truthy = true }] }
 
 [[steps]]
 id = "kind"
-title = "Kind of model"
-description = "The kind selects the learning signal, the model variant and the default hyperparameters."
+title = "Model kind"
+description = "Select the task objective and model variant."
 [[steps.fields]]
 name = "model_kind"
 kind = "radio"
@@ -30,32 +78,63 @@ label = "Model"
 default = "autoregressive"
 required = true
 options = [
-  { value = "autoregressive", label = "Autoregressive", doc = "Causal language model. Predicts the next token." },
-  { value = "masked", label = "Masked", doc = "BERT-like model. Reconstructs masked tokens." },
-  { value = "sequence_classification", label = "Sequence classification", doc = "Assigns one label to a sequence." },
-  { value = "token_classification", label = "Token classification", doc = "Assigns one label to each token." },
+  { value = "autoregressive", label = "Autoregressive", doc = "Causal language model predicting the next token." },
+  { value = "masked", label = "Masked", doc = "Bidirectional model reconstructing masked tokens." },
+  { value = "sequence_classification", label = "Sequence classification", doc = "Assign one label to each sequence." },
+  { value = "token_classification", label = "Token classification", doc = "Assign one label to each token." },
   { value = "other", label = "Other", doc = "Another registered model variant." },
 ]
 [[steps.fields]]
 name = "model_variant"
 kind = "text"
 label = "Registered model variant"
-doc = "The variant name from the registry, for example multiprobe."
+doc = "Variant name from the registry, for example multiprobe."
 when = { field = "model_kind", is = "other" }
 required = true
 
 [[steps]]
 id = "model"
 title = "Model"
-description = "Essential architecture values. Advanced parameters keep the preset defaults and are expanded below."
+description = "Core model settings. Architecture defaults inherited from a base model stay under Advanced."
 generator = "config"
 preset = "${mode}_${model_kind}"
 sections = ["model", "tokenizer"]
+[[steps.fields]]
+name = "freeze_preset"
+kind = "choice"
+label = "Parameter freezing"
+default = "none"
+doc = "Freeze selected weights while training."
+when = { field = "mode", in = ["finetune", "virtual"] }
+options = [
+  { value = "none", label = "None (train all parameters)" },
+  { value = "backbone", label = "Backbone (head and plugins only)" },
+  { value = "embeddings", label = "Embeddings only" },
+  { value = "custom", label = "Custom patterns" },
+]
+[[steps.fields]]
+name = "freeze_patterns"
+kind = "text"
+label = "Freeze patterns"
+default = ""
+required = true
+doc = "Comma-separated targets: backbone, param:*embed*, layer:0_6, component:attn."
+when = { all = [{ field = "mode", in = ["finetune", "virtual"] }, { field = "freeze_preset", is = "custom" }] }
+[[steps.fields]]
+name = "unfreeze_patterns"
+kind = "text"
+label = "Unfreeze patterns (optional)"
+default = ""
+doc = "Comma-separated targets to keep trainable."
+when = { all = [{ field = "mode", in = ["finetune", "virtual"] }, { field = "freeze_preset", is = "custom" }] }
+
+[[steps]]
+include = "_fragments/parametrization.toml"
 
 [[steps]]
 id = "masking"
 title = "Masking"
-description = "How tokens are hidden from a masked model."
+description = "Masking schedule for masked language modeling."
 when = { field = "model_kind", is = "masked" }
 generator = "config"
 preset = "${mode}_${model_kind}"
@@ -64,111 +143,97 @@ sections = ["masking"]
 [[steps]]
 id = "data"
 title = "Data"
-description = "The dataset the model trains on. Choose an MDAT view or a file-backed dataset."
-generator = "config"
+description = "Training dataset source and optional test dataset."
+include_fields = ["_fragments/data_source.toml"]
 preset = "${mode}_${model_kind}"
 sections = ["data"]
-variant_by = { data = { field = "data_kind", map = { mdat = "mdat", files = "lazy" } } }
-[[steps.fields]]
-name = "data_kind"
-kind = "radio"
-label = "Source"
-default = "files"
-options = [
-  { value = "files", label = "Files", doc = "JSONL, CSV, CoNLL or HuggingFace dataset read as a stream." },
-  { value = "mdat", label = "MDAT", doc = "A pretokenized view of an MDAT container." },
-]
+variant_by = { data = { field = "data_kind", map = { lazy = "lazy", mdat = "mdat", generative = "generative" } } }
 [[steps.fields]]
 name = "test_data_root"
 kind = "path"
-label = "Test data (optional)"
-doc = "A second dataset used by validation. Without it validation reads the training dataset."
+label = "Test dataset (optional)"
+default = ""
+position = "after"
+doc = "Optional second dataset for validation. Empty reuses the training dataset."
 [[steps.fields]]
 name = "test_file_format"
 kind = "choice"
 label = "Test format"
 default = "jsonl"
-options = ["jsonl", "csv", "conll", "conllu", "hf"]
+position = "after"
+options = ["jsonl", "csv", "conll", "conllu", "hf", "mdat", "generative"]
+when = { field = "test_data_root", truthy = true }
 [[steps.fields]]
 name = "test_split"
 kind = "text"
 label = "Test split"
-doc = "HuggingFace split name, used only when the test format is hf."
+default = ""
+position = "after"
+doc = "HuggingFace split name when Test format is hf."
+when = { all = [{ field = "test_data_root", truthy = true }, { field = "test_file_format", is = "hf" }] }
 
 [[steps]]
 id = "training"
 title = "Training"
-description = "Optimizer, schedule and checkpoint naming."
+description = "Run naming, optimizer, and schedule."
 generator = "config"
 preset = "${mode}_${model_kind}"
 sections = ["training"]
 
 [[steps]]
-id = "validation"
-title = "Validation"
-description = "Tasks run during training. Each row can name a configured data entry or point at a file."
-[[steps.fields]]
-name = "validation_enabled"
-kind = "bool"
-label = "Run validation"
-default = false
-[[steps.fields]]
-name = "validation_tasks"
-kind = "tasks"
-label = "Tasks"
-when = { field = "validation_enabled", truthy = true }
-columns = [
-  { name = "type", kind = "choice", label = "Task", width = 16, options = ["evaluation", "static_model_analysis", "activation_analysis", "sandbox_train"], default = "evaluation" },
-  { name = "name", kind = "text", label = "Name", width = 12, default = "" },
-  { name = "data", kind = "path", label = "Data", width = 28, default = "", doc = "Configured data name or a file path. Empty uses the test split or training split." },
-]
-default = [{ type = "evaluation", name = "evaluation", data = "" }]
-[[steps.fields]]
-name = "validation_every_n_epochs"
-kind = "int"
-label = "Every n epochs"
-default = 1
-when = { field = "validation_enabled", truthy = true }
-[[steps.fields]]
-name = "validation_every_n_steps"
-kind = "int"
-label = "Every n steps"
-default = 0
-doc = "Zero disables step-based validation."
-when = { field = "validation_enabled", truthy = true }
-[[steps.fields]]
-name = "validation_sandbox_configs"
-kind = "paths"
-label = "Sandbox configs"
-doc = "YAML files used by sandbox_train rows."
-default = []
-when = { field = "validation_enabled", truthy = true }
+include = "_fragments/validation.toml"
 
 [[steps]]
-id = "launch"
-title = "Launch"
-description = "Machine options for the queued job."
+include = "_fragments/launch.toml"
 [[steps.fields]]
 name = "device"
-kind = "choice"
-label = "Accelerator"
-default = "auto"
 options = ["auto", "cuda", "cpu", "mps", "tpu"]
 [[steps.fields]]
 name = "gpus"
-kind = "text"
-label = "Pin to GPUs"
-doc = "CUDA_VISIBLE_DEVICES for this job only, for example 2,3."
-[[steps.fields]]
-name = "save_model"
-kind = "bool"
-label = "Save the model"
-default = true
-[[steps.fields]]
-name = "save_plugins"
-kind = "bool"
-label = "Save the plugins"
-default = false
+doc = "CUDA_VISIBLE_DEVICES for this job, for example 0,1."
+
+# -- Custom model variant override --
+[[config_rules]]
+when = { all = [{ field = "model_variant", truthy = true }, { any = [{ field = "model", exists = true }, { not = { field = "mode", is = "virtual" } }] }] }
+set = { "model.type" = "${model_variant | trim}" }
+
+# -- Optional test dataset clone --
+[[config_rules]]
+when = { all = [{ field = "test_data_root", truthy = true }, { field = "data.0", exists = true }, { any = [{ field = "test_file_format", is = "generative" }, { field = "test_data_root", endswith = [".pl", ".py"] }] }] }
+clone = { from = "data.0", to = "data", variant = "generative", prune_section = "data", overrides = { name = "test", data_root = "${test_data_root}", engine = "${test_data_root | ext | map(py=python, pl=prolog)}" } }
+
+[[config_rules]]
+when = { all = [{ field = "test_data_root", truthy = true }, { field = "data.0", exists = true }, { field = "test_file_format", is = "mdat" }, { not = { field = "test_data_root", endswith = [".pl", ".py"] } }] }
+clone = { from = "data.0", to = "data", variant = "mdat", prune_section = "data", overrides = { name = "test", data_root = "${test_data_root}" } }
+
+[[config_rules]]
+when = { all = [{ field = "test_data_root", truthy = true }, { field = "data.0", exists = true }, { not = { field = "test_file_format", in = ["mdat", "generative"] } }, { not = { field = "test_data_root", endswith = [".pl", ".py"] } }] }
+clone = { from = "data.0", to = "data", variant = "lazy", prune_section = "data", overrides = { name = "test", data_root = "${test_data_root}", file_format = "${test_file_format ?? 'jsonl'}", split = "${test_split | nonempty}" } }
+
+# -- Parameter freezing rules --
+[[config_rules]]
+when = { all = [{ field = "training", exists = true }, { field = "freeze_preset", is = "backbone" }] }
+set = { "training.freeze_config" = { freeze = ["backbone"] } }
+
+[[config_rules]]
+when = { all = [{ field = "training", exists = true }, { field = "freeze_preset", is = "embeddings" }] }
+set = { "training.freeze_config" = { freeze = ["param:*embed*"] } }
+
+[[config_rules]]
+when = { all = [{ field = "training", exists = true }, { field = "freeze_preset", is = "custom" }] }
+set_var = { _frz = "${freeze_patterns | list}", _unfrz = "${unfreeze_patterns | list}" }
+
+[[config_rules]]
+when = { all = [{ field = "training", exists = true }, { field = "freeze_preset", is = "custom" }, { field = "_frz", truthy = true }] }
+set = { "training.freeze_config.freeze" = "${_frz}" }
+
+[[config_rules]]
+when = { all = [{ field = "training", exists = true }, { field = "freeze_preset", is = "custom" }, { field = "_unfrz", truthy = true }] }
+set = { "training.freeze_config.unfreeze" = "${_unfrz}" }
+
+[[config_rules]]
+when = { field = "training", exists = true }
+unset_if_empty = ["training.freeze", "training.unfreeze", "training.freeze_config"]
 
 [action]
 kind = "train"
@@ -176,39 +241,42 @@ name = "${training.run_name}"
 project = "${training.project_name}"
 options = { device = "${device}", gpus = "${gpus}", save_model = "${save_model}", save_plugins = "${save_plugins}" }
 
-# ── Presets ─────────────────────────────────────────────────────────────────────────────────
-# A preset describes the sections a wizard step draws, the values a step starts from, and which
-# paths stay in front of the user. Everything else is still editable under Advanced.
-
-[presets.scratch_autoregressive]
+# -- Shared Train Base Preset --
+[presets.common_base]
+extends = "training_base"
 sections = ["model", "tokenizer", "data", "training"]
-focus = [
-  "model.hidden_size", "model.num_hidden_layers",
-  "model.default_layer.sequence_mixer_config.num_attention_heads",
-  "model.default_layer.sequence_mixer_config.num_key_value_heads",
-  "model.default_layer.sequence_mixer_config.head_dim",
-  "model.vocab_size", "model.max_position_embeddings",
-  "model.ffn_factor", "model.is_causal", "model.default_layer.normalization",
-  "model.default_layer.ffn_activation", "model.default_layer.sequence_mixer",
-  "tokenizer.pretrained_name",
-  "data.data_root", "data.batch_size", "data.max_seq_len", "data.num_workers",
-  "data.file_format", "data.text_column", "data.mdat_view", "data.mdat_strategy",
-  "training.learning_signals", "training.optimizer", "training.lr", "training.max_epochs",
-  "training.save_every_n_steps", "training.precision", "training.scheduler",
-  "training.run_name", "training.project_name", "training.checkpoint_name", "training.save_dir",
-]
-required = ["model.hidden_size", "model.num_hidden_layers",
-            "model.default_layer.sequence_mixer_config.num_attention_heads",
-            "model.default_layer.sequence_mixer_config.head_dim",
-            "model.vocab_size", "model.max_position_embeddings", "tokenizer.pretrained_name",
-            "data.data_root", "training.run_name", "training.project_name"]
-
-[presets.scratch_autoregressive.variants]
+focus = ["training.optimizer", "training.precision"]
+[presets.common_base.variants]
 model = "default"
 tokenizer = "huggingface"
-data = "lazy"
-training = "default"
+[presets.common_base.values]
+"data.add_bos" = true
+"training.lr" = 0.0005
+"training.max_epochs" = 1
+"training.save_every_n_steps" = 1000
+"training.scheduler" = "cosine"
+"training.run_name" = "wizard-run"
+"training.project_name" = "wizard"
+"training.checkpoint_name" = "wizard-run"
+"training.save_dir" = "./checkpoints/wizard-run"
 
+# -- Scratch Presets --
+[presets.scratch_autoregressive]
+extends = "common_base"
+focus = [
+  "tokenizer.pretrained_name",
+  "model.hidden_size", "model.num_hidden_layers",
+  "model.default_layer.sequence_mixer_config.num_attention_heads",
+  "model.default_layer.sequence_mixer_config.head_dim",
+  "model.vocab_size", "model.max_position_embeddings",
+]
+required = [
+  "tokenizer.pretrained_name",
+  "model.hidden_size", "model.num_hidden_layers",
+  "model.default_layer.sequence_mixer_config.num_attention_heads",
+  "model.default_layer.sequence_mixer_config.head_dim",
+  "model.vocab_size", "model.max_position_embeddings",
+]
 [presets.scratch_autoregressive.values]
 "model.hidden_size" = 512
 "model.num_hidden_layers" = 8
@@ -230,36 +298,6 @@ training = "default"
 "model.default_layer.ffn_activation" = "swiglu"
 "model.default_layer.sequence_mixer" = "attention"
 "tokenizer.pretrained_name" = ""
-"data.data_root" = ""
-"data.batch_size" = 8
-"data.num_workers" = 2
-"data.max_seq_len" = 1024
-"data.file_format" = "jsonl"
-"data.text_column" = "text"
-"data.task" = "lm"
-"data.add_bos" = true
-"data.mdat_view" = "default"
-"training.learning_signals" = ["autoregressive"]
-"training.optimizer" = "adamw"
-"training.lr" = 0.0005
-"training.max_epochs" = 1
-"training.save_every_n_steps" = 1000
-"training.precision" = "bf16-mixed"
-"training.scheduler" = "cosine"
-"training.run_name" = "wizard-run"
-"training.project_name" = "wizard"
-"training.checkpoint_name" = "wizard-run"
-"training.save_dir" = "./checkpoints/wizard-run"
-
-[presets.finetune_autoregressive]
-extends = "scratch_autoregressive"
-focus = ["training.checkpoint", "training.what_to_reset", "training.lr", "training.max_epochs"]
-required = ["training.checkpoint"]
-[presets.finetune_autoregressive.values]
-"training.checkpoint" = ""
-"training.what_to_reset" = "optimizer,lr_scheduler"
-"training.lr" = 0.00002
-"training.max_epochs" = 3
 "training.learning_signals" = ["autoregressive"]
 
 [presets.scratch_masked]
@@ -268,10 +306,6 @@ sections = ["model", "tokenizer", "masking", "data", "training"]
 focus = ["masking.masked_substitution_rate", "masking.cloze_probability",
          "masking.random_probability", "masking.same_probability"]
 [presets.scratch_masked.variants]
-model = "default"
-tokenizer = "huggingface"
-data = "lazy"
-training = "default"
 masking = "default"
 [presets.scratch_masked.values]
 "model.is_causal" = false
@@ -282,28 +316,12 @@ masking = "default"
 "masking.random_probability" = 0.0
 "masking.same_probability" = 0.0
 
-[presets.finetune_masked]
-extends = "scratch_masked"
-focus = ["training.checkpoint", "training.what_to_reset", "training.lr", "training.max_epochs"]
-required = ["training.checkpoint"]
-[presets.finetune_masked.values]
-"training.checkpoint" = ""
-"training.what_to_reset" = "optimizer,lr_scheduler"
-"training.lr" = 0.00002
-"training.max_epochs" = 3
-"training.learning_signals" = ["masked"]
-
 [presets.scratch_sequence_classification]
 extends = "scratch_autoregressive"
-focus = ["model.num_classes", "model.pooling_type", "model.head_type",
-         "model.classifier_dropout_p", "model.additional_transformer_layers",
-         "data.label_column", "data.label2id"]
+focus = ["model.num_classes", "model.pooling_type", "model.head_type", "data.label_column"]
 required = ["model.num_classes", "data.label_column"]
 [presets.scratch_sequence_classification.variants]
 model = "classification"
-tokenizer = "huggingface"
-data = "lazy"
-training = "default"
 [presets.scratch_sequence_classification.values]
 "model.scope" = "sequence"
 "model.pooling_type" = "cls"
@@ -311,58 +329,113 @@ training = "default"
 "model.head_type" = "linear"
 "model.additional_transformer_layers" = 1
 "model.classifier_dropout_p" = 0.1
-"model.is_causal" = true
 "data.task" = "sentence-level"
 "data.label_column" = "label"
 "training.learning_signals" = ["sequence_classification"]
 "training.lr" = 0.00005
 "training.max_epochs" = 3
 
-[presets.finetune_sequence_classification]
-extends = "scratch_sequence_classification"
-focus = ["model.base_model", "model.base_model_hf", "model.freeze_base_model",
-         "training.lr", "training.max_epochs"]
-required = ["model.base_model"]
-[presets.finetune_sequence_classification.values]
-"model.base_model" = ""
-"model.base_model_hf" = true
-"model.freeze_base_model" = false
-"training.lr" = 0.00002
-"training.max_epochs" = 3
-"training.what_to_reset" = "optimizer,lr_scheduler"
-
 [presets.scratch_token_classification]
 extends = "scratch_sequence_classification"
-focus = ["model.num_classes", "model.head_type", "model.classifier_dropout_p",
-         "data.label_column"]
 [presets.scratch_token_classification.values]
 "model.scope" = "token"
-"model.pooling_type" = "cls"
 "data.task" = "token-level"
 "data.label_column" = "labels"
 "training.learning_signals" = ["token_classification"]
 
-[presets.finetune_token_classification]
-extends = "scratch_token_classification"
-focus = ["model.base_model", "model.base_model_hf", "training.lr", "training.max_epochs"]
-required = ["model.base_model"]
-[presets.finetune_token_classification.values]
-"model.base_model" = ""
-"model.base_model_hf" = true
-"training.lr" = 0.00002
-"training.max_epochs" = 3
-"training.what_to_reset" = "optimizer,lr_scheduler"
-
 [presets.scratch_other]
 extends = "scratch_autoregressive"
-sections = ["model", "tokenizer", "data", "training"]
 
-[presets.finetune_other]
-extends = "scratch_other"
-focus = ["training.checkpoint", "training.what_to_reset", "training.lr", "training.max_epochs"]
-required = ["training.checkpoint"]
-[presets.finetune_other.values]
-"training.checkpoint" = ""
-"training.what_to_reset" = "optimizer,lr_scheduler"
+# -- Fine-Tune Presets --
+[presets.finetune_base]
+extends = "common_base"
+inherit_sections = ["model", "tokenizer"]
+[presets.finetune_base.values]
 "training.lr" = 0.00002
 "training.max_epochs" = 3
+
+[presets.finetune_autoregressive]
+extends = "finetune_base"
+[presets.finetune_autoregressive.values]
+"training.learning_signals" = ["autoregressive"]
+
+[presets.finetune_masked]
+extends = "finetune_base"
+sections = ["model", "tokenizer", "masking", "data", "training"]
+focus = ["masking.masked_substitution_rate", "masking.cloze_probability",
+         "masking.random_probability", "masking.same_probability"]
+[presets.finetune_masked.variants]
+masking = "default"
+[presets.finetune_masked.values]
+"training.learning_signals" = ["masked"]
+"masking.masked_substitution_rate" = 0.15
+"masking.cloze_probability" = 1.0
+"masking.random_probability" = 0.0
+"masking.same_probability" = 0.0
+
+[presets.finetune_sequence_classification]
+extends = "finetune_base"
+focus = ["model.num_classes", "model.pooling_type", "model.head_type", "data.label_column"]
+required = ["model.num_classes", "data.label_column"]
+[presets.finetune_sequence_classification.variants]
+model = "classification"
+[presets.finetune_sequence_classification.values]
+"model.scope" = "sequence"
+"model.num_classes" = 2
+"model.pooling_type" = "cls"
+"model.head_type" = "linear"
+"model.classifier_dropout_p" = 0.1
+"data.task" = "sentence-level"
+"data.label_column" = "label"
+"training.learning_signals" = ["sequence_classification"]
+
+[presets.finetune_token_classification]
+extends = "finetune_base"
+focus = ["model.num_classes", "model.head_type", "data.label_column"]
+required = ["model.num_classes", "data.label_column"]
+[presets.finetune_token_classification.variants]
+model = "classification"
+[presets.finetune_token_classification.values]
+"model.scope" = "token"
+"model.num_classes" = 2
+"model.head_type" = "linear"
+"model.classifier_dropout_p" = 0.1
+"data.task" = "token-level"
+"data.label_column" = "labels"
+"training.learning_signals" = ["token_classification"]
+
+[presets.finetune_other]
+extends = "finetune_base"
+[presets.finetune_other.values]
+"training.learning_signals" = ["autoregressive"]
+
+# -- VirtualModel Presets --
+[presets.virtual_autoregressive]
+extends = "finetune_autoregressive"
+[presets.virtual_autoregressive.values]
+"training.virtual_only" = true
+"training.lr" = 0.001
+
+[presets.virtual_masked]
+extends = "finetune_masked"
+[presets.virtual_masked.values]
+"training.virtual_only" = true
+"training.lr" = 0.001
+
+[presets.virtual_sequence_classification]
+extends = "finetune_sequence_classification"
+[presets.virtual_sequence_classification.values]
+"training.virtual_only" = true
+"training.lr" = 0.001
+
+[presets.virtual_token_classification]
+extends = "finetune_token_classification"
+[presets.virtual_token_classification.values]
+"training.virtual_only" = true
+"training.lr" = 0.001
+
+[presets.virtual_other]
+extends = "finetune_other"
+[presets.virtual_other.values]
+"training.virtual_only" = true
+"training.lr" = 0.001

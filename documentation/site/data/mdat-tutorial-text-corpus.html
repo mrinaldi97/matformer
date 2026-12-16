@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="data-module.html">Data modules</a></li><li><a class="nav-link" href="mdat.html">MDAT</a></li><li><a class="nav-link current" href="mdat-tutorial-text-corpus.html" aria-current="page">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Data</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/data/mdat/mdat.py.html"><code>matformer/data/mdat/mdat.py</code></a> <a href="../file/matformer/data/mdat/container.py.html"><code>matformer/data/mdat/container.py</code></a> <a href="../file/matformer/interface/commands/mdat.py.html"><code>matformer/interface/commands/mdat.py</code></a> <a href="../file/matformer/data/matformer_data_module.py.html"><code>matformer/data/matformer_data_module.py</code></a></div>
+    
+<a id="top"></a><h1 id="mdat-tutorial-text-corpus-views-distributed-resume">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume<a class="headerlink" href="#mdat-tutorial-text-corpus-views-distributed-resume" title="Permanent link"></a></h1>
+<p>This tutorial walks through the standard MDAT workflow for pretraining and ablation runs: building standalone <code>MDat</code> datasets, linking them into an <code>MDatContainer</code>, pretokenizing in parallel, creating ablation views, updating with appends, and resuming mid-epoch even when GPU counts change.</p>
+<h2 id="1-create-standalone-mdat-datasets"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>1. Create standalone <code>MDat</code> datasets<a class="headerlink" href="#1-create-standalone-mdat-datasets" title="Permanent link"></a></h2>
+<p>Store each raw corpus in its own standalone <code>MDat</code> folder under a shared root (<code>MATFORMER_MDAT_ROOT</code>). Multiple training containers can link the same standalone folders without copying data.</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">MATFORMER_MDAT_ROOT</span><span class="o">=</span>/data/mdats
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.mdat</span><span class="w"> </span><span class="kn">import</span> <span class="n">MDat</span>
+
+<span class="n">strategy</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;strategy_name&quot;</span><span class="p">:</span> <span class="s2">&quot;minerva512&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;tokenizer_type&quot;</span><span class="p">:</span> <span class="s2">&quot;huggingface&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;tokenizer_name&quot;</span><span class="p">:</span> <span class="s2">&quot;sapienzanlp/Minerva-350M-base-v1.0&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;splitter_class&quot;</span><span class="p">:</span> <span class="s2">&quot;split_and_tokenize_by_nltk_sentences&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;splitter_init&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;language&quot;</span><span class="p">:</span> <span class="s2">&quot;english&quot;</span><span class="p">},</span>
+    <span class="s2">&quot;modality&quot;</span><span class="p">:</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;chunk_size&quot;</span><span class="p">:</span> <span class="mi">512</span><span class="p">,</span>
+    <span class="s2">&quot;wants_from_db&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;data&quot;</span><span class="p">],</span>
+    <span class="s2">&quot;wants_raw&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">&quot;returns&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;tokens&quot;</span><span class="p">,</span> <span class="s2">&quot;chunks&quot;</span><span class="p">],</span>
+    <span class="s2">&quot;supports_batch&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">&quot;required_databases&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;tokens&quot;</span><span class="p">,</span> <span class="s2">&quot;chunks&quot;</span><span class="p">],</span>
+<span class="p">}</span>
+
+<span class="c1"># One-step creation, ingestion, parallel pretokenization, and shuffling</span>
+<span class="n">wiki</span> <span class="o">=</span> <span class="n">MDat</span><span class="o">.</span><span class="n">from_file</span><span class="p">(</span>
+    <span class="s2">&quot;/data/mdats/wiki_en&quot;</span><span class="p">,</span>
+    <span class="n">source</span><span class="o">=</span><span class="s2">&quot;/raw/wiki_en.jsonl&quot;</span><span class="p">,</span>
+    <span class="n">dataset_type</span><span class="o">=</span><span class="s2">&quot;jsonl&quot;</span><span class="p">,</span>
+    <span class="n">data_key</span><span class="o">=</span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+    <span class="n">compression</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">strategy_name</span><span class="o">=</span><span class="s2">&quot;minerva512&quot;</span><span class="p">,</span>
+    <span class="n">strategy_dict</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+    <span class="n">parallel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">wiki</span><span class="o">.</span><span class="n">container</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+<span class="n">books</span> <span class="o">=</span> <span class="n">MDat</span><span class="o">.</span><span class="n">from_file</span><span class="p">(</span>
+    <span class="s2">&quot;/data/mdats/books_en&quot;</span><span class="p">,</span>
+    <span class="n">source</span><span class="o">=</span><span class="s2">&quot;/raw/books_en.jsonl&quot;</span><span class="p">,</span>
+    <span class="n">dataset_type</span><span class="o">=</span><span class="s2">&quot;jsonl&quot;</span><span class="p">,</span>
+    <span class="n">data_key</span><span class="o">=</span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+    <span class="n">compression</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="n">strategy_name</span><span class="o">=</span><span class="s2">&quot;minerva512&quot;</span><span class="p">,</span>
+    <span class="n">strategy_dict</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+    <span class="n">parallel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">books</span><span class="o">.</span><span class="n">container</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</code></pre></div>
+
+<p>A standalone <code>MDat</code> is already trainable on its own through its built-in mini-container. To combine corpora, create an <code>MDatContainer</code> and link them.</p>
+<h2 id="2-link-datasets-into-an-mdatcontainer"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>2. Link datasets into an <code>MDatContainer</code><a class="headerlink" href="#2-link-datasets-into-an-mdatcontainer" title="Permanent link"></a></h2>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.mdat</span><span class="w"> </span><span class="kn">import</span> <span class="n">MDatContainer</span>
+
+<span class="n">cont</span> <span class="o">=</span> <span class="n">MDatContainer</span><span class="o">.</span><span class="n">create_new</span><span class="p">(</span><span class="s2">&quot;/data/containers/pretrain_v1&quot;</span><span class="p">)</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">link_dataset</span><span class="p">(</span><span class="s2">&quot;/data/mdats/wiki_en&quot;</span><span class="p">,</span> <span class="n">alias</span><span class="o">=</span><span class="s2">&quot;wiki&quot;</span><span class="p">)</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">link_dataset</span><span class="p">(</span><span class="s2">&quot;/data/mdats/books_en&quot;</span><span class="p">,</span> <span class="n">alias</span><span class="o">=</span><span class="s2">&quot;books&quot;</span><span class="p">)</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">shuffle</span><span class="p">(</span><span class="s2">&quot;default&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Only relative paths (<code>wiki_en</code>, <code>books_en</code> relative to <code>MATFORMER_MDAT_ROOT</code>) are written to <code>mdat_container.db</code>. If you copy <code>/data/mdats</code> to another cluster, just point <code>MATFORMER_MDAT_ROOT</code> at the new directory. If a single dataset moves elsewhere, call:</p>
+<div class="highlight"><pre><span></span><code><span class="n">cont</span><span class="o">.</span><span class="n">relink_dataset</span><span class="p">(</span><span class="s2">&quot;books&quot;</span><span class="p">,</span> <span class="s2">&quot;/mnt/fast_nvme/books_en&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<h2 id="3-create-ablation-views-and-precompute-distributed-lengths"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>3. Create ablation views and precompute distributed lengths<a class="headerlink" href="#3-create-ablation-views-and-precompute-distributed-lengths" title="Permanent link"></a></h2>
+<p>Views build compact pointer files under <code>shuffling/&lt;view&gt;.mdat</code> without copying any tokens or text.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Mix 2 GB of wiki and 5000 documents of books</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">register_new_view</span><span class="p">({</span>
+    <span class="s2">&quot;view_name&quot;</span><span class="p">:</span> <span class="s2">&quot;ablation_small&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;selection&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;wiki&quot;</span><span class="p">:</span> <span class="s2">&quot;2G&quot;</span><span class="p">,</span> <span class="s2">&quot;books&quot;</span><span class="p">:</span> <span class="mi">5000</span><span class="p">},</span>
+    <span class="s2">&quot;shuffle&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">})</span>
+
+<span class="c1"># Or pick a subset while skipping every other dataset automatically</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">register_new_view</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;view_name&quot;</span><span class="p">:</span> <span class="s2">&quot;wiki_only&quot;</span><span class="p">,</span> <span class="s2">&quot;selection&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;wiki&quot;</span><span class="p">:</span> <span class="s2">&quot;preserved&quot;</span><span class="p">},</span> <span class="s2">&quot;shuffle&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+    <span class="n">default_action</span><span class="o">=</span><span class="s2">&quot;skipped&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Slice the first 10_000 shuffled documents without reshuffling</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">create_head_view</span><span class="p">(</span><span class="mi">10_000</span><span class="p">,</span> <span class="s2">&quot;dev_10k&quot;</span><span class="p">,</span> <span class="n">source_view</span><span class="o">=</span><span class="s2">&quot;default&quot;</span><span class="p">)</span>
+
+<span class="c1"># Activate strategy at 4x context length (2048 tokens) without re-tokenizing</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">set_view</span><span class="p">(</span><span class="s2">&quot;default&quot;</span><span class="p">)</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">set_strategy</span><span class="p">(</span><span class="s2">&quot;minerva512&quot;</span><span class="p">,</span> <span class="n">max_seq_len</span><span class="o">=</span><span class="mi">2048</span><span class="p">)</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">precompute_chunks_distributed</span><span class="p">(</span><span class="n">num_workers</span><span class="o">=</span><span class="mi">840</span><span class="p">)</span>  <span class="c1"># divisible by 1, 2, 3, 4, 5, 6, 7, 8, ...</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</code></pre></div>
+
+<h2 id="4-appending-new-data-syncing-and-repairing"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>4. Appending new data, syncing, and repairing<a class="headerlink" href="#4-appending-new-data-syncing-and-repairing" title="Permanent link"></a></h2>
+<p>Appending documents to a standalone <code>MDat</code> does not discard existing pretokenization:</p>
+<div class="highlight"><pre><span></span><code><span class="n">wiki</span> <span class="o">=</span> <span class="n">MDat</span><span class="o">.</span><span class="n">open_standalone</span><span class="p">(</span><span class="s2">&quot;/data/mdats/wiki_en&quot;</span><span class="p">,</span> <span class="n">readonly</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">wiki</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;jsonl&quot;</span><span class="p">,</span> <span class="s2">&quot;/raw/wiki_en_part2.jsonl&quot;</span><span class="p">,</span> <span class="n">data_key</span><span class="o">=</span><span class="s2">&quot;text&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">wiki</span><span class="o">.</span><span class="n">desynced_strategies</span><span class="p">())</span>  <span class="c1"># [(&quot;minerva512&quot;, old_len, new_len)]</span>
+<span class="n">wiki</span><span class="o">.</span><span class="n">sync_strategy</span><span class="p">(</span><span class="s2">&quot;minerva512&quot;</span><span class="p">,</span> <span class="n">parallel</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">wiki</span><span class="o">.</span><span class="n">container</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+<span class="c1"># Update container mirrors and rebuild stale shuffle files</span>
+<span class="n">cont</span> <span class="o">=</span> <span class="n">MDatContainer</span><span class="o">.</span><span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;/data/containers/pretrain_v1&quot;</span><span class="p">,</span> <span class="n">readonly</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">cont</span><span class="o">.</span><span class="n">summary</span><span class="p">())</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">repair</span><span class="p">()</span>
+<span class="n">cont</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</code></pre></div>
+
+<p>The same operations are available interactively or via scripts in the MDAT shell:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>matformer.data.mdat.tui<span class="w"> </span>/data/containers/pretrain_v1<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;summary&quot;</span>
+python<span class="w"> </span>-m<span class="w"> </span>matformer.data.mdat.tui<span class="w"> </span>/data/containers/pretrain_v1<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;check&quot;</span>
+python<span class="w"> </span>-m<span class="w"> </span>matformer.data.mdat.tui<span class="w"> </span>/data/containers/pretrain_v1<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;peek wiki --meta&quot;</span>
+</code></pre></div>
+
+<h2 id="5-train-with-mdatdatamodule-and-resume-mid-epoch"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>5. Train with <code>MDATDataModule</code> and resume mid-epoch<a class="headerlink" href="#5-train-with-mdatdatamodule-and-resume-mid-epoch" title="Permanent link"></a></h2>
+<p>Configure <code>MDATDataModule</code> in YAML:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">data</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mdat</span>
+<span class="w">    </span><span class="nt">data_root</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/data/containers/pretrain_v1</span>
+<span class="w">    </span><span class="nt">mdat_view</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">default</span>
+<span class="w">    </span><span class="nt">mdat_strategy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minerva512</span>
+<span class="w">    </span><span class="nt">iteration_modality</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chunked_tokens</span>
+<span class="w">    </span><span class="nt">max_seq_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2048</span>
+<span class="w">    </span><span class="nt">batch_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span>
+</code></pre></div>
+
+<p>Saving and restoring <code>state_dict()</code> works at <strong>single-chunk granularity</strong> (even mid-document) and across <strong>world-size changes</strong> (e.g. saving on 2 GPUs and resuming on 4 GPUs):</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.matformer_data_module</span><span class="w"> </span><span class="kn">import</span> <span class="n">MDATDataModule</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.dataclasses.data_dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MDATDataModuleConfig</span>
+
+<span class="n">cfg</span> <span class="o">=</span> <span class="n">MDATDataModuleConfig</span><span class="p">(</span>
+    <span class="n">data_root</span><span class="o">=</span><span class="s2">&quot;/data/containers/pretrain_v1&quot;</span><span class="p">,</span>
+    <span class="n">mdat_view</span><span class="o">=</span><span class="s2">&quot;default&quot;</span><span class="p">,</span>
+    <span class="n">mdat_strategy</span><span class="o">=</span><span class="s2">&quot;minerva512&quot;</span><span class="p">,</span>
+    <span class="n">iteration_modality</span><span class="o">=</span><span class="s2">&quot;chunked_tokens&quot;</span><span class="p">,</span>
+    <span class="n">max_seq_len</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">dm</span> <span class="o">=</span> <span class="n">MDATDataModule</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">num_devices</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">dm</span><span class="o">.</span><span class="n">setup</span><span class="p">()</span>
+
+<span class="n">it</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="n">dm</span><span class="o">.</span><span class="n">train_dataloader</span><span class="p">())</span>
+<span class="n">batch_0</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">it</span><span class="p">)</span>
+<span class="n">ckpt_data_state</span> <span class="o">=</span> <span class="n">dm</span><span class="o">.</span><span class="n">state_dict</span><span class="p">()</span>   <span class="c1"># JSON-serializable, exact down to chunk_step</span>
+
+<span class="c1"># Later (same world_size OR different world_size):</span>
+<span class="n">dm_resumed</span> <span class="o">=</span> <span class="n">MDATDataModule</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">num_devices</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">dm_resumed</span><span class="o">.</span><span class="n">setup</span><span class="p">()</span>
+<span class="n">dm_resumed</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">ckpt_data_state</span><span class="p">)</span>
+<span class="n">batch_1</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">dm_resumed</span><span class="o">.</span><span class="n">train_dataloader</span><span class="p">()))</span>  <span class="c1"># continues at exact next chunk</span>
+</code></pre></div>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#1-create-standalone-mdat-datasets">1. Create standalone MDat datasets</a></li><li><a href="#2-link-datasets-into-an-mdatcontainer">2. Link datasets into an MDatContainer</a></li><li><a href="#3-create-ablation-views-and-precompute-distributed-lengths">3. Create ablation views and precompute distributed lengths</a></li><li><a href="#4-appending-new-data-syncing-and-repairing">4. Appending new data, syncing, and repairing</a></li><li><a href="#5-train-with-mdatdatamodule-and-resume-mid-epoch">5. Train with MDATDataModule and resume mid-epoch</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

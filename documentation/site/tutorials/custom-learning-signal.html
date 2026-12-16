@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custom learning signals and curriculum training · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="add-a-task.html">Add a task</a></li><li><a class="nav-link current" href="custom-learning-signal.html" aria-current="page">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Tutorials</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Custom learning signals and curriculum training</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/training/learning_signals/learning_signals.py.html"><code>matformer/training/learning_signals/learning_signals.py</code></a> <a href="../file/matformer/training/learning_signals_selectors/learning_signals_selectors.py.html"><code>matformer/training/learning_signals_selectors/learning_signals_selectors.py</code></a> <a href="../file/matformer/matformer_wrapper.py.html"><code>matformer/matformer_wrapper.py</code></a></div>
+    
+<a id="top"></a><h1 id="custom-learning-signals-and-curriculum-training">Custom learning signals and curriculum training<a class="headerlink" href="#custom-learning-signals-and-curriculum-training" title="Permanent link"></a></h1>
+<p>One of the cleanest design choices in Matformer is that <a href="../components/wrapper.html">MatformerModelWrapper</a> has no idea <em>what objective</em> you are training with. Causal language modeling, masked language modeling, classification, multi-layer probing, and sparse autoencoder reconstruction all run through the exact same <code>training_step</code> because every objective is factored into a <a href="../training/learning-signals.html">LearningSignal</a> chosen by a <code>LearningSignalSelector</code>.</p>
+<p>In this tutorial we build a custom <code>LearningSignal</code> (causal LM with a label-smoothing + z-loss regularizer injected through <code>CachedStuff.additional_losses</code>), combine it with masked language modeling using the built-in <code>stochastic</code> curriculum selector, and write a custom metadata-routing <code>LearningSignalSelector</code>.</p>
+<h2 id="1-writing-a-custom-learningsignal"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>1. Writing a custom <code>LearningSignal</code><a class="headerlink" href="#1-writing-a-custom-learningsignal" title="Permanent link"></a></h2>
+<p>Put this file in <code>$PLUGIN_ASSETS/zloss_signal.py</code>. A <code>LearningSignal</code> implements four pieces:</p>
+<ol>
+<li><code>prepare_inputs(batch) -&gt; (input_sequence, metadata)</code></li>
+<li><code>model_kwargs(metadata) -&gt; dict</code> (forwarded straight into <code>model(...)</code>, e.g. <code>{"is_causal": True}</code>)</li>
+<li><code>select_targets(predictions, batch, metadata) -&gt; (flat_preds, flat_targets)</code></li>
+<li><code>loss_function(predictions, targets)</code> plus an optional <code>post_loss(loss, predictions, targets)</code> hook for logging.</li>
+</ol>
+<p>The trickiest part of writing a learning signal from scratch is handling both <code>PaddedTensor</code> and <code>UnpaddedTensor</code> (packed training sequences) without introducing padding bugs or cross-document leakage. The base class's <code>self._flatten(predictions, targets, masks=...)</code> handles the flattening and pad-masking for you, while <code>cu_seqlens</code> tells you where packed sequences start and end:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn.functional</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">F</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.dataclasses.tensors_dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">UnpaddedTensor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.training.learning_signals.learning_signals</span><span class="w"> </span><span class="kn">import</span> <span class="n">LearningSignal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.utils.matformer_cache</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdditionalLoss</span>
+
+
+<span class="nd">@registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;learning_signal&quot;</span><span class="p">,</span> <span class="s2">&quot;causal_zloss&quot;</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CausalZLossSignal</span><span class="p">(</span><span class="n">LearningSignal</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">wrapper</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">wrapper</span><span class="o">=</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">z_weight</span> <span class="o">=</span> <span class="mf">1e-4</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">prepare_inputs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">batch</span><span class="p">):</span>
+        <span class="c1"># Nothing to corrupt for causal LM; keep the raw token batch as input</span>
+        <span class="k">return</span> <span class="n">batch</span><span class="p">,</span> <span class="p">{}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">model_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">metadata</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;is_causal&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">select_targets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictions</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">metadata</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">predictions</span><span class="p">,</span> <span class="n">UnpaddedTensor</span><span class="p">):</span>
+            <span class="c1"># In a packed UnpaddedTensor, shift by 1 and mask out sequence boundaries via cu_seqlens</span>
+            <span class="n">logits</span> <span class="o">=</span> <span class="n">predictions</span><span class="o">.</span><span class="n">tensor</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">targets</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">tensor</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+            <span class="n">cu</span> <span class="o">=</span> <span class="n">predictions</span><span class="o">.</span><span class="n">cu_seqlens_device</span><span class="p">(</span><span class="n">logits</span><span class="o">.</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">long</span><span class="p">)</span>
+            <span class="n">boundary</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">logits</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bool</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">logits</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+            <span class="c1"># Positions right before each sequence boundary must not predict the next document&#39;s token 0</span>
+            <span class="n">ends</span> <span class="o">=</span> <span class="n">cu</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+            <span class="n">boundary</span><span class="p">[</span><span class="n">ends</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">valid</span> <span class="o">=</span> <span class="o">~</span><span class="n">boundary</span>
+            <span class="k">return</span> <span class="n">logits</span><span class="p">[</span><span class="n">valid</span><span class="p">],</span> <span class="n">targets</span><span class="p">[</span><span class="n">valid</span><span class="p">]</span>
+
+        <span class="c1"># PaddedTensor / NormalTensor path: standard next-token shift</span>
+        <span class="n">pad_id</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">configs</span><span class="p">,</span> <span class="s2">&quot;tokenizer&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">&quot;pad_token_id&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="n">predictions</span><span class="o">.</span><span class="n">tensor</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">predictions</span><span class="o">.</span><span class="n">tensor</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">targets</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">tensor</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">valid</span> <span class="o">=</span> <span class="n">targets</span> <span class="o">!=</span> <span class="n">pad_id</span>
+        <span class="k">return</span> <span class="n">logits</span><span class="p">[</span><span class="n">valid</span><span class="p">],</span> <span class="n">targets</span><span class="p">[</span><span class="n">valid</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">loss_function</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">predictions</span><span class="p">,</span> <span class="n">targets</span><span class="p">):</span>
+        <span class="n">ce</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">cross_entropy</span><span class="p">(</span><span class="n">predictions</span><span class="o">.</span><span class="n">float</span><span class="p">(),</span> <span class="n">targets</span><span class="o">.</span><span class="n">long</span><span class="p">(),</span> <span class="n">label_smoothing</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span>
+        <span class="c1"># Emit logit z-loss as an AdditionalLoss so the wrapper logs it separately under train/aux_loss</span>
+        <span class="n">log_z</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">logsumexp</span><span class="p">(</span><span class="n">predictions</span><span class="o">.</span><span class="n">float</span><span class="p">(),</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">z_loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_weight</span> <span class="o">*</span> <span class="n">log_z</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">wrapper</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">additional_losses</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">AdditionalLoss</span><span class="p">(</span><span class="s2">&quot;z_loss&quot;</span><span class="p">,</span> <span class="n">z_loss</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">ce</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">post_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loss</span><span class="p">,</span> <span class="n">predictions</span><span class="p">,</span> <span class="n">targets</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+            <span class="n">acc</span> <span class="o">=</span> <span class="p">(</span><span class="n">predictions</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="n">targets</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">()</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="s2">&quot;train/causal_acc&quot;</span><span class="p">,</span> <span class="n">acc</span><span class="p">,</span> <span class="n">prog_bar</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Notice how clean <code>CachedStuff.additional_losses</code> makes auxiliary objectives: <code>loss_function</code> returns only the main cross-entropy loss (logged as <code>train/loss</code>), while <code>z_loss</code> is automatically logged as <code>train/z_loss</code>, summed into <code>train/aux_loss</code>, added to the backward pass, and cleared at the end of the step.</p>
+<h2 id="2-combining-objectives-with-multitask-or-stochastic-curriculum"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>2. Combining objectives with <code>multitask</code> or <code>stochastic</code> curriculum<a class="headerlink" href="#2-combining-objectives-with-multitask-or-stochastic-curriculum" title="Permanent link"></a></h2>
+<p>By default, <code>training.learning_signal_selector</code> is <code>"single"</code>, which uses only the first entry of <code>training.learning_signals</code>. Switching to <code>"multitask"</code> runs every listed signal on every batch and sums their losses; switching to <code>"stochastic"</code> samples one signal per step according to a curriculum schedule.</p>
+<p>For example, training a hybrid bidirectional/causal model that starts mostly masked (80% MLM, 20% our <code>causal_zloss</code>), gradually shifts toward causal generation, and finishes with an even 50/50 mix during the last 2,000 steps:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">training</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ref_data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">  </span><span class="nt">learning_signal_selector</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stochastic</span>
+<span class="w">  </span><span class="nt">learning_signals</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">causal_zloss</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">masked</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">selector_config</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">curriculum</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">weights_start</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0.2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.8</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">weights_end</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0.8</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.2</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">final_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2000</span>
+<span class="w">    </span><span class="nt">final_weights</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+
+<p>Because each signal passes its own <code>model_kwargs</code> (<code>{"is_causal": True}</code> vs <code>{"is_causal": False}</code>), the exact same transformer backbone seamlessly switches between causal and bidirectional attention from step to step.</p>
+<h2 id="3-writing-a-custom-routing-learningsignalselector"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>3. Writing a custom routing <code>LearningSignalSelector</code><a class="headerlink" href="#3-writing-a-custom-routing-learningsignalselector" title="Permanent link"></a></h2>
+<p>What if different examples in your stream carry different objectives, say a mixed corpus where documents tagged <code>metadata["mode"] == "masked"</code> should train with MLM and everything else with <code>causal_zloss</code>? Subclass <a href="../file/matformer/training/learning_signals_selectors/learning_signals_selectors.py.html#L4">LearningSignalSelector</a>:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.training.learning_signals_selectors.learning_signals_selectors</span><span class="w"> </span><span class="kn">import</span> <span class="n">LearningSignalSelector</span>
+
+
+<span class="nd">@registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;learning_signal_selector&quot;</span><span class="p">,</span> <span class="s2">&quot;by_metadata&quot;</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MetadataRoutingSelector</span><span class="p">(</span><span class="n">LearningSignalSelector</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">populate_learning_signals</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">by_name</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_signal</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">configs</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">learning_signals</span>
+        <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">learning_signals</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">by_name</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">pick</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">batch_idx</span><span class="p">):</span>
+        <span class="n">meta</span> <span class="o">=</span> <span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">attributes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;metadata&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[</span><span class="kc">None</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">chosen</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">chosen</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">by_name</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">by_name</span><span class="p">[</span><span class="n">chosen</span><span class="p">]]</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_signals</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+</code></pre></div>
+
+<p>Then set <code>learning_signal_selector: by_metadata</code> and <code>keep_metadata: true</code> in your data section. Because <code>self.learning_signals</code> is populated with all candidates, even the <a href="../training/trainer.html#the-memory-probe">memory probe</a> automatically cycles through every signal in your selector when sizing <code>batch_size: auto</code>.</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#1-writing-a-custom-learningsignal">1. Writing a custom LearningSignal</a></li><li><a href="#2-combining-objectives-with-multitask-or-stochastic-curriculum">2. Combining objectives with multitask or stochastic curriculum</a></li><li><a href="#3-writing-a-custom-routing-learningsignalselector">3. Writing a custom routing LearningSignalSelector</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>matformer/utils/key_templates.py · Source · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../../../assets/themes.css">
+<link rel="stylesheet" href="../../../assets/pygments.css">
+</head>
+<body class="file-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../../index.html">Docs</a><a class="nav-tab" href="../../../registry/index.html">Registry</a><a class="nav-tab" href="../../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../../tools/commands.html">Commands</a><a class="nav-tab" href="../../../wizards/index.html">Wizards</a><a class="nav-tab current" href="../../index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../index.html">Matformer</a></li><li><a class="nav-link" href="../../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../../../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../../../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../../../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../../../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../../../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../../index.html">Source</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">matformer/utils/key_templates.py</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../index.html">repo</a> <span class="sep">/</span> <a href="../index.html">matformer</a> <span class="sep">/</span> <a href="index.html">utils</a></div><h1>key_templates.py</h1><p class="page-subtitle">matformer/utils/key_templates.py · 346 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/utils/key_templates.py" class="action-btn">View on GitHub</a></div></header><details class="symbol-index collapsible" open><summary>Classes and functions (13)</summary><ul><li class="depth-0"><a href="#L30"><code>classify_component</code></a><span class="line">L30</span></li><li class="depth-0"><a href="#L41"><code>parameter_metadata</code></a><span class="line">L41</span></li><li class="depth-0"><a href="#L65"><code>matches_layer_pattern</code></a><span class="line">L65</span></li><li class="depth-0"><a href="#L90"><code>parse_layer_spec</code></a><span class="line">L90</span></li><li class="depth-0"><a href="#L128"><code>match_key_patterns</code></a><span class="line">L128</span></li><li class="depth-0"><a href="#L164"><code>sub_n</code></a><span class="line">L164</span></li><li class="depth-0"><a href="#L170"><code>expand_template</code></a><span class="line">L170</span></li><li class="depth-0"><a href="#L197"><code>collapse_template</code></a><span class="line">L197</span></li><li class="depth-0"><a href="#L202"><code>collapse_key</code></a><span class="line">L202</span></li><li class="depth-0"><a href="#L226"><code>_is_finite_num</code></a><span class="line">L226</span></li><li class="depth-0"><a href="#L230"><code>collapse_metrics</code></a><span class="line">L230</span></li><li class="depth-0"><a href="#L271"><code>_match_key_filter</code></a><span class="line">L271</span></li><li class="depth-0"><a href="#L277"><code>collapse_summary_view</code></a><span class="line">L277</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
+<span class="normal">  2</span>
+<span class="normal">  3</span>
+<span class="normal">  4</span>
+<span class="normal">  5</span>
+<span class="normal">  6</span>
+<span class="normal">  7</span>
+<span class="normal">  8</span>
+<span class="normal">  9</span>
+<span class="normal"> 10</span>
+<span class="normal"> 11</span>
+<span class="normal"> 12</span>
+<span class="normal"> 13</span>
+<span class="normal"> 14</span>
+<span class="normal"> 15</span>
+<span class="normal"> 16</span>
+<span class="normal"> 17</span>
+<span class="normal"> 18</span>
+<span class="normal"> 19</span>
+<span class="normal"> 20</span>
+<span class="normal"> 21</span>
+<span class="normal"> 22</span>
+<span class="normal"> 23</span>
+<span class="normal"> 24</span>
+<span class="normal"> 25</span>
+<span class="normal"> 26</span>
+<span class="normal"> 27</span>
+<span class="normal"> 28</span>
+<span class="normal"> 29</span>
+<span class="normal"> 30</span>
+<span class="normal"> 31</span>
+<span class="normal"> 32</span>
+<span class="normal"> 33</span>
+<span class="normal"> 34</span>
+<span class="normal"> 35</span>
+<span class="normal"> 36</span>
+<span class="normal"> 37</span>
+<span class="normal"> 38</span>
+<span class="normal"> 39</span>
+<span class="normal"> 40</span>
+<span class="normal"> 41</span>
+<span class="normal"> 42</span>
+<span class="normal"> 43</span>
+<span class="normal"> 44</span>
+<span class="normal"> 45</span>
+<span class="normal"> 46</span>
+<span class="normal"> 47</span>
+<span class="normal"> 48</span>
+<span class="normal"> 49</span>
+<span class="normal"> 50</span>
+<span class="normal"> 51</span>
+<span class="normal"> 52</span>
+<span class="normal"> 53</span>
+<span class="normal"> 54</span>
+<span class="normal"> 55</span>
+<span class="normal"> 56</span>
+<span class="normal"> 57</span>
+<span class="normal"> 58</span>
+<span class="normal"> 59</span>
+<span class="normal"> 60</span>
+<span class="normal"> 61</span>
+<span class="normal"> 62</span>
+<span class="normal"> 63</span>
+<span class="normal"> 64</span>
+<span class="normal"> 65</span>
+<span class="normal"> 66</span>
+<span class="normal"> 67</span>
+<span class="normal"> 68</span>
+<span class="normal"> 69</span>
+<span class="normal"> 70</span>
+<span class="normal"> 71</span>
+<span class="normal"> 72</span>
+<span class="normal"> 73</span>
+<span class="normal"> 74</span>
+<span class="normal"> 75</span>
+<span class="normal"> 76</span>
+<span class="normal"> 77</span>
+<span class="normal"> 78</span>
+<span class="normal"> 79</span>
+<span class="normal"> 80</span>
+<span class="normal"> 81</span>
+<span class="normal"> 82</span>
+<span class="normal"> 83</span>
+<span class="normal"> 84</span>
+<span class="normal"> 85</span>
+<span class="normal"> 86</span>
+<span class="normal"> 87</span>
+<span class="normal"> 88</span>
+<span class="normal"> 89</span>
+<span class="normal"> 90</span>
+<span class="normal"> 91</span>
+<span class="normal"> 92</span>
+<span class="normal"> 93</span>
+<span class="normal"> 94</span>
+<span class="normal"> 95</span>
+<span class="normal"> 96</span>
+<span class="normal"> 97</span>
+<span class="normal"> 98</span>
+<span class="normal"> 99</span>
+<span class="normal">100</span>
+<span class="normal">101</span>
+<span class="normal">102</span>
+<span class="normal">103</span>
+<span class="normal">104</span>
+<span class="normal">105</span>
+<span class="normal">106</span>
+<span class="normal">107</span>
+<span class="normal">108</span>
+<span class="normal">109</span>
+<span class="normal">110</span>
+<span class="normal">111</span>
+<span class="normal">112</span>
+<span class="normal">113</span>
+<span class="normal">114</span>
+<span class="normal">115</span>
+<span class="normal">116</span>
+<span class="normal">117</span>
+<span class="normal">118</span>
+<span class="normal">119</span>
+<span class="normal">120</span>
+<span class="normal">121</span>
+<span class="normal">122</span>
+<span class="normal">123</span>
+<span class="normal">124</span>
+<span class="normal">125</span>
+<span class="normal">126</span>
+<span class="normal">127</span>
+<span class="normal">128</span>
+<span class="normal">129</span>
+<span class="normal">130</span>
+<span class="normal">131</span>
+<span class="normal">132</span>
+<span class="normal">133</span>
+<span class="normal">134</span>
+<span class="normal">135</span>
+<span class="normal">136</span>
+<span class="normal">137</span>
+<span class="normal">138</span>
+<span class="normal">139</span>
+<span class="normal">140</span>
+<span class="normal">141</span>
+<span class="normal">142</span>
+<span class="normal">143</span>
+<span class="normal">144</span>
+<span class="normal">145</span>
+<span class="normal">146</span>
+<span class="normal">147</span>
+<span class="normal">148</span>
+<span class="normal">149</span>
+<span class="normal">150</span>
+<span class="normal">151</span>
+<span class="normal">152</span>
+<span class="normal">153</span>
+<span class="normal">154</span>
+<span class="normal">155</span>
+<span class="normal">156</span>
+<span class="normal">157</span>
+<span class="normal">158</span>
+<span class="normal">159</span>
+<span class="normal">160</span>
+<span class="normal">161</span>
+<span class="normal">162</span>
+<span class="normal">163</span>
+<span class="normal">164</span>
+<span class="normal">165</span>
+<span class="normal">166</span>
+<span class="normal">167</span>
+<span class="normal">168</span>
+<span class="normal">169</span>
+<span class="normal">170</span>
+<span class="normal">171</span>
+<span class="normal">172</span>
+<span class="normal">173</span>
+<span class="normal">174</span>
+<span class="normal">175</span>
+<span class="normal">176</span>
+<span class="normal">177</span>
+<span class="normal">178</span>
+<span class="normal">179</span>
+<span class="normal">180</span>
+<span class="normal">181</span>
+<span class="normal">182</span>
+<span class="normal">183</span>
+<span class="normal">184</span>
+<span class="normal">185</span>
+<span class="normal">186</span>
+<span class="normal">187</span>
+<span class="normal">188</span>
+<span class="normal">189</span>
+<span class="normal">190</span>
+<span class="normal">191</span>
+<span class="normal">192</span>
+<span class="normal">193</span>
+<span class="normal">194</span>
+<span class="normal">195</span>
+<span class="normal">196</span>
+<span class="normal">197</span>
+<span class="normal">198</span>
+<span class="normal">199</span>
+<span class="normal">200</span>
+<span class="normal">201</span>
+<span class="normal">202</span>
+<span class="normal">203</span>
+<span class="normal">204</span>
+<span class="normal">205</span>
+<span class="normal">206</span>
+<span class="normal">207</span>
+<span class="normal">208</span>
+<span class="normal">209</span>
+<span class="normal">210</span>
+<span class="normal">211</span>
+<span class="normal">212</span>
+<span class="normal">213</span>
+<span class="normal">214</span>
+<span class="normal">215</span>
+<span class="normal">216</span>
+<span class="normal">217</span>
+<span class="normal">218</span>
+<span class="normal">219</span>
+<span class="normal">220</span>
+<span class="normal">221</span>
+<span class="normal">222</span>
+<span class="normal">223</span>
+<span class="normal">224</span>
+<span class="normal">225</span>
+<span class="normal">226</span>
+<span class="normal">227</span>
+<span class="normal">228</span>
+<span class="normal">229</span>
+<span class="normal">230</span>
+<span class="normal">231</span>
+<span class="normal">232</span>
+<span class="normal">233</span>
+<span class="normal">234</span>
+<span class="normal">235</span>
+<span class="normal">236</span>
+<span class="normal">237</span>
+<span class="normal">238</span>
+<span class="normal">239</span>
+<span class="normal">240</span>
+<span class="normal">241</span>
+<span class="normal">242</span>
+<span class="normal">243</span>
+<span class="normal">244</span>
+<span class="normal">245</span>
+<span class="normal">246</span>
+<span class="normal">247</span>
+<span class="normal">248</span>
+<span class="normal">249</span>
+<span class="normal">250</span>
+<span class="normal">251</span>
+<span class="normal">252</span>
+<span class="normal">253</span>
+<span class="normal">254</span>
+<span class="normal">255</span>
+<span class="normal">256</span>
+<span class="normal">257</span>
+<span class="normal">258</span>
+<span class="normal">259</span>
+<span class="normal">260</span>
+<span class="normal">261</span>
+<span class="normal">262</span>
+<span class="normal">263</span>
+<span class="normal">264</span>
+<span class="normal">265</span>
+<span class="normal">266</span>
+<span class="normal">267</span>
+<span class="normal">268</span>
+<span class="normal">269</span>
+<span class="normal">270</span>
+<span class="normal">271</span>
+<span class="normal">272</span>
+<span class="normal">273</span>
+<span class="normal">274</span>
+<span class="normal">275</span>
+<span class="normal">276</span>
+<span class="normal">277</span>
+<span class="normal">278</span>
+<span class="normal">279</span>
+<span class="normal">280</span>
+<span class="normal">281</span>
+<span class="normal">282</span>
+<span class="normal">283</span>
+<span class="normal">284</span>
+<span class="normal">285</span>
+<span class="normal">286</span>
+<span class="normal">287</span>
+<span class="normal">288</span>
+<span class="normal">289</span>
+<span class="normal">290</span>
+<span class="normal">291</span>
+<span class="normal">292</span>
+<span class="normal">293</span>
+<span class="normal">294</span>
+<span class="normal">295</span>
+<span class="normal">296</span>
+<span class="normal">297</span>
+<span class="normal">298</span>
+<span class="normal">299</span>
+<span class="normal">300</span>
+<span class="normal">301</span>
+<span class="normal">302</span>
+<span class="normal">303</span>
+<span class="normal">304</span>
+<span class="normal">305</span>
+<span class="normal">306</span>
+<span class="normal">307</span>
+<span class="normal">308</span>
+<span class="normal">309</span>
+<span class="normal">310</span>
+<span class="normal">311</span>
+<span class="normal">312</span>
+<span class="normal">313</span>
+<span class="normal">314</span>
+<span class="normal">315</span>
+<span class="normal">316</span>
+<span class="normal">317</span>
+<span class="normal">318</span>
+<span class="normal">319</span>
+<span class="normal">320</span>
+<span class="normal">321</span>
+<span class="normal">322</span>
+<span class="normal">323</span>
+<span class="normal">324</span>
+<span class="normal">325</span>
+<span class="normal">326</span>
+<span class="normal">327</span>
+<span class="normal">328</span>
+<span class="normal">329</span>
+<span class="normal">330</span>
+<span class="normal">331</span>
+<span class="normal">332</span>
+<span class="normal">333</span>
+<span class="normal">334</span>
+<span class="normal">335</span>
+<span class="normal">336</span>
+<span class="normal">337</span>
+<span class="normal">338</span>
+<span class="normal">339</span>
+<span class="normal">340</span>
+<span class="normal">341</span>
+<span class="normal">342</span>
+<span class="normal">343</span>
+<span class="normal">344</span>
+<span class="normal">345</span>
+<span class="normal">346</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="sd">&quot;&quot;&quot;Shared N-template expansion, collapse, and structured metric-summary grouping.</span>
+<a id="L2" name="L2"></a>
+<a id="L3" name="L3"></a><span class="sd">Pure stdlib (no torch/einx imports) so CheckpointHolder, plugin/param commands, GUI widgets,</span>
+<a id="L4" name="L4"></a><span class="sd">and MCP result navigation all share one DRY implementation.</span>
+<a id="L5" name="L5"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="L6" name="L6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<a id="L7" name="L7"></a>
+<a id="L8" name="L8"></a><span class="kn">import</span><span class="w"> </span><span class="nn">fnmatch</span>
+<a id="L9" name="L9"></a><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<a id="L10" name="L10"></a><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<a id="L11" name="L11"></a><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
+<a id="L12" name="L12"></a>
+<a id="L13" name="L13"></a><span class="n">_LAYER_UNDERSCORE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\blayer_(\d+)\b&quot;</span><span class="p">)</span>
+<a id="L14" name="L14"></a><span class="n">_SEP_SPLIT_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;([./])&quot;</span><span class="p">)</span>
+<a id="L15" name="L15"></a>
+<a id="L16" name="L16"></a>
+<a id="L17" name="L17"></a><span class="n">_LAYER_N_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\blayer_N\b&quot;</span><span class="p">)</span>
+<a id="L18" name="L18"></a><span class="n">_LAYERS_SEG_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;(?:^|[.*])layers\.([^.]+)(?:\.|$)&quot;</span><span class="p">)</span>
+<a id="L19" name="L19"></a><span class="n">_LAYER_IDX_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;(?:layers|blocks\.layers)\.(\d+)&quot;</span><span class="p">)</span>
+<a id="L20" name="L20"></a><span class="n">_COMPONENT_RULES</span> <span class="o">=</span> <span class="p">(</span>
+<a id="L21" name="L21"></a>    <span class="p">(</span><span class="s2">&quot;embed&quot;</span><span class="p">,</span> <span class="s2">&quot;embedding&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;embed&quot;</span><span class="p">,</span> <span class="s2">&quot;wte&quot;</span><span class="p">,</span> <span class="s2">&quot;wpe&quot;</span><span class="p">),</span> <span class="p">()),</span>
+<a id="L22" name="L22"></a>    <span class="p">(</span><span class="s2">&quot;norm&quot;</span><span class="p">,</span> <span class="s2">&quot;norm&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;norm&quot;</span><span class="p">,</span> <span class="s2">&quot;ln_&quot;</span><span class="p">,</span> <span class="s2">&quot;rmsnorm&quot;</span><span class="p">),</span> <span class="p">()),</span>
+<a id="L23" name="L23"></a>    <span class="p">(</span><span class="s2">&quot;attn&quot;</span><span class="p">,</span> <span class="s2">&quot;attention&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;attn&quot;</span><span class="p">,</span> <span class="s2">&quot;attention&quot;</span><span class="p">,</span> <span class="s2">&quot;mixer&quot;</span><span class="p">,</span> <span class="s2">&quot;qkv&quot;</span><span class="p">,</span> <span class="s2">&quot;q_proj&quot;</span><span class="p">,</span> <span class="s2">&quot;k_proj&quot;</span><span class="p">,</span> <span class="s2">&quot;v_proj&quot;</span><span class="p">,</span> <span class="s2">&quot;o_proj&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;attention&quot;</span><span class="p">,)),</span>
+<a id="L24" name="L24"></a>    <span class="p">(</span><span class="s2">&quot;mlp&quot;</span><span class="p">,</span> <span class="s2">&quot;mlp&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;mlp&quot;</span><span class="p">,</span> <span class="s2">&quot;ffn&quot;</span><span class="p">,</span> <span class="s2">&quot;gate_proj&quot;</span><span class="p">,</span> <span class="s2">&quot;up_proj&quot;</span><span class="p">,</span> <span class="s2">&quot;down_proj&quot;</span><span class="p">),</span> <span class="p">()),</span>
+<a id="L25" name="L25"></a>    <span class="p">(</span><span class="s2">&quot;head&quot;</span><span class="p">,</span> <span class="s2">&quot;head&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;head&quot;</span><span class="p">,</span> <span class="s2">&quot;lm_head&quot;</span><span class="p">,</span> <span class="s2">&quot;classifier&quot;</span><span class="p">),</span> <span class="p">()),</span>
+<a id="L26" name="L26"></a>    <span class="p">(</span><span class="s2">&quot;block&quot;</span><span class="p">,</span> <span class="s2">&quot;block&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;block&quot;</span><span class="p">,),</span> <span class="p">(</span><span class="s2">&quot;layer&quot;</span><span class="p">,)),</span>
+<a id="L27" name="L27"></a><span class="p">)</span>
+<a id="L28" name="L28"></a>
+<a id="L29" name="L29"></a>
+<a id="L30" name="L30"></a><span class="k">def</span><span class="w"> </span><span class="nf">classify_component</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">module</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<a id="L31" name="L31"></a>    <span class="n">lowered</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<a id="L32" name="L32"></a>    <span class="n">kind</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">module</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">if</span> <span class="n">module</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
+<a id="L33" name="L33"></a>    <span class="k">for</span> <span class="n">comp</span><span class="p">,</span> <span class="n">fam</span><span class="p">,</span> <span class="n">name_toks</span><span class="p">,</span> <span class="n">cls_toks</span> <span class="ow">in</span> <span class="n">_COMPONENT_RULES</span><span class="p">:</span>
+<a id="L34" name="L34"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">include_block</span> <span class="ow">and</span> <span class="n">comp</span> <span class="o">==</span> <span class="s2">&quot;block&quot;</span><span class="p">:</span>
+<a id="L35" name="L35"></a>            <span class="k">continue</span>
+<a id="L36" name="L36"></a>        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">t</span> <span class="ow">in</span> <span class="n">lowered</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">name_toks</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">kind</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">t</span> <span class="ow">in</span> <span class="n">kind</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">cls_toks</span><span class="p">)):</span>
+<a id="L37" name="L37"></a>            <span class="k">return</span> <span class="n">comp</span><span class="p">,</span> <span class="n">fam</span>
+<a id="L38" name="L38"></a>    <span class="k">return</span> <span class="s2">&quot;other&quot;</span><span class="p">,</span> <span class="s2">&quot;other&quot;</span>
+<a id="L39" name="L39"></a>
+<a id="L40" name="L40"></a>
+<a id="L41" name="L41"></a><span class="k">def</span><span class="w"> </span><span class="nf">parameter_metadata</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">is_plugin</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L42" name="L42"></a>    <span class="n">match</span> <span class="o">=</span> <span class="n">_LAYER_IDX_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+<a id="L43" name="L43"></a>    <span class="n">layer</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span>
+<a id="L44" name="L44"></a>    <span class="n">lowered</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<a id="L45" name="L45"></a>    <span class="n">component</span><span class="p">,</span> <span class="n">family</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;plugin&quot;</span><span class="p">,</span> <span class="s2">&quot;plugin&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_plugin</span> <span class="k">else</span> <span class="n">classify_component</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">include_block</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="L46" name="L46"></a>    <span class="k">if</span> <span class="n">layer</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+<a id="L47" name="L47"></a>        <span class="n">section_key</span><span class="p">,</span> <span class="n">section</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">layer</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Layer </span><span class="si">{</span><span class="n">layer</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">),</span> <span class="sa">f</span><span class="s2">&quot;Layer </span><span class="si">{</span><span class="n">layer</span><span class="si">}</span><span class="s2">&quot;</span>
+<a id="L48" name="L48"></a>    <span class="k">elif</span> <span class="n">is_plugin</span><span class="p">:</span>
+<a id="L49" name="L49"></a>        <span class="n">section_key</span><span class="p">,</span> <span class="n">section</span> <span class="o">=</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;Plugins&quot;</span><span class="p">),</span> <span class="s2">&quot;Plugins&quot;</span>
+<a id="L50" name="L50"></a>    <span class="k">elif</span> <span class="n">component</span> <span class="o">==</span> <span class="s2">&quot;embed&quot;</span><span class="p">:</span>
+<a id="L51" name="L51"></a>        <span class="n">section_key</span><span class="p">,</span> <span class="n">section</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Embeddings&quot;</span><span class="p">),</span> <span class="s2">&quot;Embeddings&quot;</span>
+<a id="L52" name="L52"></a>    <span class="k">elif</span> <span class="n">component</span> <span class="o">==</span> <span class="s2">&quot;head&quot;</span><span class="p">:</span>
+<a id="L53" name="L53"></a>        <span class="n">section_key</span><span class="p">,</span> <span class="n">section</span> <span class="o">=</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Head&quot;</span><span class="p">),</span> <span class="s2">&quot;Head&quot;</span>
+<a id="L54" name="L54"></a>    <span class="k">else</span><span class="p">:</span>
+<a id="L55" name="L55"></a>        <span class="n">section_key</span><span class="p">,</span> <span class="n">section</span> <span class="o">=</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Other&quot;</span><span class="p">),</span> <span class="s2">&quot;Other&quot;</span>
+<a id="L56" name="L56"></a>    <span class="n">leaf</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<a id="L57" name="L57"></a>    <span class="k">return</span> <span class="p">{</span>
+<a id="L58" name="L58"></a>        <span class="s2">&quot;layer&quot;</span><span class="p">:</span> <span class="n">layer</span><span class="p">,</span> <span class="s2">&quot;family&quot;</span><span class="p">:</span> <span class="n">family</span><span class="p">,</span> <span class="s2">&quot;component&quot;</span><span class="p">:</span> <span class="n">component</span><span class="p">,</span>
+<a id="L59" name="L59"></a>        <span class="s2">&quot;section&quot;</span><span class="p">:</span> <span class="n">section</span><span class="p">,</span> <span class="s2">&quot;section_key&quot;</span><span class="p">:</span> <span class="n">section_key</span><span class="p">,</span>
+<a id="L60" name="L60"></a>        <span class="s2">&quot;is_norm&quot;</span><span class="p">:</span> <span class="s2">&quot;norm&quot;</span> <span class="ow">in</span> <span class="n">lowered</span> <span class="ow">or</span> <span class="n">component</span> <span class="o">==</span> <span class="s2">&quot;norm&quot;</span><span class="p">,</span>
+<a id="L61" name="L61"></a>        <span class="s2">&quot;is_bias&quot;</span><span class="p">:</span> <span class="n">leaf</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;weight&quot;</span><span class="p">,</span> <span class="s2">&quot;scale&quot;</span><span class="p">,</span> <span class="s2">&quot;gamma&quot;</span><span class="p">),</span>
+<a id="L62" name="L62"></a>    <span class="p">}</span>
+<a id="L63" name="L63"></a>
+<a id="L64" name="L64"></a>
+<a id="L65" name="L65"></a><span class="k">def</span><span class="w"> </span><span class="nf">matches_layer_pattern</span><span class="p">(</span><span class="n">layer_idx</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">num_layers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L66" name="L66"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Match `layer_idx` against a Matformer layer rule (&#39;even&#39;, &#39;odd&#39;, &#39;every_N&#39;,</span>
+<a id="L67" name="L67"></a><span class="sd">    &#39;every_N_offset_K&#39;, &#39;even_start_S_end_E&#39;, &#39;range_S_E&#39;, &#39;S_E&#39;).&quot;&quot;&quot;</span>
+<a id="L68" name="L68"></a>    <span class="n">p</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">pattern</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<a id="L69" name="L69"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">p</span><span class="p">:</span>
+<a id="L70" name="L70"></a>        <span class="k">return</span> <span class="kc">False</span>
+<a id="L71" name="L71"></a>    <span class="n">parts</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;_&quot;</span><span class="p">)</span>
+<a id="L72" name="L72"></a>    <span class="k">if</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;range&quot;</span><span class="p">:</span>
+<a id="L73" name="L73"></a>        <span class="n">parts</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+<a id="L74" name="L74"></a>    <span class="k">try</span><span class="p">:</span>
+<a id="L75" name="L75"></a>        <span class="k">def</span><span class="w"> </span><span class="nf">kw</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<a id="L76" name="L76"></a>            <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">tok</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="k">if</span> <span class="n">tok</span> <span class="o">==</span> <span class="n">name</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)),</span> <span class="n">default</span><span class="p">)</span>
+<a id="L77" name="L77"></a>        <span class="k">if</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;every&quot;</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
+<a id="L78" name="L78"></a>            <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<a id="L79" name="L79"></a>            <span class="k">return</span> <span class="n">n</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="p">(</span><span class="n">layer_idx</span> <span class="o">%</span> <span class="n">n</span> <span class="o">==</span> <span class="n">kw</span><span class="p">(</span><span class="s2">&quot;offset&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">%</span> <span class="n">n</span><span class="p">)</span>
+<a id="L80" name="L80"></a>        <span class="k">if</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;odd&quot;</span><span class="p">,</span> <span class="s2">&quot;even&quot;</span><span class="p">):</span>
+<a id="L81" name="L81"></a>            <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">kw</span><span class="p">(</span><span class="s2">&quot;start&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">kw</span><span class="p">(</span><span class="s2">&quot;end&quot;</span><span class="p">,</span> <span class="n">num_layers</span> <span class="k">if</span> <span class="n">num_layers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">10</span><span class="o">**</span><span class="mi">9</span><span class="p">)</span>
+<a id="L82" name="L82"></a>            <span class="k">return</span> <span class="n">start</span> <span class="o">&lt;=</span> <span class="n">layer_idx</span> <span class="o">&lt;</span> <span class="n">end</span> <span class="ow">and</span> <span class="p">(</span><span class="n">layer_idx</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;odd&quot;</span><span class="p">)</span>
+<a id="L83" name="L83"></a>        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">&quot;-&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">and</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+<a id="L84" name="L84"></a>            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">layer_idx</span> <span class="o">&lt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<a id="L85" name="L85"></a>    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+<a id="L86" name="L86"></a>        <span class="k">return</span> <span class="kc">False</span>
+<a id="L87" name="L87"></a>    <span class="k">return</span> <span class="kc">False</span>
+<a id="L88" name="L88"></a>
+<a id="L89" name="L89"></a>
+<a id="L90" name="L90"></a><span class="k">def</span><span class="w"> </span><span class="nf">parse_layer_spec</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">num_layers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">pattern_matcher</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<a id="L91" name="L91"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve a layer selector (&#39;all&#39;, int, negative idx, range, slice, &#39;even&#39;/&#39;odd&#39;/&#39;every_N&#39;,</span>
+<a id="L92" name="L92"></a><span class="sd">    list, or comma-separated spec) to a set of layer indices in [0, num_layers).&quot;&quot;&quot;</span>
+<a id="L93" name="L93"></a>    <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">False</span> <span class="ow">or</span> <span class="n">spec</span> <span class="o">==</span> <span class="s2">&quot;&quot;</span> <span class="ow">or</span> <span class="n">num_layers</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+<a id="L94" name="L94"></a>        <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
+<a id="L95" name="L95"></a>    <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="n">spec</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;*&quot;</span><span class="p">):</span>
+<a id="L96" name="L96"></a>        <span class="k">return</span> <span class="nb">set</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">num_layers</span><span class="p">))</span>
+<a id="L97" name="L97"></a>    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+<a id="L98" name="L98"></a>        <span class="n">idx</span> <span class="o">=</span> <span class="n">spec</span> <span class="o">+</span> <span class="n">num_layers</span> <span class="k">if</span> <span class="n">spec</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">spec</span>
+<a id="L99" name="L99"></a>        <span class="k">return</span> <span class="p">{</span><span class="n">idx</span><span class="p">}</span> <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="n">num_layers</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
+<a id="L100" name="L100"></a>    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="p">(</span><span class="nb">range</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">)):</span>
+<a id="L101" name="L101"></a>        <span class="n">out</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+<a id="L102" name="L102"></a>        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">spec</span><span class="p">:</span>
+<a id="L103" name="L103"></a>            <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">parse_layer_spec</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">num_layers</span><span class="p">,</span> <span class="n">pattern_matcher</span><span class="p">))</span>
+<a id="L104" name="L104"></a>        <span class="k">return</span> <span class="n">out</span>
+<a id="L105" name="L105"></a>    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+<a id="L106" name="L106"></a>        <span class="n">matcher</span> <span class="o">=</span> <span class="n">pattern_matcher</span> <span class="ow">or</span> <span class="p">(</span><span class="k">lambda</span> <span class="n">i</span><span class="p">,</span> <span class="n">tok</span><span class="p">:</span> <span class="n">matches_layer_pattern</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">tok</span><span class="p">,</span> <span class="n">num_layers</span><span class="p">))</span>
+<a id="L107" name="L107"></a>        <span class="n">out</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+<a id="L108" name="L108"></a>        <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">spec</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;,&quot;</span><span class="p">):</span>
+<a id="L109" name="L109"></a>            <span class="n">tok</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<a id="L110" name="L110"></a>            <span class="k">if</span> <span class="ow">not</span> <span class="n">tok</span><span class="p">:</span>
+<a id="L111" name="L111"></a>                <span class="k">continue</span>
+<a id="L112" name="L112"></a>            <span class="k">if</span> <span class="n">tok</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;*&quot;</span><span class="p">):</span>
+<a id="L113" name="L113"></a>                <span class="k">return</span> <span class="nb">set</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">num_layers</span><span class="p">))</span>
+<a id="L114" name="L114"></a>            <span class="k">if</span> <span class="s2">&quot;:&quot;</span> <span class="ow">in</span> <span class="n">tok</span><span class="p">:</span>
+<a id="L115" name="L115"></a>                <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span> <span class="k">else</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">tok</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;:&quot;</span><span class="p">)]</span>
+<a id="L116" name="L116"></a>                <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="o">*</span><span class="nb">slice</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">)</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="n">num_layers</span><span class="p">)))</span>
+<a id="L117" name="L117"></a>            <span class="k">elif</span> <span class="s2">&quot;-&quot;</span> <span class="ow">in</span> <span class="n">tok</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">tok</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;-&quot;</span><span class="p">):</span>
+<a id="L118" name="L118"></a>                <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">tok</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;-&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<a id="L119" name="L119"></a>                <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">num_layers</span><span class="p">)</span>
+<a id="L120" name="L120"></a>            <span class="k">elif</span> <span class="n">tok</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">&quot;-&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+<a id="L121" name="L121"></a>                <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">parse_layer_spec</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">tok</span><span class="p">),</span> <span class="n">num_layers</span><span class="p">,</span> <span class="n">pattern_matcher</span><span class="p">))</span>
+<a id="L122" name="L122"></a>            <span class="k">else</span><span class="p">:</span>
+<a id="L123" name="L123"></a>                <span class="n">out</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_layers</span><span class="p">)</span> <span class="k">if</span> <span class="n">matcher</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">tok</span><span class="p">))</span>
+<a id="L124" name="L124"></a>        <span class="k">return</span> <span class="n">out</span>
+<a id="L125" name="L125"></a>    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Unsupported layer specification: </span><span class="si">{</span><span class="n">spec</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+<a id="L126" name="L126"></a>
+<a id="L127" name="L127"></a>
+<a id="L128" name="L128"></a><span class="k">def</span><span class="w"> </span><span class="nf">match_key_patterns</span><span class="p">(</span>
+<a id="L129" name="L129"></a>    <span class="n">keys</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+<a id="L130" name="L130"></a>    <span class="n">pattern</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">&quot;*&quot;</span><span class="p">,</span>
+<a id="L131" name="L131"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="L132" name="L132"></a>    <span class="n">case_sensitive</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="L133" name="L133"></a>    <span class="n">prefix_match</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="L134" name="L134"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<a id="L135" name="L135"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Match keys against a glob/substring/dot-prefix pattern or list of patterns (preserving order).&quot;&quot;&quot;</span>
+<a id="L136" name="L136"></a>    <span class="n">patterns</span> <span class="o">=</span> <span class="p">[</span><span class="n">pattern</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">pattern</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">&quot;*&quot;</span><span class="p">])</span>
+<a id="L137" name="L137"></a>    <span class="n">key_list</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span>
+<a id="L138" name="L138"></a>    <span class="n">key_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">key_list</span><span class="p">)</span>
+<a id="L139" name="L139"></a>    <span class="n">matched</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="L140" name="L140"></a>    <span class="k">for</span> <span class="n">raw_pat</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">:</span>
+<a id="L141" name="L141"></a>        <span class="n">pat</span> <span class="o">=</span> <span class="p">(</span><span class="n">raw_pat</span> <span class="ow">or</span> <span class="s2">&quot;*&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<a id="L142" name="L142"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">pat</span> <span class="ow">or</span> <span class="n">pat</span> <span class="o">==</span> <span class="s2">&quot;*&quot;</span><span class="p">:</span>
+<a id="L143" name="L143"></a>            <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">key_list</span><span class="p">:</span>
+<a id="L144" name="L144"></a>                <span class="n">matched</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<a id="L145" name="L145"></a>            <span class="k">continue</span>
+<a id="L146" name="L146"></a>        <span class="k">if</span> <span class="n">pat</span> <span class="ow">in</span> <span class="n">key_set</span><span class="p">:</span>
+<a id="L147" name="L147"></a>            <span class="n">matched</span><span class="p">[</span><span class="n">pat</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<a id="L148" name="L148"></a>            <span class="k">continue</span>
+<a id="L149" name="L149"></a>        <span class="n">has_glob</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">ch</span> <span class="ow">in</span> <span class="n">pat</span> <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="s2">&quot;*?[&quot;</span><span class="p">)</span>
+<a id="L150" name="L150"></a>        <span class="n">pat_cmp</span> <span class="o">=</span> <span class="n">pat</span> <span class="k">if</span> <span class="n">case_sensitive</span> <span class="k">else</span> <span class="n">pat</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<a id="L151" name="L151"></a>        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">key_list</span><span class="p">:</span>
+<a id="L152" name="L152"></a>            <span class="n">k_cmp</span> <span class="o">=</span> <span class="n">k</span> <span class="k">if</span> <span class="n">case_sensitive</span> <span class="k">else</span> <span class="n">k</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<a id="L153" name="L153"></a>            <span class="k">if</span> <span class="n">has_glob</span><span class="p">:</span>
+<a id="L154" name="L154"></a>                <span class="n">hit</span> <span class="o">=</span> <span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatchcase</span><span class="p">(</span><span class="n">k_cmp</span><span class="p">,</span> <span class="n">pat_cmp</span><span class="p">)</span> <span class="k">if</span> <span class="n">case_sensitive</span> <span class="k">else</span> <span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatch</span><span class="p">(</span><span class="n">k_cmp</span><span class="p">,</span> <span class="n">pat_cmp</span><span class="p">)</span>
+<a id="L155" name="L155"></a>            <span class="k">elif</span> <span class="n">prefix_match</span><span class="p">:</span>
+<a id="L156" name="L156"></a>                <span class="n">hit</span> <span class="o">=</span> <span class="p">(</span><span class="n">k_cmp</span> <span class="o">==</span> <span class="n">pat_cmp</span><span class="p">)</span> <span class="ow">or</span> <span class="n">k_cmp</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">pat_cmp</span> <span class="o">+</span> <span class="s2">&quot;.&quot;</span><span class="p">)</span>
+<a id="L157" name="L157"></a>            <span class="k">else</span><span class="p">:</span>
+<a id="L158" name="L158"></a>                <span class="n">hit</span> <span class="o">=</span> <span class="n">pat_cmp</span> <span class="ow">in</span> <span class="n">k_cmp</span>
+<a id="L159" name="L159"></a>            <span class="k">if</span> <span class="n">hit</span><span class="p">:</span>
+<a id="L160" name="L160"></a>                <span class="n">matched</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<a id="L161" name="L161"></a>    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">matched</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+<a id="L162" name="L162"></a>
+<a id="L163" name="L163"></a>
+<a id="L164" name="L164"></a><span class="k">def</span><span class="w"> </span><span class="nf">sub_n</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">i</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sep</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;.&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<a id="L165" name="L165"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Replace exact &#39;N&#39; delimiter-separated tokens and &#39;layer_N&#39; with index `i`.&quot;&quot;&quot;</span>
+<a id="L166" name="L166"></a>    <span class="n">replaced</span> <span class="o">=</span> <span class="n">sep</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span> <span class="o">==</span> <span class="s2">&quot;N&quot;</span> <span class="k">else</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep</span><span class="p">))</span>
+<a id="L167" name="L167"></a>    <span class="k">return</span> <span class="n">_LAYER_N_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;layer_</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">replaced</span><span class="p">)</span>
+<a id="L168" name="L168"></a>
+<a id="L169" name="L169"></a>
+<a id="L170" name="L170"></a><span class="k">def</span><span class="w"> </span><span class="nf">expand_template</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span> <span class="n">n</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">sep</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;.&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<a id="L171" name="L171"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Expand &#39;N&#39; / &#39;layer_N&#39; templates, layer-rule tokens (&#39;*layers.even.*&#39;, &#39;*layers.0-11.*&#39;),</span>
+<a id="L172" name="L172"></a><span class="sd">    and &#39;{layers, components}&#39; dicts against layer count `n` (int or model/config).&quot;&quot;&quot;</span>
+<a id="L173" name="L173"></a>    <span class="n">seq</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">([</span><span class="n">items</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">))</span> <span class="k">else</span> <span class="p">(</span><span class="n">items</span> <span class="ow">or</span> <span class="p">[]))</span> <span class="k">if</span> <span class="n">t</span><span class="p">]</span>
+<a id="L174" name="L174"></a>    <span class="n">cfg</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="s2">&quot;config&quot;</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+<a id="L175" name="L175"></a>    <span class="n">num_layers</span> <span class="o">=</span> <span class="n">n</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="s2">&quot;num_hidden_layers&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+<a id="L176" name="L176"></a>    <span class="k">if</span> <span class="n">num_layers</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+<a id="L177" name="L177"></a>        <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">seq</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">str</span><span class="p">)]</span>
+<a id="L178" name="L178"></a>
+<a id="L179" name="L179"></a>    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="L180" name="L180"></a>    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">seq</span><span class="p">:</span>
+<a id="L181" name="L181"></a>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+<a id="L182" name="L182"></a>            <span class="n">comps</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;components&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;targets&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;component&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">&quot;*&quot;</span><span class="p">]</span>
+<a id="L183" name="L183"></a>            <span class="n">comps</span> <span class="o">=</span> <span class="p">[</span><span class="n">comps</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">comps</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">comps</span><span class="p">)</span>
+<a id="L184" name="L184"></a>            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">parse_layer_spec</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;layers&quot;</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;layer&quot;</span><span class="p">,</span> <span class="s2">&quot;all&quot;</span><span class="p">)),</span> <span class="n">num_layers</span><span class="p">)):</span>
+<a id="L185" name="L185"></a>                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">comps</span><span class="p">:</span>
+<a id="L186" name="L186"></a>                    <span class="n">c</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<a id="L187" name="L187"></a>                    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;*layers.</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">c</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s1">&#39;*.&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">ch</span> <span class="ow">in</span> <span class="n">c</span> <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="s2">&quot;*?[.&quot;</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;*layers.</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.*</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">*&quot;</span><span class="p">)</span>
+<a id="L188" name="L188"></a>        <span class="k">elif</span> <span class="s2">&quot;N&quot;</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_LAYER_N_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
+<a id="L189" name="L189"></a>            <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">sub_n</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">sep</span><span class="o">=</span><span class="n">sep</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_layers</span><span class="p">))</span>
+<a id="L190" name="L190"></a>        <span class="k">elif</span> <span class="p">(</span><span class="n">m</span> <span class="o">:=</span> <span class="n">_LAYERS_SEG_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">item</span><span class="p">))</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">&quot;*&quot;</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">ch</span> <span class="ow">in</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="s2">&quot;*?[&quot;</span><span class="p">):</span>
+<a id="L191" name="L191"></a>            <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">item</span><span class="p">[:</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">)]</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="o">+</span> <span class="n">item</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="mi">1</span><span class="p">):]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">parse_layer_spec</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">num_layers</span><span class="p">)))</span>
+<a id="L192" name="L192"></a>        <span class="k">else</span><span class="p">:</span>
+<a id="L193" name="L193"></a>            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+<a id="L194" name="L194"></a>    <span class="k">return</span> <span class="n">out</span>
+<a id="L195" name="L195"></a>
+<a id="L196" name="L196"></a>
+<a id="L197" name="L197"></a><span class="k">def</span><span class="w"> </span><span class="nf">collapse_template</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">sep</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;.&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<a id="L198" name="L198"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Inverse of expand_template (preserves CheckpointHolder semantics on dot/slash keys).&quot;&quot;&quot;</span>
+<a id="L199" name="L199"></a>    <span class="k">return</span> <span class="nb">list</span><span class="p">({</span><span class="n">sep</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\d+&quot;</span><span class="p">,</span> <span class="s2">&quot;N&quot;</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep</span><span class="p">))</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">})</span>
+<a id="L200" name="L200"></a>
+<a id="L201" name="L201"></a>
+<a id="L202" name="L202"></a><span class="k">def</span><span class="w"> </span><span class="nf">collapse_key</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<a id="L203" name="L203"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Collapse standalone numeric path indices across &#39;.&#39; and &#39;/&#39; to &#39;N&#39;.</span>
+<a id="L204" name="L204"></a>
+<a id="L205" name="L205"></a><span class="sd">    Unlike naive digit replacement, preserves numeric suffixes inside metric names</span>
+<a id="L206" name="L206"></a><span class="sd">    (e.g. &#39;sparsity_1e-6&#39;, &#39;top10_share&#39;, &#39;quantile_99pct&#39;, &#39;l2_norm&#39;).</span>
+<a id="L207" name="L207"></a><span class="sd">    Returns (collapsed_key, extracted_index_label_or_None).</span>
+<a id="L208" name="L208"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="L209" name="L209"></a>    <span class="n">parts</span> <span class="o">=</span> <span class="n">_SEP_SPLIT_RE</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
+<a id="L210" name="L210"></a>    <span class="n">indices</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="L211" name="L211"></a>    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="L212" name="L212"></a>    <span class="k">for</span> <span class="n">tok</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
+<a id="L213" name="L213"></a>        <span class="k">if</span> <span class="n">tok</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+<a id="L214" name="L214"></a>            <span class="n">indices</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tok</span><span class="p">)</span>
+<a id="L215" name="L215"></a>            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;N&quot;</span><span class="p">)</span>
+<a id="L216" name="L216"></a>        <span class="k">else</span><span class="p">:</span>
+<a id="L217" name="L217"></a>            <span class="k">def</span><span class="w"> </span><span class="nf">_sub_layer</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<a id="L218" name="L218"></a>                <span class="n">indices</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<a id="L219" name="L219"></a>                <span class="k">return</span> <span class="s2">&quot;layer_N&quot;</span>
+<a id="L220" name="L220"></a>            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_LAYER_UNDERSCORE_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">_sub_layer</span><span class="p">,</span> <span class="n">tok</span><span class="p">))</span>
+<a id="L221" name="L221"></a>    <span class="n">collapsed</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+<a id="L222" name="L222"></a>    <span class="n">label</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">indices</span><span class="p">)</span> <span class="k">if</span> <span class="n">indices</span> <span class="k">else</span> <span class="kc">None</span>
+<a id="L223" name="L223"></a>    <span class="k">return</span> <span class="n">collapsed</span><span class="p">,</span> <span class="n">label</span>
+<a id="L224" name="L224"></a>
+<a id="L225" name="L225"></a>
+<a id="L226" name="L226"></a><span class="k">def</span><span class="w"> </span><span class="nf">_is_finite_num</span><span class="p">(</span><span class="n">v</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L227" name="L227"></a>    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">))</span>
+<a id="L228" name="L228"></a>
+<a id="L229" name="L229"></a>
+<a id="L230" name="L230"></a><span class="k">def</span><span class="w"> </span><span class="nf">collapse_metrics</span><span class="p">(</span><span class="n">mapping</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">keep_values</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<a id="L231" name="L231"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Collapse repetitive per-layer keys in a flat summary dict into compact N-templates.</span>
+<a id="L232" name="L232"></a>
+<a id="L233" name="L233"></a><span class="sd">    Singletons stay scalar; multi-layer numeric groups summarize as {count, min, max, mean, argmin, argmax}</span>
+<a id="L234" name="L234"></a><span class="sd">    (or {count, values: {idx: val}} when keep_values=True).</span>
+<a id="L235" name="L235"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="L236" name="L236"></a>    <span class="n">buckets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="L237" name="L237"></a>    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">mapping</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L238" name="L238"></a>        <span class="n">tpl</span><span class="p">,</span> <span class="n">idx</span> <span class="o">=</span> <span class="n">collapse_key</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">))</span>
+<a id="L239" name="L239"></a>        <span class="n">buckets</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">tpl</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">idx</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">),</span> <span class="n">v</span><span class="p">))</span>
+<a id="L240" name="L240"></a>
+<a id="L241" name="L241"></a>    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="L242" name="L242"></a>    <span class="k">for</span> <span class="n">tpl</span><span class="p">,</span> <span class="n">entries</span> <span class="ow">in</span> <span class="n">buckets</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L243" name="L243"></a>        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+<a id="L244" name="L244"></a>            <span class="n">out</span><span class="p">[</span><span class="n">entries</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]]</span> <span class="o">=</span> <span class="n">entries</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span>
+<a id="L245" name="L245"></a>            <span class="k">continue</span>
+<a id="L246" name="L246"></a>        <span class="k">if</span> <span class="n">keep_values</span><span class="p">:</span>
+<a id="L247" name="L247"></a>            <span class="n">out</span><span class="p">[</span><span class="n">tpl</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+<a id="L248" name="L248"></a>                <span class="s2">&quot;count&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">),</span>
+<a id="L249" name="L249"></a>                <span class="s2">&quot;values&quot;</span><span class="p">:</span> <span class="p">{(</span><span class="n">idx</span> <span class="k">if</span> <span class="n">idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">orig</span><span class="p">):</span> <span class="n">val</span> <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">orig</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">},</span>
+<a id="L250" name="L250"></a>            <span class="p">}</span>
+<a id="L251" name="L251"></a>            <span class="k">continue</span>
+<a id="L252" name="L252"></a>        <span class="n">nums</span> <span class="o">=</span> <span class="p">[(</span><span class="n">idx</span> <span class="k">if</span> <span class="n">idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">orig</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">val</span><span class="p">))</span>
+<a id="L253" name="L253"></a>                <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">orig</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">_is_finite_num</span><span class="p">(</span><span class="n">val</span><span class="p">)]</span>
+<a id="L254" name="L254"></a>        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">nums</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">):</span>
+<a id="L255" name="L255"></a>            <span class="n">min_item</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">nums</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<a id="L256" name="L256"></a>            <span class="n">max_item</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">nums</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<a id="L257" name="L257"></a>            <span class="n">mean_val</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">v</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">nums</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">nums</span><span class="p">)</span>
+<a id="L258" name="L258"></a>            <span class="n">out</span><span class="p">[</span><span class="n">tpl</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+<a id="L259" name="L259"></a>                <span class="s2">&quot;count&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">nums</span><span class="p">),</span>
+<a id="L260" name="L260"></a>                <span class="s2">&quot;min&quot;</span><span class="p">:</span> <span class="n">min_item</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+<a id="L261" name="L261"></a>                <span class="s2">&quot;max&quot;</span><span class="p">:</span> <span class="n">max_item</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+<a id="L262" name="L262"></a>                <span class="s2">&quot;mean&quot;</span><span class="p">:</span> <span class="n">mean_val</span><span class="p">,</span>
+<a id="L263" name="L263"></a>                <span class="s2">&quot;argmin&quot;</span><span class="p">:</span> <span class="n">min_item</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+<a id="L264" name="L264"></a>                <span class="s2">&quot;argmax&quot;</span><span class="p">:</span> <span class="n">max_item</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+<a id="L265" name="L265"></a>            <span class="p">}</span>
+<a id="L266" name="L266"></a>        <span class="k">else</span><span class="p">:</span>
+<a id="L267" name="L267"></a>            <span class="n">out</span><span class="p">[</span><span class="n">tpl</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;count&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">),</span> <span class="s2">&quot;sample&quot;</span><span class="p">:</span> <span class="n">entries</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">2</span><span class="p">]}</span>
+<a id="L268" name="L268"></a>    <span class="k">return</span> <span class="n">out</span>
+<a id="L269" name="L269"></a>
+<a id="L270" name="L270"></a>
+<a id="L271" name="L271"></a><span class="k">def</span><span class="w"> </span><span class="nf">_match_key_filter</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L272" name="L272"></a>    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">ch</span> <span class="ow">in</span> <span class="n">pattern</span> <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="s2">&quot;*?[&quot;</span><span class="p">):</span>
+<a id="L273" name="L273"></a>        <span class="k">return</span> <span class="n">fnmatch</span><span class="o">.</span><span class="n">fnmatch</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">pattern</span><span class="p">)</span>
+<a id="L274" name="L274"></a>    <span class="k">return</span> <span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">pattern</span><span class="p">)</span>
+<a id="L275" name="L275"></a>
+<a id="L276" name="L276"></a>
+<a id="L277" name="L277"></a><span class="k">def</span><span class="w"> </span><span class="nf">collapse_summary_view</span><span class="p">(</span>
+<a id="L278" name="L278"></a>    <span class="n">summary</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<a id="L279" name="L279"></a>    <span class="o">*</span><span class="p">,</span>
+<a id="L280" name="L280"></a>    <span class="n">prefix</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L281" name="L281"></a>    <span class="n">metric</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L282" name="L282"></a>    <span class="n">collapse</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<a id="L283" name="L283"></a>    <span class="n">max_keys</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
+<a id="L284" name="L284"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<a id="L285" name="L285"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Produce a compact, navigable view of a large task summary (live Control or RunDB).</span>
+<a id="L286" name="L286"></a>
+<a id="L287" name="L287"></a><span class="sd">    Supports:</span>
+<a id="L288" name="L288"></a><span class="sd">      - `prefix`: prefix or glob filter (e.g. &#39;weights/all/*&#39; or &#39;weights/encoder/blocks/layers/3/*&#39;)</span>
+<a id="L289" name="L289"></a><span class="sd">      - `metric`: suffix/stat filter (e.g. &#39;condition_number&#39;, &#39;spectral_norm&#39;, &#39;rms&#39;)</span>
+<a id="L290" name="L290"></a><span class="sd">      - `collapse`: collapse per-layer indices via `collapse_metrics` (default True)</span>
+<a id="L291" name="L291"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="L292" name="L292"></a>    <span class="n">filtered</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+<a id="L293" name="L293"></a>    <span class="k">if</span> <span class="n">prefix</span><span class="p">:</span>
+<a id="L294" name="L294"></a>        <span class="n">filtered</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">filtered</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">_match_key_filter</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">),</span> <span class="n">prefix</span><span class="p">)}</span>
+<a id="L295" name="L295"></a>    <span class="k">if</span> <span class="n">metric</span><span class="p">:</span>
+<a id="L296" name="L296"></a>        <span class="n">m_low</span> <span class="o">=</span> <span class="n">metric</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<a id="L297" name="L297"></a>        <span class="n">filtered</span> <span class="o">=</span> <span class="p">{</span>
+<a id="L298" name="L298"></a>            <span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">filtered</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+<a id="L299" name="L299"></a>            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;/</span><span class="si">{</span><span class="n">m_low</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="n">m_low</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">m_low</span>
+<a id="L300" name="L300"></a>        <span class="p">}</span>
+<a id="L301" name="L301"></a>
+<a id="L302" name="L302"></a>    <span class="n">total_raw</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">filtered</span><span class="p">)</span>
+<a id="L303" name="L303"></a>    <span class="n">view</span> <span class="o">=</span> <span class="n">collapse_metrics</span><span class="p">(</span><span class="n">filtered</span><span class="p">)</span> <span class="k">if</span> <span class="n">collapse</span> <span class="k">else</span> <span class="n">filtered</span>
+<a id="L304" name="L304"></a>
+<a id="L305" name="L305"></a>    <span class="k">if</span> <span class="n">max_keys</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">view</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">max_keys</span><span class="p">:</span>
+<a id="L306" name="L306"></a>        <span class="k">return</span> <span class="p">{</span>
+<a id="L307" name="L307"></a>            <span class="s2">&quot;total_keys&quot;</span><span class="p">:</span> <span class="n">total_raw</span><span class="p">,</span>
+<a id="L308" name="L308"></a>            <span class="s2">&quot;shown_keys&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">view</span><span class="p">),</span>
+<a id="L309" name="L309"></a>            <span class="s2">&quot;collapsed&quot;</span><span class="p">:</span> <span class="n">collapse</span><span class="p">,</span>
+<a id="L310" name="L310"></a>            <span class="s2">&quot;truncated&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+<a id="L311" name="L311"></a>            <span class="s2">&quot;summary&quot;</span><span class="p">:</span> <span class="n">view</span><span class="p">,</span>
+<a id="L312" name="L312"></a>        <span class="p">}</span>
+<a id="L313" name="L313"></a>
+<a id="L314" name="L314"></a>    <span class="c1"># Prioritize aggregate/header keys (model/*, weights/all/*, family/layer aggregates) first,</span>
+<a id="L315" name="L315"></a>    <span class="c1"># then a sorted sample of remaining keys, plus prefix &amp; metric-name indexes for drill-down.</span>
+<a id="L316" name="L316"></a>    <span class="n">prefixes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="L317" name="L317"></a>    <span class="n">metrics_seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="L318" name="L318"></a>    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">filtered</span><span class="p">:</span>
+<a id="L319" name="L319"></a>        <span class="n">s</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+<a id="L320" name="L320"></a>        <span class="n">head</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+<a id="L321" name="L321"></a>        <span class="n">prefixes</span><span class="p">[</span><span class="n">head</span><span class="p">]</span> <span class="o">=</span> <span class="n">prefixes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">head</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+<a id="L322" name="L322"></a>        <span class="n">tail</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<a id="L323" name="L323"></a>        <span class="n">metrics_seen</span><span class="p">[</span><span class="n">tail</span><span class="p">]</span> <span class="o">=</span> <span class="n">metrics_seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">tail</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+<a id="L324" name="L324"></a>
+<a id="L325" name="L325"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_priority</span><span class="p">(</span><span class="n">k</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<a id="L326" name="L326"></a>        <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">&quot;model/&quot;</span><span class="p">,</span> <span class="s2">&quot;project_&quot;</span><span class="p">,</span> <span class="s2">&quot;run_&quot;</span><span class="p">,</span> <span class="s2">&quot;step&quot;</span><span class="p">,</span> <span class="s2">&quot;epoch&quot;</span><span class="p">)):</span>
+<a id="L327" name="L327"></a>            <span class="k">return</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+<a id="L328" name="L328"></a>        <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">&quot;weights/all/&quot;</span><span class="p">,</span> <span class="s2">&quot;activations/all/&quot;</span><span class="p">,</span> <span class="s2">&quot;gradients/all/&quot;</span><span class="p">)):</span>
+<a id="L329" name="L329"></a>            <span class="k">return</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+<a id="L330" name="L330"></a>        <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">3</span><span class="p">:</span>
+<a id="L331" name="L331"></a>            <span class="k">return</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+<a id="L332" name="L332"></a>        <span class="k">return</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+<a id="L333" name="L333"></a>
+<a id="L334" name="L334"></a>    <span class="n">ordered</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">view</span><span class="o">.</span><span class="n">keys</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="n">_priority</span><span class="p">)</span>
+<a id="L335" name="L335"></a>    <span class="n">kept</span> <span class="o">=</span> <span class="n">ordered</span><span class="p">[:</span><span class="n">max_keys</span><span class="p">]</span>
+<a id="L336" name="L336"></a>    <span class="k">return</span> <span class="p">{</span>
+<a id="L337" name="L337"></a>        <span class="s2">&quot;total_keys&quot;</span><span class="p">:</span> <span class="n">total_raw</span><span class="p">,</span>
+<a id="L338" name="L338"></a>        <span class="s2">&quot;collapsed_keys&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">view</span><span class="p">),</span>
+<a id="L339" name="L339"></a>        <span class="s2">&quot;shown_keys&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">),</span>
+<a id="L340" name="L340"></a>        <span class="s2">&quot;collapsed&quot;</span><span class="p">:</span> <span class="n">collapse</span><span class="p">,</span>
+<a id="L341" name="L341"></a>        <span class="s2">&quot;truncated&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+<a id="L342" name="L342"></a>        <span class="s2">&quot;prefixes&quot;</span><span class="p">:</span> <span class="n">prefixes</span><span class="p">,</span>
+<a id="L343" name="L343"></a>        <span class="s2">&quot;available_metrics&quot;</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">metrics_seen</span><span class="o">.</span><span class="n">keys</span><span class="p">())[:</span><span class="mi">40</span><span class="p">],</span>
+<a id="L344" name="L344"></a>        <span class="s2">&quot;hint&quot;</span><span class="p">:</span> <span class="s2">&quot;Narrow with `metric=&#39;condition_number&#39;` (or &#39;rms&#39;, &#39;spectral_norm&#39;, &#39;effective_rank&#39;), `prefix=&#39;weights/all/*&#39;`, or `collapse=false`.&quot;</span><span class="p">,</span>
+<a id="L345" name="L345"></a>        <span class="s2">&quot;summary&quot;</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">view</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">},</span>
+<a id="L346" name="L346"></a>    <span class="p">}</span>
+</code></pre></div></td></tr></table></div>
+</div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

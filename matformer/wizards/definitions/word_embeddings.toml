@@ -1,0 +1,175 @@
+id = "word_embeddings"
+title = "Extract contextual word embeddings"
+description = "Pool in-context token spans from a corpus using column annotations or a target word list, and save vectors to a store."
+category = "Interpretability"
+order = 35
+includes = ["_fragments/presets.toml"]
+
+[[steps]]
+id = "model"
+title = "Model"
+description = "Select the model or checkpoint used to encode the corpus."
+[[steps.fields]]
+name = "model"
+kind = "path"
+label = "Checkpoint or model"
+default = ""
+prefill = "model"
+doc = "Matformer .ckpt, local folder, or hf://org/model. Empty uses loaded model or config."
+[[steps.fields]]
+name = "device"
+kind = "choice"
+label = "Accelerator"
+default = "auto"
+options = ["auto", "cuda", "cpu"]
+[[steps.fields]]
+name = "name"
+kind = "text"
+label = "Job name"
+default = "word-embeddings"
+advanced = true
+
+[[steps]]
+id = "corpus"
+title = "Corpus"
+description = "Dataset containing texts and optional span or lemma columns."
+include_fields = ["_fragments/data_source.toml"]
+preset = "word_embeddings_data"
+sections = ["data"]
+variant_by = { data = { field = "data_kind", map = { lazy = "lazy", mdat = "mdat", generative = "generative" } } }
+
+[[steps]]
+id = "pooling"
+title = "Targets and vector store"
+description = "Choose how to locate target spans in context and where to store the resulting embeddings."
+include_fields = [
+  { path = "_fragments/store_fields.toml", prefix = "vector_", defaults = { file = "$STORE_ASSETS/word_embeddings.lmdb", databank = "vectors" }, labels = { file = "Vector store", backend = "Vector backend", databank = "Vector databank" }, docs = { file = "LMDB or DuckDB store where contextual word embeddings are saved." }, advanced = ["backend", "databank"] },
+]
+[[steps.fields]]
+name = "extraction_mode"
+kind = "radio"
+label = "Target selection"
+default = "columns"
+position = "before"
+options = [
+  { value = "columns", label = "Column spans (in-context pooling)", doc = "Pool spans named by a pooling column and optionally group by a lemma column." },
+  { value = "dictionary", label = "Target word list", doc = "Find occurrences of listed words in the corpus and pool their tokens." },
+]
+[[steps.fields]]
+name = "pooling_column"
+kind = "choice"
+label = "Pooling column"
+default = "pooling"
+editable = true
+position = "before"
+when = { field = "extraction_mode", is = "columns" }
+required_when = { field = "extraction_mode", is = "columns" }
+lookup = { rpc = "wizard.dataset_columns", args = { path = "data.data_root", data_type = "data_kind" }, label = "Load columns" }
+doc = "Column naming the in-context word or phrase to pool in each row."
+[[steps.fields]]
+name = "lemma_column"
+kind = "choice"
+label = "Lemma / group column (optional)"
+default = ""
+editable = true
+position = "before"
+when = { field = "extraction_mode", is = "columns" }
+lookup = { rpc = "wizard.dataset_columns", args = { path = "data.data_root", data_type = "data_kind" }, label = "Load columns" }
+doc = "Optional grouping column (for example lemma or sense label)."
+[[steps.fields]]
+name = "target_words"
+kind = "textarea"
+label = "Target words (one per line or comma-separated)"
+default = ""
+rows = 5
+position = "before"
+when = { field = "extraction_mode", is = "dictionary" }
+required_when = { field = "extraction_mode", is = "dictionary" }
+doc = "Words to locate in context across the corpus."
+[[steps.fields]]
+name = "addresses"
+kind = "choice"
+label = "Sockets"
+source = "model.sockets"
+editable = true
+default = "*layer_output"
+required = true
+position = "before"
+doc = "Socket address or glob pattern to extract representations from."
+[[steps.fields]]
+name = "pool"
+kind = "choice"
+label = "Sub-token pooling"
+default = "mean"
+options = ["mean", "first", "last", "max"]
+advanced = true
+doc = "Reduction across sub-tokens belonging to each matched word span."
+[[steps.fields]]
+name = "case_sensitive"
+kind = "bool"
+label = "Case-sensitive span match"
+default = false
+advanced = true
+[[steps.fields]]
+name = "normalize"
+kind = "bool"
+label = "Normalize vectors to unit norm"
+default = true
+advanced = true
+[[steps.fields]]
+name = "limit"
+kind = "int"
+label = "Sample limit"
+default = ""
+optional = true
+advanced = true
+doc = "Leave empty to process the entire corpus."
+
+# -- Full YAML assembly --
+[[config_rules]]
+when = { field = "data.0", exists = true }
+set = { "data.0.keep_metadata" = true }
+
+[[config_rules]]
+when = { field = "data.0.type", in = ["lazy", "generative"] }
+set = { "data.0.keep_original_text" = true }
+
+[[config_rules]]
+set = { task = [{ type = "forward", name = "forward", ref_data = "train" }], plugin = [{ type = "activation_cache", name = "collect_cache", targets = "${addresses | list}", move_to_cpu = false }] }
+
+[action]
+kind = "word_embeddings"
+name = "${name}"
+model = "${model}"
+device = "${device}"
+extraction_mode = "${extraction_mode}"
+pooling_column = "${pooling_column}"
+lemma_column = "${lemma_column}"
+target_words = "${target_words}"
+addresses = "${addresses}"
+vector_file = "${vector_file}"
+vector_backend = "${vector_backend}"
+vector_databank = "${vector_databank}"
+pool = "${pool}"
+case_sensitive = "${case_sensitive}"
+normalize = "${normalize}"
+limit = "${limit | positive}"
+
+[plan]
+yaml = true
+name = "${name ?? 'word-embeddings'}"
+lines = [
+  "Action: extract contextual word embeddings",
+  "Model: ${model ?? '(loaded / config)'}",
+  "Sockets: ${addresses ?? '(none)'}",
+  { when = { all = [{ field = "extraction_mode", is = "columns" }, { field = "lemma_column", truthy = true }] }, text = "Columns: pooling=${pooling_column ?? '(not set)'}, lemma=${lemma_column}" },
+  { when = { all = [{ field = "extraction_mode", is = "columns" }, { not = { field = "lemma_column", truthy = true } }] }, text = "Columns: pooling=${pooling_column ?? '(not set)'}" },
+  { when = { field = "extraction_mode", is = "dictionary" }, text = "Words: ${target_words | list | len} target(s)" },
+  "Vector store: ${vector_backend ?? 'lmdb'} -> ${vector_file ?? '(not set)'} [${vector_databank ?? 'vectors'}]",
+]
+
+[presets.word_embeddings_data]
+extends = "data_base"
+[presets.word_embeddings_data.values]
+"data.keep_metadata" = true
+"data.keep_original_text" = true

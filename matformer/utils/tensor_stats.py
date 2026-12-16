@@ -1,18 +1,3 @@
-"""Tensor statistics shared by weight inspection, activation analysis and module diagnostics.
-
-One function, :func:`compute_tensor_stats`, is the single definition of "what a tensor looks
-like": distribution, sparsity, per-vector geometry and (for matrices) spectrum. Every caller --
-``TensorDC.stats``, ``ParameterEditor.stats`` and the analysis tasks -- goes through it, so a
-statistic added here appears everywhere at once.
-
-The function is deliberately cheap by default: it never touches the autograd graph, it converts
-to float32 on the fly, and it only runs an SVD when ``spectral`` allows it (activations and
-gradients usually do not need one).
-
-:class:`RunningStats` combines the per-batch dictionaries into a dataset-level summary without
-keeping the batches around.
-"""
-
 from __future__ import annotations
 
 import math
@@ -20,8 +5,10 @@ from collections import OrderedDict
 
 import torch
 
-_DEFAULT_SPECTRAL_ELEMENTS = 4_000_000
-_QUANTILE_SAMPLE = 1_000_000
+from matformer.utils.env_variables import (
+    QUANTILE_SAMPLE_SIZE as _QUANTILE_SAMPLE,
+    SPECTRAL_MAX_ELEMENTS as _DEFAULT_SPECTRAL_ELEMENTS,
+)
 
 
 def _scalar(value):
@@ -33,16 +20,40 @@ def _scalar(value):
         return None
 
 
+_TORCH_QUANTILE_MAX = 16_000_000
+
+
+def safe_quantile(t: torch.Tensor, q, *, max_samples: int | None = None) -> torch.Tensor:
+    flat = t.reshape(-1)
+    if flat.numel() == 0:
+        raise ValueError("safe_quantile received an empty tensor")
+    limit = min(max(1, int(max_samples if max_samples is not None else _QUANTILE_SAMPLE)),
+                _TORCH_QUANTILE_MAX)
+    if flat.numel() > limit:
+        step = math.ceil(flat.numel() / limit)
+        last_dim = int(t.shape[-1]) if t.ndim >= 2 else 1
+        if last_dim > 1:
+            candidate = step
+            while candidate < flat.numel() and math.gcd(candidate, last_dim) > 1 and (candidate - step) < 32:
+                candidate += 1
+            if math.gcd(candidate, last_dim) == 1:
+                step = candidate
+        flat = flat[::step]
+    flat = flat.float()
+    if isinstance(q, (int, float)):
+        return torch.quantile(flat, float(q))
+    if torch.is_tensor(q):
+        q_tensor = q.to(device=flat.device, dtype=flat.dtype)
+    else:
+        q_tensor = torch.tensor(list(q), device=flat.device, dtype=flat.dtype)
+    return torch.quantile(flat, q_tensor)
+
+
 def _quantiles(values: torch.Tensor, probabilities=(0.5, 0.9, 0.99)) -> dict:
-    """Quantiles of a (possibly large) 1-D tensor, sampled when it is too big for ``torch.quantile``."""
     if values.numel() == 0:
         return {name: None for name in probabilities}
-    flat = values.flatten()
-    if flat.numel() > _QUANTILE_SAMPLE:
-        step = math.ceil(flat.numel() / _QUANTILE_SAMPLE)
-        flat = flat[::step]
     try:
-        found = torch.quantile(flat.float(), torch.tensor(probabilities, device=flat.device))
+        found = safe_quantile(values, probabilities)
         return {name: float(value) for name, value in zip(probabilities, found)}
     except (RuntimeError, ValueError):
         return {name: None for name in probabilities}

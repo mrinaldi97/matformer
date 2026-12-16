@@ -4,19 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{title}}</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="{{root}}assets/style.css">
+<link rel="stylesheet" href="{{root}}assets/themes.css">
 <link rel="stylesheet" href="{{root}}assets/pygments.css">
 </head>
 <body class="{{body_class}}">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="{{root}}index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav">{{nav}}</nav>
+  <div class="header-inner">
+    <a class="brand" href="{{root}}index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary">{{nav}}</nav>
+    <div class="header-utils">{{utilities}}</div>
   </div>
 </header>
 <div class="layout">
   <aside class="sidebar" id="sidebar">{{sidebar}}</aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs">{{breadcrumbs}}</nav>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">{{breadcrumbs}}</nav>
+    {{sync_warning}}
     {{sources}}
+    {{tutorial}}

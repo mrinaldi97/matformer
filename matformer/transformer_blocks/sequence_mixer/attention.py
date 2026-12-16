@@ -1,9 +1,7 @@
 """
-File: matformer/transformer_blocks/attention.py
+File: matformer/transformer_blocks/sequence_mixer/attention.py
 """
 
-#TODO2: Move all the interpretability related stuff (forward, view over weights...) to a different file, registered as a different implementation of "attention" respecting the registry's constraint "is_interpretable": True, while this becomes is_interpretable:False
-#TODO2: Add, wherever is relevant, the new Socket/Stream system, to allow for the insertion of plugins and inspection (particularly useful for the interpretability branch, but useful even if more limited, also in the normal branch)
 #Torch
 import torch
 import torch.nn as nn
@@ -15,12 +13,9 @@ from matformer.dataclasses.matformer_config import MatformerConfig
 from matformer.utils.matformer_cache import ensure_cache, CachedStuff
 from matformer.matformer_registry import registry
 #Other
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from warnings import warn
 from typing import Optional, Literal, Union, List, Dict, Any
-import einops
-
-from dataclasses import dataclass, field
 @registry.register_dataclass("sequence_mixer", "attention", default=True)
 @dataclass
 class AttentionConfig(MatformerConfig):
@@ -49,6 +44,7 @@ class AttentionConfig(MatformerConfig):
     qkv_clamp: Optional[float] = None  # clamp q/k/v projections to +-qkv_clamp (HF clip_qkv, OLMo-1)
     num_attention_heads: Optional[int] = None
     num_key_value_heads: Optional[int] = None
+    separate_qkv: bool = False
     interpretability_friendly: Optional[bool] = False
     hooks: Dict[str, Union[str, Dict[str, Any]]] = field(default_factory=dict)
     # ROPE STUFF
@@ -64,7 +60,7 @@ class AttentionConfig(MatformerConfig):
     rope_scaling_attention_factor: Optional[float] = None
     partial_rotary_factor: Optional[float] = 1.0
 
-@registry.register("sequence_mixer", "attention", "default")  
+@registry.register("sequence_mixer", "attention", "default", priority=10, constraints={"is_interpretable": False})
 class MultiHeadAttention(MatformerModule):
     # Stable parameter names
     packed_proj: "param_name:qkv_proj"      # Packed Q+K+V projection (when applicable)
@@ -73,7 +69,6 @@ class MultiHeadAttention(MatformerModule):
     v_proj: "param_name:v_proj"             # Separate value projection (cross-attention)
     out_proj: "param_name:o_proj"           # Output projection
     attn_kernel: "param_name:attn_kernel"   # Attention implementation kernel
-    available_sockets = ['q', 'k', 'v', 'attn_scores', 'attn_pattern', 'z', 'attn_out', 'gate'] #Warning: hooks are available only in the Mechanistic Interpretability branch
 
     def __init__(
         self,
@@ -94,6 +89,10 @@ class MultiHeadAttention(MatformerModule):
         # Assertions
 
 
+        assert self.config.num_attention_heads is not None, (
+            "num_attention_heads is required for attention: set model.num_attention_heads "
+            "or default_layer.sequence_mixer_config.num_attention_heads"
+        )
         if self.config.num_key_value_heads is None:
             self.config.num_key_value_heads = self.config.num_attention_heads  # default: MHA
         assert self.config.num_attention_heads % self.config.num_key_value_heads == 0, "nheads must be divisible by num_key_value_heads"
@@ -109,7 +108,7 @@ class MultiHeadAttention(MatformerModule):
             warn("Cache not provided to MultiHeadAttention, initializing new cache. Consider passing cache for efficiency.")
             cache = CachedStuff()
         self.cache = cache
-        self.force_separed_qkv = self.config.q_norm or self.config.k_norm  # QK-Norm needs unpacked Q/K, so skip the fused qkv_proj path
+        self.force_separed_qkv = bool(self.config.separate_qkv or self.config.q_norm or self.config.k_norm)  # Unpacked Q/K/V when requested or needed by QK-Norm
         self.n_groups = self.config.num_attention_heads // self.config.num_key_value_heads  #1 for MHA, >1 for GQA
         self.is_causal = is_causal
         self.qkv_samedim = self.config.q_dim == self.config.k_dim and self.config.q_dim == self.config.v_dim
@@ -133,48 +132,8 @@ class MultiHeadAttention(MatformerModule):
         self.gate_proj = registry.create('linear','linear',in_features=self.config.q_dim,out_features=self.q_inner_dim,bias=False) if self.config.gated_attention else None
 
 
-        if self.config.interpretability_friendly:
-            try:
-                import einops
-            except ImportError:
-                print("Einops is required to do Mechanistic Interpretability!")
-            self._init_hooks(self.config.hooks)
-        # RoPE initialization
-        if 'rope' in self.config.positional_encoding:
-            #self.rotary_embedding = self.cache.get_rotary_emb(self.head_dim)
-            self.rotary_embedding = registry.create('positional_encoding','rope',
-                                                    interleaved=self.config.rope_interleaved)
-            self.rotary_embedding_meta=self.rotary_embedding._matformer_metadata
-        if not self.config.interpretability_friendly:
-            # Initialize fast attention kernel
-            kernel_kwargs = dict(
-                nheads=self.config.num_attention_heads,
-                head_dim=self.head_dim,
-                num_key_value_heads=self.config.num_key_value_heads,
-                sliding_window=self.config.sliding_window_size,
-                positional_encoding=self.config.positional_encoding,
-                attn_logit_softcap=self.config.attn_logit_softcap,
-                cache=cache,
-                device=device,
-                layer_idx=self.layer_idx,
-            )
-            kernel_constraints = {'softcap': self.config.attn_logit_softcap is not None} # Kernels unable to softcap (flash) are not candidates
-            if is_hybrid: #Initialize two kernels
-                self.attn_kernel_causal= registry.create('attention', 'normal', is_causal=True,
-                                                         constraints=kernel_constraints, **kernel_kwargs)
-                self.attn_kernel_noncausal= registry.create('attention', 'normal', is_causal=False,
-                                                            constraints=kernel_constraints, **kernel_kwargs)
-                self.causal_kernel_meta=self.attn_kernel_causal._matformer_metadata
-                self.noncausal_kernel_meta=self.attn_kernel_noncausal._matformer_metadata
-                cache.register_kv_layer(self.layer_idx, self.config.num_key_value_heads,
-                                        self.head_dim, *(self.causal_kernel_meta, self.noncausal_kernel_meta))
-            else: #Normal branch
-                self.attn_kernel = registry.create('attention', 'normal', is_causal=is_causal,
-                                                   constraints=kernel_constraints, **kernel_kwargs)
-                # Get kernel metadata
-                self.kernel_meta = self.attn_kernel._matformer_metadata
-                cache.register_kv_layer(self.layer_idx, self.config.num_key_value_heads,
-                                        self.head_dim, self.kernel_meta)
+        self._init_kernels(device)
+        self._init_sockets()
 
         if not self.force_separed_qkv and (not self.config.is_cross_attention or self.qkv_samedim) and self.n_groups == 1: # Packed qkv projection for efficiency
             self.packed_proj=registry.create('linear','linear',in_features=self.config.q_dim, out_features=3*self.q_inner_dim,bias=self.config.qkv_bias)
@@ -184,6 +143,47 @@ class MultiHeadAttention(MatformerModule):
             self.v_proj=registry.create('linear','linear',in_features=self.config.v_dim, out_features=self.head_dim * self.config.num_key_value_heads,bias=self.config.qkv_bias)
 
         self.out_proj = registry.create('linear','linear', in_features=self.q_inner_dim, out_features=self.config.q_dim, bias=self.config.attn_output_bias)
+
+    def _init_sockets(self):
+        self.init_sockets()
+        for name in ("z", "gate", "attn_out"):
+            self.add_socket(name)
+
+    def _init_kernels(self, device):
+        # RoPE initialization
+        if 'rope' in self.config.positional_encoding:
+            self.rotary_embedding = registry.create('positional_encoding', 'rope',
+                                                    interleaved=self.config.rope_interleaved,
+                                                    device=device)
+            self.rotary_embedding_meta = self.rotary_embedding._matformer_metadata
+        # Initialize fast attention kernel
+        kernel_kwargs = dict(
+            nheads=self.config.num_attention_heads,
+            head_dim=self.head_dim,
+            num_key_value_heads=self.config.num_key_value_heads,
+            sliding_window=self.config.sliding_window_size,
+            positional_encoding=self.config.positional_encoding,
+            attn_logit_softcap=self.config.attn_logit_softcap,
+            cache=self.cache,
+            device=device,
+            layer_idx=self.layer_idx,
+        )
+        kernel_constraints = {'softcap': self.config.attn_logit_softcap is not None} # Kernels unable to softcap (flash) are not candidates
+        if self.is_hybrid: # Initialize two kernels
+            self.attn_kernel_causal = registry.create('attention', 'normal', is_causal=True,
+                                                      constraints=kernel_constraints, **kernel_kwargs)
+            self.attn_kernel_noncausal = registry.create('attention', 'normal', is_causal=False,
+                                                         constraints=kernel_constraints, **kernel_kwargs)
+            self.causal_kernel_meta = self.attn_kernel_causal._matformer_metadata
+            self.noncausal_kernel_meta = self.attn_kernel_noncausal._matformer_metadata
+            self.cache.register_kv_layer(self.layer_idx, self.config.num_key_value_heads,
+                                         self.head_dim, *(self.causal_kernel_meta, self.noncausal_kernel_meta))
+        else: # Normal branch
+            self.attn_kernel = registry.create('attention', 'normal', is_causal=self.is_causal,
+                                               constraints=kernel_constraints, **kernel_kwargs)
+            self.kernel_meta = self.attn_kernel._matformer_metadata
+            self.cache.register_kv_layer(self.layer_idx, self.config.num_key_value_heads,
+                                         self.head_dim, self.kernel_meta)
 
     def _qk_norm(self, q, k):
         """q, k: raw tensors shaped (..., H, D). Applies whichever of q_norm/k_norm is configured."""
@@ -318,171 +318,26 @@ class MultiHeadAttention(MatformerModule):
         print(f"Current: {current} Wanted: {wanted}")
         raise Exception
 
-    """
-    The properties defined below serves for Mechanistic Interpretability purposes: they provide
-    diverse views over the weight that facilitates MI. Can be ignored for a training model or in general
-    if MI is not at stake. The MI part can be recognized by the suffix "_MI"
-    """
-    @property
-    def W_Q_MI(self):
-        if hasattr(self, 'packed_proj'):
-            return self.packed_proj.inner.weight.view(3, self.config.num_attention_heads, self.head_dim, -1)[0].transpose(-1, -2)
-        return self.q_proj.inner.weight.view(self.config.num_attention_heads, self.head_dim, -1).transpose(-1, -2)
-
-    @property
-    def W_K_MI(self):
-        if hasattr(self, 'packed_proj'):
-            return self.packed_proj.inner.weight.view(3, self.config.num_attention_heads, self.head_dim, -1)[1].transpose(-1, -2)
-        return self.k_proj.inner.weight.view(self.config.num_key_value_heads, self.head_dim, -1).transpose(-1, -2)
-
-    @property
-    def W_V_MI(self):
-        if hasattr(self, 'packed_proj'):
-            return self.packed_proj.inner.weight.view(3, self.config.num_attention_heads, self.head_dim, -1)[2].transpose(-1, -2)
-        return self.v_proj.inner.weight.view(self.config.num_key_value_heads, self.head_dim, -1).transpose(-1, -2)
-
-    @property
-    def W_O_MI(self):
-        return self.out_proj.inner.weight.view(-1, self.config.num_attention_heads, self.head_dim).permute(1, 2, 0)
-    @property
-    def B_Q_MI(self):
-        if not self.config.qkv_bias: return 0
-        if hasattr(self, 'packed_proj'):
-            return self.packed_proj.inner.bias.view(3, self.config.num_attention_heads, self.head_dim)[0]
-        return self.q_proj.inner.bias.view(self.config.num_attention_heads, self.head_dim)
-
-    @property
-    def B_K_MI(self):
-        if not self.config.qkv_bias: return 0
-        if hasattr(self, 'packed_proj'):
-            return self.packed_proj.inner.bias.view(3, self.config.num_attention_heads, self.head_dim)[1]
-        return self.k_proj.inner.bias.view(self.config.num_key_value_heads, self.head_dim)
-
-    @property
-    def B_V_MI(self):
-        if not self.config.qkv_bias: return 0
-        if hasattr(self, 'packed_proj'):
-            return self.packed_proj.inner.bias.view(3, self.config.num_attention_heads, self.head_dim)[2]
-        return self.v_proj.inner.bias.view(self.config.num_key_value_heads, self.head_dim)
-
-    @property
-    def B_O_MI(self):
-        if not self.config.attn_output_bias: return 0
-        return self.out_proj.bias  # shape: [d_model]
-
     def forward(self, query_input, original_x=None, key_input=None, value_input=None, document_mask=None, is_causal=None, interpretability=False):
         if is_causal is None:
-            is_causal=self.is_causal
-        # 1. Extract max seq len and cu_seqlens (if appliable), convert to Normal Tensor in case a pytorch tensor is passed.
-        cu_seqlens=None
+            is_causal = self.is_causal
+        # 1. Extract max seq len and cu_seqlens (if applicable)
+        cu_seqlens = None
         if isinstance(query_input, UnpaddedTensor):
             max_seq_len = query_input.max_seq_len # This variable can be used, for example, to get the correct RoPe cos and sin from cache, but in general is useful
-            cu_seqlens=query_input.cu_seqlens_device() # Used for unpadding
+            cu_seqlens = query_input.cu_seqlens_device() # Used for unpadding
         elif isinstance(query_input, PaddedTensor):
             max_seq_len = query_input.shape[1]
-        else: #normal tensor
-            shape=query_input.shape
-            if len(shape)==2:
-                max_seq_len = query_input.shape[0]
-            else:
-                max_seq_len=query_input.shape[1]
+        else: # normal tensor
+            shape = query_input.shape
+            max_seq_len = query_input.shape[0] if len(shape) == 2 else query_input.shape[1]
 
         if key_input is None:
             key_input = query_input
         if value_input is None:
             value_input = query_input
-
-        if self.config.interpretability_friendly or interpretability:
-            return self.interpretability_friendly_forward(query_input,original_x,key_input,value_input,document_mask,cu_seqlens,max_seq_len, is_causal)
-        else:
-            return self.normal_forward(query_input,original_x,key_input,value_input,document_mask,cu_seqlens,max_seq_len, is_causal)
-    def interpretability_friendly_forward(self, query_input, original_x=None, key_input=None, value_input=None, document_mask=None, cu_seqlens=None, max_seq_len=None, is_causal=False):
-            """
-            A modified forward that is optimal for working on mechanistic interpretability.
-            """
-            # 1. For now, the MI version works only with PaddedTensors
-            assert isinstance(query_input, TensorDC)
-            wasUnpadded = True if isinstance(query_input, UnpaddedTensor) else False
-            q_pad, k_pad, v_pad = query_input.pad(), key_input.pad(), value_input.pad()
-            q, k, v = q_pad.tensor, k_pad.tensor, v_pad.tensor
-            padding_mask = k_pad.padding_mask
-
-            # 2. Query, key and value vectors using the MI-friendly  weights
-            q = einops.einsum(q, self.W_Q_MI, "batch position d_model, n_heads d_model d_head -> batch position n_heads d_head") + self.B_Q_MI
-            k = einops.einsum(k, self.W_K_MI, "batch position d_model, kv_heads d_model d_head -> batch position kv_heads d_head") + self.B_K_MI
-            v = einops.einsum(v, self.W_V_MI, "batch position d_model, kv_heads d_model d_head -> batch position kv_heads d_head") + self.B_V_MI
-            q, k, v = self._run_socket('q', q), self._run_socket('k', k), self._run_socket('v', v)
-            q, k = self._qk_norm(q, k)
-            if 'rope' in self.config.positional_encoding:
-                #cos, sin = self.cache.get_rotary_cos_sin(q.shape[1], self.head_dim, q.device, q.dtype)
-                cos, sin = self.cache.get_rotary_cos_sin(
-                    max_seq_len, self.head_dim, query_input.device, query_input.dtype,
-                    theta=self.config.rope_theta,  # if not already threaded through, add this too
-                    partial_rotary_factor=self.config.partial_rotary_factor,
-                    scaling_type=self.config.rope_scaling_type,
-                    scaling_factor=self.config.rope_scaling_factor,
-                    original_max_position_embeddings=self.config.rope_scaling_original_max_position_embeddings,
-                    low_freq_factor=self.config.rope_scaling_low_freq_factor,
-                    high_freq_factor=self.config.rope_scaling_high_freq_factor,
-                    beta_fast=self.config.rope_scaling_beta_fast,
-                    beta_slow=self.config.rope_scaling_beta_slow,
-                    attention_factor=self.config.rope_scaling_attention_factor,
-                )
-                cos, sin = cos[None, :, None, :], sin[None, :, None, :]
-                if self.config.rope_interleaved:
-                    rotate = lambda x: torch.stack([-x[..., 1::2], x[..., 0::2]], dim=-1).flatten(-2)
-                else:
-                    rotate = lambda x: torch.cat([-x[..., x.shape[-1]//2:], x[..., :x.shape[-1]//2]], dim=-1)
-                q, k = q * cos + rotate(q) * sin, k * cos + rotate(k) * sin
-            if self.n_groups > 1: # Expanding GQA to MHA
-                k = k.repeat_interleave(self.n_groups, dim=2)
-                v = v.repeat_interleave(self.n_groups, dim=2)
-            # 3. Computation of attention scores
-            attn_scores = einops.einsum(q, k, "batch posQ n_heads d_head, batch posK n_heads d_head -> batch n_heads posQ posK")
-            attn_scores = (attn_scores / self.head_dim**0.5) # Standard sqrt(d) scaling
-            if self.config.attn_logit_softcap:
-                attn_scores = self.config.attn_logit_softcap * torch.tanh(
-                    attn_scores / self.config.attn_logit_softcap)
-            if 'alibi' in self.config.positional_encoding:
-                attn_scores = attn_scores + self.cache.get_alibi_bias(q.shape[1], k.shape[1], self.config.num_attention_heads, q.device, q.dtype)
-            # Padding / causal / sliding-window / document masking (mirrors SDPAKernel._build_attention_mask)
-            if padding_mask is not None or is_causal or self.config.sliding_window_size is not None or document_mask is not None:
-                L, S = q.shape[1], k.shape[1]
-                mask_bool = torch.ones(q.shape[0], L, S, dtype=torch.bool, device=q.device)
-                if padding_mask is not None:
-                    mask_bool &= ~padding_mask.unsqueeze(1)
-                if is_causal or self.config.sliding_window_size is not None:
-                    q_idx, k_idx = torch.arange(L, device=q.device).view(L, 1), torch.arange(S, device=q.device).view(1, S)
-                    if is_causal:
-                        mask_bool &= (q_idx >= k_idx)
-                    if self.config.sliding_window_size is not None:
-                        # HF / flash-attention semantics: attend to |q-k| < window (exclusive)
-                        mask_bool &= (torch.abs(q_idx - k_idx) < self.config.sliding_window_size)
-                if document_mask is not None:
-                    mask_bool &= (document_mask[:, :L, None] == document_mask[:, None, :S])
-                attn_scores = attn_scores.masked_fill(~mask_bool.unsqueeze(1), float('-inf'))
-            attn_scores = self._run_socket('attn_scores', attn_scores)
-
-            # 4. Softmax
-            attn_pattern = attn_scores.softmax(-1)
-            attn_pattern = self._run_socket('attn_pattern', attn_pattern)
-
-            # 5. Weighed sums of values according to attention pattern
-            z = einops.einsum(v, attn_pattern, "batch posK n_heads d_head, batch n_heads posQ posK -> batch posQ n_heads d_head")
-            z = self._run_socket('z', z)
-            z = self._gate(z, q_pad.tensor)
-            z = self._run_socket('gate', z)
-            # 6. Output calculation
-            attn_out = einops.einsum(z, self.W_O_MI, "batch posQ n_heads d_head, n_heads d_head d_model -> batch posQ d_model") + self.B_O_MI
-            attn_out = self._run_socket('attn_out', attn_out)
-
-            # 7. Reinserting into tensorDC
-            attn_out = replace(query_input, tensor=attn_out)
-
-            # (optional) repadding
-            if wasUnpadded:
-                attn_out = attn_out.unpad()
-            return attn_out
+        #@ TODO: Now that the interpretable backend is detached, no longer reason to keep forward and normal_forward separed.
+        return self.normal_forward(query_input, original_x, key_input, value_input, document_mask, cu_seqlens, max_seq_len, is_causal)
     def normal_forward(self, query_input, original_x=None, key_input=None, value_input=None, document_mask=None, cu_seqlens=None,max_seq_len=None, is_causal=False):
         """
         Input Tensors:
@@ -530,14 +385,10 @@ class MultiHeadAttention(MatformerModule):
                 value_input = value_input.pad()
         elif (isinstance(query_input, PaddedTensor) and query_input.padding_mask is not None
               and not kernel_meta.get('supports_padding_mask', False)):
-            # Kernel supports unpadding but, in its padded path, has no way to apply an explicit
-            # padding mask (e.g. flash-attn's padded API): padding must be removed. Kernels that
-            # do mask padding themselves (sdpa) keep the batch padded and skip the round trip.
             auto_unpadded = True
-            # Self-attention: key/value ARE query (same object) -> unpad once, not three times
-            # (each unpad() runs nonzero + cumsum + gathers over the full hidden states)
+            same_kv = key_is_query and value_input is query_input
             query_input = query_input.unpad()
-            if key_input is query_input and value_input is query_input:
+            if same_kv:
                 key_input = value_input = query_input
             else:
                 key_input = key_input.unpad()
@@ -690,9 +541,12 @@ class MultiHeadAttention(MatformerModule):
         kernel_output_order = kernel_meta.get('tensor_order_output', '?SHD')
         attn_output = NormalTensor(tensor=attn_output, tensor_order=kernel_output_order)
         attn_output = self._transpose_for_kernel(attn_output, '?SHD')
+        attn_output = self.sockets["z"](attn_output)
 
         # Post-attention stuff
-        attn_output = self._gate(attn_output.tensor, query_input.tensor)
+        attn_output = self.sockets["gate"](
+            replace(attn_output, tensor=self._gate(attn_output.tensor, query_input.tensor))
+        ).tensor
         attn_output = attn_output.flatten(-2)  # (B, S, H, Hd) -> (B, S, D)
         output_tensor = self.out_proj(NormalTensor(tensor=attn_output)).tensor
 
@@ -707,4 +561,4 @@ class MultiHeadAttention(MatformerModule):
         elif auto_unpadded:
             query_input = query_input.pad()
 
-        return query_input
+        return self.sockets["attn_out"](query_input)

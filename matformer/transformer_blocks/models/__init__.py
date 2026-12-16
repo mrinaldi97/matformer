@@ -6,13 +6,13 @@ from .classification_models import (
 from .language_models import (
     Autoregressive_Model,
     BERTModel,
+    LanguageModel,
     TextDiffusionModel
 )
 from .other_models import (
     EntropyModel,
     TransformerWithCharAutoencoder
 )
-from .full_models import LanguageModel
 
 __all__ = [
     "TransformerWithClassificationHead",

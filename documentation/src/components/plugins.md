@@ -1,5 +1,6 @@
 ---
 title: Plugins
+short_description: How to expand models with new experimental features integrating them in the computational graph or diagnostic/intepretability blocks.
 sources:
   - matformer/plugins/plugin_manager.py
   - matformer/plugins/plugin_classes.py
@@ -7,98 +8,34 @@ sources:
   - matformer/transformer_blocks/models/classification_models.py
 registry_docs: plugin.classification
 category_docs: [plugin]
+tutorial: write-a-plugin
 ---
 # Plugins
 
-A plugin is a module mounted in a socket. It is part of the module tree and the state dict, and it can have trainable parameters.
+Plugins are the easiest way to insert additional components in Matformer models. Plugins are very flexible objects which can take part of the model's computational graph either to modify its behaviour or to record its activity.
+Plugins are defined as "active" when they modify the input by returning a different value (for example, a plugin to do [[registry:plugin.steering | steering]]) or they can be "passive", where they just do something on the input value without changing it (for example, storing it in a database or analyzing it). Active plugins can be trained together with the model, or trained alone by [[training/wrapper#freezing | freezing]] the main backbone. This is useful either for stuff to do with the pre-trained model (probing, training [[registry:plugin.topk_sae | sparse autoencoders]]...) or even to add custom components to models.
 
-Structural components (the MLP, the attention, a norm) are also mounted in sockets. A plugin can be inserted before them, after them, or in place of them.
+In short, a plugin is a module mounted in a [[components/sockets-and-stream#the-socket-object | socket]]. It is part of the module tree and the state dict, and it can have trainable parameters. Structural components (the [[registry_category:mlp | MLP]], the [[registry:sequence_mixer.attention | attention]], a [[registry_category:norm | norm]]) are also mounted in sockets; plugins can be inserted before them, after them, or in place of them.
 
-## Interface
+## The Plugin base class
 
-A plugin subclasses `Plugin`, which is a [[components/matformer-module | MatformerModule]]. Its constructor receives:
+Every plugin inherits from [[file:matformer/plugins/plugin_classes.py:Plugin | Plugin]], which itself inherits from [[components/matformer-module | MatformerModule]]. A plugin is treated as a standard component of the model: it has stable parameter names, supports [[components/matformer-module#parametereditor | ParameterEditor]], and can even expose its own sockets to mount a second plugin inside the first one (for instance, attaching an activation recorder or a probe onto the latent features of a mounted [[interpretability/sae | Sparse Autoencoder]]!).
 
-* `config`: the plugin dataclass, a `PluginConfig` subclass;
-* `model_config`: the model configuration;
-* `cache`: the shared [[components/cache | CachedStuff]].
+Its constructor receives three objects: its typed `config` (a [[file:matformer/plugins/plugin_classes.py:PluginConfig | PluginConfig]] subclass, which is a `MatformerMultiConfig`), the `model_config` of the host architecture (to get attributes such as hidden_size), and the shared [[components/cache | CachedStuff]] object. Through `self.cache`, a plugin can read or write shared state in `cache.storage`, inject auxiliary loss terms into `cache.additional_losses` during training, or report custom numbers in `cache.additional_logs`, without changing the code of the wrapper or the trainer.
 
-Properties available after mounting:
+Once mounted, the manager attaches the plugin to its socket and exposes four properties: `address` (the full dotted address such as `encoder.blocks.layers.3.post_add_mlp`), `layer_idx` (the enclosing layer index, or `None` outside a layer), `index` (its position inside the socket's chain), and `visit` (how many times that socket has run in the current forward pass, useful for looped models). Its `forward(self, x, **kwargs)` receives a [[components/tensors | TensorDC]]: returning `None` keeps the plugin passive, while returning a `TensorDC` replaces the value flowing through the socket.
 
-| Property | Meaning |
-|----------|---------|
-| `address` | the socket address, e.g. `encoder.blocks.layers.3.post_add_mlp` |
-| `visit` | the pass index in the current forward (greater than zero in looped models) |
-| `layer_idx` | the layer index, or `None` outside a layer |
-| `index` | the position in the socket |
+`PluginConfig` provides four base fields shared by every plugin: `targets` (one pattern or a list of patterns selecting where to mount), `only_first` (mount on the first matching socket only), `name` (an optional instance alias), and `path`, to load pre-trained plugins (either via Matformer or through loaders such as sae://)
 
-`forward(x, **kwargs)` returns a new value for an active plugin or `None` for a passive plugin. A passive plugin observes the input and the socket continues with the same value. The socket applies components in order.
+## How PluginManager works
 
-## Socket addresses
+[[file:matformer/plugins/plugin_manager.py:PluginManager | PluginManager]] is mixed into [[components/wrapper | MatformerModelWrapper]] and owns the entire lifecycle of sockets and plugins. At startup, `init_plugins()` builds a sorted address index of every socket, mounts whatever is declared in the `plugin:` section of the configuration, and then mounts any model-intrinsic plugins returned by `model.default_plugins()` (for example, `TransformerWithClassificationHead` mounts its `ClassificationPlugin` on `*.final_norm`).
 
-The addresses depend on the model class. `wrapper.inspect("*")` lists them.
+Everything mounted during `init_plugins()` is tagged as belonging to the `"model"` origin, whereas anything attached later in an interactive session or script has `"runtime"` origin (`plugin_origin` / `temporary_plugins`). That distinction is useful to avoid confounding temporary diagnostic plugins from architectural parts of the model.
 
-For the classification model:
+Target resolution uses `fnmatch` globs (where `*` crosses dots) or substring matching over socket addresses; `wrapper.inspect("*")` shows every socket address and what is currently present in each one.
 
-| Address suffix | Contents |
-|----------------|----------|
-| `lm_head` | language-model head |
-| `encoder` | embedding and transformer |
-| `embed_tokens` | token embedding |
-| `embed_positions` | learnable positions, or empty |
-| `blocks` | the NakedTransformer |
-| `layer_<i>` | block `i` |
-| `final_norm` | final norm |
-| `layers.<i>.pre_attn` | norm before attention |
-| `layers.<i>.self_attn` | attention or sequence mixer |
-| `layers.<i>.post_attn` | norm after attention, inside the branch |
-| `layers.<i>.post_add_attn` | norm after the residual add |
-| `layers.<i>.pre_mlp`, `mlp`, `post_mlp`, `post_add_mlp` | the same for the MLP |
-
-Block flow:
-
-```
-branch: pre_attn -> self_attn -> post_attn      added to the trunk
-trunk:  post_add_attn
-branch: pre_mlp -> mlp -> post_mlp              added to the trunk
-trunk:  post_add_mlp
-```
-
-The `pre_*` and `post_*` sockets exist even when no norm is mounted. A probe on `post_add_mlp` reads the residual stream at the end of a layer.
-
-## Target patterns
-
-A target is an `fnmatch` pattern on the full address. `*` crosses dots.
-
-```python
-"*.final_norm"
-"*.layers.*.post_add_mlp"
-"*.layers.3.*"
-"*.layers.[0-2].pre_attn"
-["*.layers.0.post_attn", "*.layers.5.post_attn"]
-"*"
-```
-
-`attach` raises `ValueError` when a pattern matches no socket.
-
-## Mounting
-
-There are three routes.
-
-### Model defaults
-
-A model class can declare its default plugins:
-
-```python
-class TransformerWithClassificationHead(MatformerModule):
-    def default_plugins(self):
-        return [("*.final_norm", classification_plugin_config(self.config, as_probe=False))]
-```
-
-`PluginManager.init_plugins()` mounts these pairs after the model is built.
-
-### Configuration
-
-A `plugin` section is a multi-entry section. `targets` is a pattern or a list of patterns; `type` selects the plugin; the other fields are the plugin config. `name` is the instance alias.
+A YAML example is the following:
 
 ```yaml
 plugin:
@@ -111,78 +48,43 @@ plugin:
     as_probe: true
 ```
 
-A plugin without `targets` is not mounted automatically. It can be mounted at runtime.
+If `targets` is omitted, the plugin stays unmounted until being attached explicitly. When `path` is set on a plugin entry, `mount_configured()` loads the saved artifact through [[loading/checkpoint-holder | CheckpointHolder]] and mounts it at its saved socket address, while any explicit fields you wrote in YAML override the saved config.
 
-### Runtime
+At runtime, the manager lets you manipulate the graph live:
 
 ```python
-wrapper.add_end("*.layers.*.post_add_mlp", cfg)
-wrapper.add_first("*.layers.3.self_attn", plugin_instance)
+wrapper.add_end("*.layers.*.post_add_mlp", cfg)          # append at the end of matching sockets
+wrapper.add_first("*.layers.3.self_attn", plugin_obj)    # insert before the structural block
 wrapper.attach("*.layers.3.pre_attn", cfg, at=1, name="x")
 wrapper.replace("*.layers.0.pre_attn", new_component)
-wrapper.replace("*.layers.0.pre_attn", other, ref="x")
 wrapper.swap("*.layers.3.pre_attn", 0, 1)
 wrapper.reorder("*.layers.3.pre_attn", [1, 0])
 wrapper.detach("*.layers.*.post_add_mlp", "my_probe")
 wrapper.inspect("*.layers.3.*")
-wrapper.plugins()
 ```
 
-`attach` accepts a config, a `Plugin` class, an instance or a callable. A config passed to a pattern creates one instance per matching socket. One instance passed to several sockets is shared, and `socket` refers to the last one.
+Freshly mounted plugins are automatically initialized, moved to the model's device and dtype (unless the plugin explicitly declares its own `compute_dtype` or `config.dtype`), and put in the model's current train/eval mode. If a newly mounted plugin defines sockets of its own, the manager re-indexes sockets right away so downstream plugins can target them.
 
-## Writing a plugin
-
-```python
-from dataclasses import dataclass
-from matformer.matformer_registry import registry
-from matformer.plugins.plugin_classes import Plugin, PluginConfig
-
-@registry.register_dataclass("plugin", "my_probe")
-@dataclass
-class MyProbeConfig(PluginConfig):
-    scale: float = 1.0
-
-@registry.register("plugin", "my_probe", "default")
-class MyProbe(Plugin):
-    name = "my_probe"
-
-    def __init__(self, config, model_config, cache):
-        super().__init__(config, model_config, cache)
-        self.proj = registry.create("linear", "linear",
-                                    in_features=model_config.hidden_size,
-                                    out_features=1)
-
-    def forward(self, x, **kwargs):
-        self.cache.storage.setdefault("my_probe", []).append(self.proj(x.tensor))
-        return None
-```
-
-An active plugin returns a new value:
-
-```python
-    def forward(self, x, **kwargs):
-        from dataclasses import replace
-        return replace(x, tensor=x.tensor * self.config.scale)
-```
-
-`x` is a [[components/tensors | TensorDC]]. `x.tensor` returns the underlying tensor; `x.apply(module)` runs a plain `nn.Module` and keeps the wrapper. Model dimensions should be read from `model_config`.
+Beyond `attach` and `detach`, the manager tracks three live states: **active** (`wrapper.plugins`), **disabled** (`wrapper.disabled_plugins`, via `disable_plugin` / `enable_plugin`, which detaches a plugin from the graph without discarding its weights or remembering where it sat), and **available** (`wrapper.available_plugins`, via `register_available_plugins`, which lists external saved plugins discovered in a folder or Hub repository and loads them lazily only when enabled).
 
 ## Names and state dict
 
-The mounted name is chosen from, in order: the `name=` argument, the config `name`, the class-level `name`, the class name, and the lowercased class name. A duplicate name gets `_1`, `_2`, and so on. The name is used by `detach`, `swap`, `replace` and freezing.
+When a plugin is mounted on a socket, the manager gives it a unique instance name within that socket (appending `_1`, `_2`, ... if the name is already taken) and a global identifier `plugin.id = f"{socket.address}_{plugin.name}"`.
 
-Plugin parameters are stored in the model state dict under `<owner>.<socket>_<name>.*`. A base checkpoint loaded into a model with plugins reports these keys as missing; filter `plug_*` or use the wrapper's missing/unexpected report.
+Because the plugin is registered as a child module of `socket.owner` (`add_module`) and annotated in `socket.owner.__instance_annotations__` with `param_name:{socket.name}.{plugin.name}`, its weights become part of the model's PyTorch module tree and its [[components/matformer-module#parameterrenamer | stable state dict]] seamlessly. That single mechanism means plugin parameters are automatically picked up by the optimizer, saved inside training checkpoints, and addressable by [[components/wrapper#freezing | freeze/unfreeze rules]] (`plugins`, `plugin:<kind>`, `socket:<glob>`, or stable parameter globs).
 
 ## Save and restore
 
-`plugin.save(path)` writes the plugin kind, address, stable state dict, index and config. `PluginManager.mount_from_files(path)` restores a file or every `*.pt` file in a folder. The trainer's `save_plugins` writes the mounted plugins of a checkpoint to the sibling `_plugins` folder.
+Calling `plugin.save(path)` writes a single self-describing `.pt` file containing the plugin's registered kind, instance alias, socket address, position `index` inside the socket, config dictionary, and `stable_state_dict()`. During training, [[training/trainer | MatformerTrainer]] can also save plugins alongside checkpoints into a companion `*_plugins/` directory (controlled by `training.save_what`: `'model'`, `'plugins'`, or `'both'`).
 
-## Freezing
+To load pre-trained plugins, `plugin.load(path=...)` reloads weights into an existing instance, while `wrapper.mount_plugins(holder.get_plugins())`, or simply pointing a `weights:` or `plugin:` YAML entry at the saved file or `*_plugins/` directory, rebuilds the plugin from its saved config, remounts it at the original socket address and chain position, and loads its weights.
 
-`freeze` and `unfreeze` accept `plugin_type:classification`, a socket address, `component:mlp`, `layer:3` and stable parameter names. `trainable_param_report()` prints the backbone and plugin split.
+## Commands and GUI panels
 
-## Examples
+One of the nicest consequences of Matformer's modularity is that a plugin does not have to stop at a PyTorch `nn.Module`. Right next to your plugin class, even inside a standalone folder under `MATFORMER_ASSETS/extra_plugins/`, you can register:
 
-* `ClassificationPlugin`: pooling, optional extra transformer layers, a linear or MLP head, optional attention pooling and `as_probe`.
-* `matformer/plugins/plugin_modules`: passive plugins that write to the cache or to an activation store.
-* [[registry:plugin | Registered plugins]]
+1. An RPC command namespace via `@registry.register_commands(...)` exposing live inspection or intervention methods (available simultaneously in Python, CLI, RPC server, and [[intro/agents_mcp | MCP]]).
+2. A lightweight declarative TOML panel via `@registry.register_gui_panel(panel_id, title=..., slot="task_inspector", toml=..., plugin_kind=..., when="mounted")`.
+
+Because panels are pure declarative TOML with zero GUI toolkit imports, the server serves them as plain JSON whenever a matching plugin is mounted on the active model. Both the built-in [[interpretability/steering | Steering]] and [[interpretability/sae | SAE]] plugins use this mechanism to create interactive tabs in the Task inspector automatically. In practice, this means an interpretability method or architectural experiment can be packaged as a single self-contained folder (model plugin, commands, and live interface) ready to share alongside a paper without modifying Matformer itself.
+

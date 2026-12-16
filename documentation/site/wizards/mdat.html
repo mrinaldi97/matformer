@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MDAT · Wizards · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="reference-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab current" href="index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Wizards"><div class="ref-context"><div class="ref-pills"><a class="ref-pill" href="../index.html">Documentation</a><a class="ref-pill" href="../registry/index.html">Registry</a><a class="ref-pill" href="../configuration/index.html">Config</a><a class="ref-pill active" href="index.html">Wizards</a></div></div><div class="ref-overview"><a class="nav-cat-link" href="index.html">All wizards</a></div><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="training.html">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="training/train.html">Train a model</a></li></ul></details><details class="nav-section ref-section" open><summary class="nav-section-summary"><a class="nav-cat-link current" href="mdat.html">MDAT</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="mdat/mdat-create.html">Create an MDAT container</a></li><li><a class="nav-var-link" href="mdat/mdat-dataset.html">Create a linked dataset</a></li><li><a class="nav-var-link" href="mdat/mdat-ingest.html">Import documents into MDAT</a></li><li><a class="nav-var-link" href="mdat/mdat-link.html">Link a dataset into a container</a></li><li><a class="nav-var-link" href="mdat/mdat-pretokenize.html">Pretokenize an MDAT</a></li><li><a class="nav-var-link" href="mdat/mdat-pretokenize-lazy.html">Pretokenize a lazy dataset</a></li><li><a class="nav-var-link" href="mdat/mdat-view.html">Create and shuffle a view</a></li><li><a class="nav-var-link" href="mdat/mdat-prepare.html">Prepare an MDAT for training</a></li><li><a class="nav-var-link" href="mdat/mdat-manage.html">Manage an MDAT container</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="interpretability.html">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="interpretability/collect.html">Collect activations and vectors</a></li><li><a class="nav-var-link" href="interpretability/train-sae.html">Train a Sparse Autoencoder (SAE)</a></li><li><a class="nav-var-link" href="interpretability/train-multiprobe.html">Train linear / MLP probes (MultiProbe)</a></li><li><a class="nav-var-link" href="interpretability/steering-contrastive.html">Extract contrastive steering vector</a></li><li><a class="nav-var-link" href="interpretability/word-embeddings.html">Extract contextual word embeddings</a></li><li><a class="nav-var-link" href="interpretability/top-activating.html">Top-activating examples</a></li><li><a class="nav-var-link" href="interpretability/batch-project.html">Batch projections</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="tasks.html">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="tasks/annotate.html">Annotate a dataset</a></li><li><a class="nav-var-link" href="tasks/eval-benchmark.html">Evaluate a model on a dataset</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Wizards</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">MDAT</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow">Wizards category</div><h1>MDAT wizards</h1><p class="page-subtitle">Create containers, link and ingest corpora, pretokenize datasets, define shuffled views, and prepare distributed training layouts.</p></header><div class="wiz-card-grid"><a class="wiz-card" href="mdat/mdat-create.html" data-search="mdat_create Create an MDAT container Create the container that will link datasets and hold the views used for training. MDAT MDAT commands"><span class="wiz-card-title">Create an MDAT container</span><span class="wiz-card-desc">Create the container that will link datasets and hold the views used for training.</span><span class="wiz-card-meta"><span class="wiz-pill">1 step</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_create</code></span></a><a class="wiz-card" href="mdat/mdat-dataset.html" data-search="mdat_dataset Create a linked dataset Create a self-contained dataset folder and optionally link it into an MDAT container. MDAT MDAT commands"><span class="wiz-card-title">Create a linked dataset</span><span class="wiz-card-desc">Create a self-contained dataset folder and optionally link it into an MDAT container.</span><span class="wiz-card-meta"><span class="wiz-pill">2 steps</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_dataset</code></span></a><a class="wiz-card" href="mdat/mdat-ingest.html" data-search="mdat_ingest Import documents into MDAT Fill a linked dataset from JSONL, CSV, LMDB, HuggingFace or Atlas, append documents, or batch-import a folder into a container. MDAT MDAT commands"><span class="wiz-card-title">Import documents into MDAT</span><span class="wiz-card-desc">Fill a linked dataset from JSONL, CSV, LMDB, HuggingFace or Atlas, append documents, or batch-import a folder into a container.</span><span class="wiz-card-meta"><span class="wiz-pill">3 steps</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_ingest</code></span></a><a class="wiz-card" href="mdat/mdat-link.html" data-search="mdat_link Link a dataset into a container Attach an existing linked dataset folder to a container. MDAT MDAT commands"><span class="wiz-card-title">Link a dataset into a container</span><span class="wiz-card-desc">Attach an existing linked dataset folder to a container.</span><span class="wiz-card-meta"><span class="wiz-pill">1 step</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_link</code></span></a><a class="wiz-card" href="mdat/mdat-pretokenize.html" data-search="mdat_pretokenize Pretokenize an MDAT Register a pretokenization strategy and cache tokens and chunks for one dataset or every dataset. MDAT MDAT commands"><span class="wiz-card-title">Pretokenize an MDAT</span><span class="wiz-card-desc">Register a pretokenization strategy and cache tokens and chunks for one dataset or every dataset.</span><span class="wiz-card-meta"><span class="wiz-pill">3 steps</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_pretokenize</code></span></a><a class="wiz-card" href="mdat/mdat-pretokenize-lazy.html" data-search="mdat_pretokenize_lazy Pretokenize a lazy dataset Tokenize a JSONL, CSV, CoNLL, HuggingFace or MDAT dataset directly into a pretokenized JSONL or MDAT. MDAT MDAT commands"><span class="wiz-card-title">Pretokenize a lazy dataset</span><span class="wiz-card-desc">Tokenize a JSONL, CSV, CoNLL, HuggingFace or MDAT dataset directly into a pretokenized JSONL or MDAT.</span><span class="wiz-card-meta"><span class="wiz-pill">3 steps</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_pretokenize_lazy</code></span></a><a class="wiz-card" href="mdat/mdat-view.html" data-search="mdat_view Create and shuffle a view Define a selection of the container, write its pointer file and shuffle it. MDAT MDAT commands"><span class="wiz-card-title">Create and shuffle a view</span><span class="wiz-card-desc">Define a selection of the container, write its pointer file and shuffle it.</span><span class="wiz-card-meta"><span class="wiz-pill">2 steps</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_view</code></span></a><a class="wiz-card" href="mdat/mdat-prepare.html" data-search="mdat_prepare Prepare an MDAT for training Select a strategy and view, then precompute the per-worker chunk distribution. MDAT MDAT commands"><span class="wiz-card-title">Prepare an MDAT for training</span><span class="wiz-card-desc">Select a strategy and view, then precompute the per-worker chunk distribution.</span><span class="wiz-card-meta"><span class="wiz-pill">3 steps</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_prepare</code></span></a><a class="wiz-card" href="mdat/mdat-manage.html" data-search="mdat_manage Manage an MDAT container Inspect container state, find desynced pretokenizations, sync a strategy, repair views, or unlink a dataset. MDAT MDAT commands"><span class="wiz-card-title">Manage an MDAT container</span><span class="wiz-card-desc">Inspect container state, find desynced pretokenizations, sync a strategy, repair views, or unlink a dataset.</span><span class="wiz-card-meta"><span class="wiz-pill">2 steps</span><span class="wiz-pill accent">MDAT commands</span><code>mdat_manage</code></span></a></div><h2 id="quick-comparison"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Quick comparison</h2><div class="table-wrap"><table class="data-table registry-table"><thead><tr><th>Wizard</th><th>CLI</th><th>Steps</th><th>Artifacts</th></tr></thead><tbody><tr><td><a href="mdat/mdat-create.html"><strong>Create an MDAT container</strong></a><br><span class="muted">Create the container that will link datasets and hold the views used for training.</span></td><td><code>matformer wizard mdat_create</code></td><td>1</td><td>MDAT commands</td></tr><tr><td><a href="mdat/mdat-dataset.html"><strong>Create a linked dataset</strong></a><br><span class="muted">Create a self-contained dataset folder and optionally link it into an MDAT container.</span></td><td><code>matformer wizard mdat_dataset</code></td><td>2</td><td>MDAT commands</td></tr><tr><td><a href="mdat/mdat-ingest.html"><strong>Import documents into MDAT</strong></a><br><span class="muted">Fill a linked dataset from JSONL, CSV, LMDB, HuggingFace or Atlas, append documents, or batch-import a folder into a container.</span></td><td><code>matformer wizard mdat_ingest</code></td><td>3</td><td>MDAT commands</td></tr><tr><td><a href="mdat/mdat-link.html"><strong>Link a dataset into a container</strong></a><br><span class="muted">Attach an existing linked dataset folder to a container.</span></td><td><code>matformer wizard mdat_link</code></td><td>1</td><td>MDAT commands</td></tr><tr><td><a href="mdat/mdat-pretokenize.html"><strong>Pretokenize an MDAT</strong></a><br><span class="muted">Register a pretokenization strategy and cache tokens and chunks for one dataset or every dataset.</span></td><td><code>matformer wizard mdat_pretokenize</code></td><td>3</td><td>MDAT commands</td></tr><tr><td><a href="mdat/mdat-pretokenize-lazy.html"><strong>Pretokenize a lazy dataset</strong></a><br><span class="muted">Tokenize a JSONL, CSV, CoNLL, HuggingFace or MDAT dataset directly into a pretokenized JSONL or MDAT.</span></td><td><code>matformer wizard mdat_pretokenize_lazy</code></td><td>3</td><td>MDAT commands</td></tr><tr><td><a href="mdat/mdat-view.html"><strong>Create and shuffle a view</strong></a><br><span class="muted">Define a selection of the container, write its pointer file and shuffle it.</span></td><td><code>matformer wizard mdat_view</code></td><td>2</td><td>MDAT commands</td></tr><tr><td><a href="mdat/mdat-prepare.html"><strong>Prepare an MDAT for training</strong></a><br><span class="muted">Select a strategy and view, then precompute the per-worker chunk distribution.</span></td><td><code>matformer wizard mdat_prepare</code></td><td>3</td><td>MDAT commands</td></tr><tr><td><a href="mdat/mdat-manage.html"><strong>Manage an MDAT container</strong></a><br><span class="muted">Inspect container state, find desynced pretokenizations, sync a strategy, repair views, or unlink a dataset.</span></td><td><code>matformer wizard mdat_manage</code></td><td>2</td><td>MDAT commands</td></tr></tbody></table></div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

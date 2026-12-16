@@ -1,6 +1,7 @@
 import json
 import re
 from collections import namedtuple
+from dataclasses import asdict
 from itertools import chain
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from safetensors.torch import load_file
 from matformer.matformer_registry import registry
 from matformer.loading.utils import  _get_path, _axis_size, _ShardedWeights, StableWeights, StateHolder
 from matformer.loading.checkpoint_holder import CheckpointHolder
+from matformer.utils import env_variables
 
 @registry.register("checkpoint_holder", "matformer", "default")  
 class MatformerCheckpointHolder(CheckpointHolder):
@@ -20,35 +22,232 @@ class MatformerCheckpointHolder(CheckpointHolder):
         1. '.ckpt' file: weights, configs and states from a Matformer checkpoint
         2. raw weights (.pt / .safetensors): weights only, no configs
         3. folder: all yaml as configs + exactly one weight file
+        4. Plugin.save file or folder of them: components only, see get_plugins
         """
         super().__init__(path, map_location)
         p = self.path
         self.checkpoint, self.configs = None, None
-        self.what_to_reset=what_to_reset
+        self.plugins = []
+        self.parametrizations = []
+        self.what_to_reset = what_to_reset
+        self.ckpt_manager = None
+        self.active_checkpoint = None
         if p.is_file() and p.suffix == '.ckpt':
-            self.checkpoint = torch.load(p, map_location=map_location, weights_only=False)
-            self.state_dict = self.checkpoint['state_dict']
-            self.configs = self._configs_from_checkpoint(self.checkpoint)
+            self._load_ckpt_file(p)
         elif p.is_file():
-            self._load_state(p, map_location)
+            entry = self._plugin_entry(p)
+            p_entry = None if entry is not None else self._parametrization_entry(p)
+            if entry is not None:
+                self.plugins.append(entry)
+            elif p_entry is not None:
+                self.parametrizations.append(p_entry)
+            else:
+                self._load_state(p, map_location)
         elif p.is_dir():
-            from matformer.matformer_configs import MatformerConfigs
-            self.configs = MatformerConfigs.create_configs([str(y) for y in p.rglob('*.yaml')])
-            weight_files = list(chain(p.rglob('*.pt'), p.rglob('*.safetensors')))
-            if not weight_files:
-                raise ValueError(f"No weight file (.pt, .safetensors) found in {p}")
-            if len(weight_files) > 1:
-                raise ValueError(f"Multiple weight files found in {p}. Move extra files to subfolders.")
-            self._load_state(weight_files[0], map_location)
+            from matformer.training.ckpt_manager import CheckpointDirectoryManager
+            if CheckpointDirectoryManager.is_checkpoint_dir(p):
+                target = CheckpointDirectoryManager.resolve_checkpoint(p)
+                parsed = CheckpointDirectoryManager.parse(target.name)
+                proj, run, sw = CheckpointDirectoryManager._extract_hierarchy(p, target)
+                mname = parsed[0] if parsed else target.stem
+                ver = parsed[1] if parsed else None
+                self.ckpt_manager = CheckpointDirectoryManager(
+                    str(p), mname, version=ver, sweep=sw or None,
+                    project_name=proj or None, run_name=run or None,
+                )
+                self._load_ckpt_file(target)
+            else:
+                from matformer.matformer_configs import MatformerConfigs
+                yaml_files = [str(y) for y in p.rglob('*.yaml')]
+                self.configs = MatformerConfigs.create_configs(yaml_files) if yaml_files else None
+                weight_files = []
+                for f in chain(p.rglob('*.pt'), p.rglob('*.safetensors')):
+                    entry = self._plugin_entry(f)
+                    if entry is not None:
+                        self.plugins.append(entry)
+                    elif (p_entry := self._parametrization_entry(f)) is not None:
+                        self.parametrizations.append(p_entry)
+                    else:
+                        weight_files.append(f)
+                if len(weight_files) > 1:
+                    raise ValueError(f"Multiple weight files found in {p}. Move extra files to subfolders.")
+                if weight_files:
+                    self._load_state(weight_files[0], map_location)
+                elif not self.plugins and not self.parametrizations:
+                    raise ValueError(f"No weight file (.pt, .safetensors) found in {p}")
+
+    def _load_ckpt_file(self, p: Path):
+        # Prefer mmap on CPU so weights stream one tensor at a time into the target device
+        # instead of duplicating the full checkpoint in GPU VRAM or system RAM.
+        try:
+            self.checkpoint = torch.load(p, map_location="cpu", weights_only=False, mmap=True)
+        except RuntimeError:
+            self.checkpoint = torch.load(p, map_location="cpu", weights_only=False)
+        self.state_dict = self.checkpoint['state_dict']
+        self.configs = self._configs_from_checkpoint(self.checkpoint)
+        self.active_checkpoint = p
+
+    def list_checkpoints(self, model_name=None, sweep=None, project=None, run_name=None) -> list:
+        from matformer.training.ckpt_manager import CheckpointDirectoryManager
+        root = self.ckpt_manager.root_path if self.ckpt_manager is not None else self.path
+        if not Path(root).is_dir():
+            return []
+        return CheckpointDirectoryManager.inspect(
+            root, model_name=model_name, sweep=sweep, project=project, run_name=run_name
+        )["checkpoints"]
+
+    def switch_checkpoint(self, version: int = None, step: int = None,
+                          model_name: str = None, sweep: str = None,
+                          project: str = None, run_name: str = None) -> Path:
+        from matformer.training.ckpt_manager import CheckpointDirectoryManager
+        if self.ckpt_manager is None:
+            raise RuntimeError(f"'{self.path}' is not managed by a CheckpointDirectoryManager")
+        target = CheckpointDirectoryManager.resolve_checkpoint(
+            self.ckpt_manager.root_path, version=version, step=step,
+            model_name=model_name, sweep=sweep, project=project, run_name=run_name,
+        )
+        self.release()
+        self._load_ckpt_file(target)
+        parsed = CheckpointDirectoryManager.parse(target.name)
+        if parsed:
+            self.ckpt_manager.model_name = parsed[0]
+            self.ckpt_manager.set_version(parsed[1])
+            self.ckpt_manager.current_step = parsed[2]
+        return target
+
+    @staticmethod
+    def _peek(path):
+        if path.suffix != '.pt':
+            return None
+        try:
+            return torch.load(path, map_location='cpu', weights_only=True, mmap=True)
+        except Exception:
+            return None
+
+    @classmethod
+    def _plugin_entry(cls, path, *, include_state_dict: bool = True):
+        # None if the file is model parameters and not a saved plugin
+        blob = cls._peek(path)
+        if not isinstance(blob, dict) or "plugin_kind" not in blob:
+            return None
+        entry = {"type": blob["plugin_kind"], "address": blob.get("address"),
+                 "name": blob.get("name"), "index": blob.get("index"),
+                 "config": blob.get("plugin_config") or {},
+                 "source": str(path)}
+        if include_state_dict:
+            entry["state_dict"] = blob["state_dict"]
+        return entry
+
+    @classmethod
+    def scan_plugins(cls, path, *, include_state_dict: bool = True) -> list:
+        p = Path(path)
+        if p.is_file():
+            entry = cls._plugin_entry(p, include_state_dict=include_state_dict)
+            return [entry] if entry is not None else []
+        if p.is_dir():
+            found = []
+            for f in sorted(p.rglob('*.pt')):
+                entry = cls._plugin_entry(f, include_state_dict=include_state_dict)
+                if entry is not None:
+                    found.append(entry)
+            return found
+        return []
+
+    def get_plugins(self):
+        return self.plugins
+
+    def list_plugins(self):
+        return [{key: value for key, value in entry.items() if key != "state_dict"}
+                for entry in self.plugins]
+
+    @classmethod
+    def _parametrization_entry(cls, path, *, include_state_dict: bool = True):
+        blob = cls._peek(path)
+        if not isinstance(blob, dict) or blob.get("format") != "matformer_parametrization":
+            return None
+        entry = {
+            "format": "matformer_parametrization",
+            "version": blob.get("version", 1),
+            "parametrization_kind": blob.get("parametrization_kind"),
+            "name": blob.get("name"),
+            "parametrization_config": blob.get("parametrization_config") or {},
+            "targets": [e.get("target") for e in (blob.get("entries") or [])],
+            "source": str(path),
+        }
+        if include_state_dict:
+            entry["entries"] = blob.get("entries") or []
+        return entry
+
+    def get_parametrizations(self):
+        return self.parametrizations
+
+    def list_parametrizations(self):
+        return [{k: v for k, v in e.items() if k != "entries"} for e in self.parametrizations]
+
+    def has_model_weights(self):
+        return self.checkpoint is not None or self.state_dict is not None
 
     def _load_state(self, path, map_location=None):
         if path.suffix == '.safetensors':
-            self.state_dict = load_file(path, device=map_location or "cpu")
+            from safetensors import safe_open
+            with safe_open(path, framework="pt", device="cpu") as sf:
+                shard_map = {k: path.name for k in sf.keys()}
+            self.state_dict = _ShardedWeights(path.parent, shard_map, device=map_location or "cpu")
         else:
-            self.state_dict = torch.load(path, map_location=map_location, weights_only=True, mmap=True)
+            self.state_dict = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
 
     def get_configs(self):
         return self.configs
+
+    @classmethod
+    def read_config(cls, ckpt_path) -> dict:
+        """Read embedded config (or plugin metadata) from a checkpoint/plugin file without retaining weights."""
+        target = Path(ckpt_path)
+        if target.suffix.lower() == ".pt":
+            plugin_entry = cls._plugin_entry(target, include_state_dict=False)
+            if plugin_entry is not None:
+                cfg_dict = {"plugin": {
+                    "kind": plugin_entry.get("type"), "name": plugin_entry.get("name"),
+                    "address": plugin_entry.get("address"), "index": plugin_entry.get("index"),
+                    "config": plugin_entry.get("config") or {},
+                }}
+                return {
+                    "path": str(target), "kind": "plugin_config", "config": cfg_dict,
+                    "text": yaml.safe_dump(cfg_dict, sort_keys=False, allow_unicode=True), "editable": False,
+                }
+            param_entry = cls._parametrization_entry(target, include_state_dict=False)
+            if param_entry is not None:
+                cfg_dict = {"parametrization": {
+                    "kind": param_entry.get("parametrization_kind"), "name": param_entry.get("name"),
+                    "targets": param_entry.get("targets") or [],
+                    "config": param_entry.get("parametrization_config") or {},
+                }}
+                return {
+                    "path": str(target), "kind": "parametrization_config", "config": cfg_dict,
+                    "text": yaml.safe_dump(cfg_dict, sort_keys=False, allow_unicode=True), "editable": False,
+                }
+        holder = cls(str(target), map_location="cpu")
+        try:
+            cfgs = holder.get_configs()
+            plugins = holder.list_plugins()
+        finally:
+            holder.release()
+        if cfgs:
+            cfg_dict = cfgs.asdict(include_defaults=False)
+            return {
+                "path": str(target), "kind": "checkpoint_config", "config": cfg_dict,
+                "text": yaml.safe_dump(cfg_dict, sort_keys=False, allow_unicode=True), "editable": False,
+            }
+        if plugins:
+            cfg_dict = {"plugins": plugins}
+            return {
+                "path": str(target), "kind": "plugin_config", "config": cfg_dict,
+                "text": yaml.safe_dump(cfg_dict, sort_keys=False, allow_unicode=True), "editable": False,
+            }
+        return {
+            "path": str(target), "kind": "checkpoint_config", "config": {},
+            "text": "(no config in checkpoint)", "editable": False,
+        }
 
     def get_chat_template(self):
         """Where a Matformer checkpoint keeps its chat template: an embedded 'chat_template' key
@@ -67,8 +266,8 @@ class MatformerCheckpointHolder(CheckpointHolder):
             return super().get_weights(definition, wanted=wanted, discard=discard)
         keep = self._keep_filter(wanted, discard)
         if keep is None:
-            return self.state_dict
-        return {k: v for k, v in self.state_dict.items() if keep(k)}
+            return StableWeights(lambda: ((k, self.state_dict[k]) for k in self.state_dict.keys()))
+        return StableWeights(lambda: ((k, self.state_dict[k]) for k in self.state_dict.keys() if keep(k)))
 
     def _raw_weights(self, rename, rules):
         return self.state_dict
@@ -79,7 +278,7 @@ class MatformerCheckpointHolder(CheckpointHolder):
         c = self.checkpoint
         if isinstance(self.what_to_reset, str):
             self.what_to_reset = self.what_to_reset.split(',')
-        self.what_to_reset = {k.strip() for k in (what_to_reset or [])}
+        self.what_to_reset = {k.strip() for k in (self.what_to_reset or [])}
         pick = lambda flag, key, default=None: default if flag in self.what_to_reset else c.get(key, default)
         return StateHolder(optimizer=pick('optimizer', 'optimizer'),
                         lr_scheduler=pick('lr_scheduler', 'scheduler'),
@@ -142,8 +341,7 @@ class MatformerCheckpointHolder(CheckpointHolder):
         out = {'model':     ModelConfig.from_dict(d, strict=False),
             'tokenizer': TokenizerConfig.from_dict(tok, strict=False),
             'masking':   MaskingConfig.from_dict(mask, strict=False)}
-        import os
-        from matformer.matformer_tokenizers import MatformerTokenizer
-        if (n := os.environ.get("LEGACY_TOKENIZER")):
+        if (n := env_variables.legacy_tokenizer()):
+            from matformer.matformer_tokenizers import MatformerTokenizer
             out['tokenizer'] = MatformerTokenizer.from_huggingface(n).config
-        return out    
+        return out

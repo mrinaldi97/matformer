@@ -11,6 +11,18 @@ class MultiProbeLearningSignal(LearningSignal):
 
     def select_targets(self, predictions, batch, metadata):
         assert isinstance(predictions,dict)
+        if not getattr(self, "_label2id_synced", False):
+            l2i = (batch.attributes.get("label2id") if isinstance(getattr(batch, "attributes", None), dict) else None)
+            if not l2i:
+                l2i = getattr(getattr(getattr(self, "configs", None), "training", None), "data", None)
+                l2i = getattr(l2i, "label2id", None) if l2i is not None else None
+            if l2i:
+                wrapper = getattr(self, "wrapper", None)
+                for plug in (getattr(wrapper, "plugins", None) or {}).values():
+                    pcfg = getattr(plug, "config", None)
+                    if pcfg is not None and hasattr(pcfg, "label2id") and not getattr(pcfg, "label2id", None):
+                        pcfg.label2id = dict(l2i)
+                self._label2id_synced = True
         return predictions, batch.attributes['labels']
 
     def loss_function(self, predictions, targets):

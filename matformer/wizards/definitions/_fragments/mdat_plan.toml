@@ -1,0 +1,7 @@
+# Shared plan template for all MDAT wizards.
+[plan]
+lines = [
+  "Action: queue an MDAT job",
+  "Container: ${_action.container}",
+  "Operations: ${_command_names}",
+]

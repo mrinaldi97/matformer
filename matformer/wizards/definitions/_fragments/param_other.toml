@@ -1,0 +1,69 @@
+# Generic / custom parametrization fragment for user-defined or not-yet-decorated variants.
+
+[[fields]]
+name = "other_param_type"
+kind = "text"
+label = "Parametrization variant"
+default = ""
+required = true
+doc = "Registered parametrization variant name (e.g. dora, ia3, or a custom class under $PLUGIN_ASSETS)."
+
+[[fields]]
+name = "other_param_name"
+kind = "text"
+label = "Adapter name"
+default = ""
+doc = "Optional mnemonic group name (defaults to variant name)."
+
+[[fields]]
+name = "other_param_config"
+kind = "json"
+label = "Parametrization config (JSON)"
+default = "{}"
+doc = "Additional dataclass fields for this parametrization, e.g. {\"rank\": 16}."
+
+[[fields]]
+name = "other_param_path"
+kind = "path"
+label = "Pretrained bundle (optional)"
+default = ""
+advanced = true
+doc = "Load an existing saved .pt parametrization bundle instead of initializing fresh weights."
+
+[[fields]]
+name = "other_param_freeze_backbone"
+kind = "bool"
+label = "Freeze base model"
+default = true
+doc = "Freeze backbone weights and train only the parametrization."
+
+[[fields]]
+name = "other_param_save_mode"
+kind = "choice"
+label = "Checkpoint saving"
+default = "parametrizations"
+options = [
+  { value = "parametrizations", label = "Adapter bundle only (.pt)" },
+  { value = "both", label = "Adapter bundle + full checkpoint" },
+  { value = "model", label = "Full checkpoint only" },
+]
+
+[[config_rules]]
+priority = 20
+when = { all = [{ field = "mode", is = "finetune" }, { field = "finetune_method", is = "other_parametrization" }] }
+append = { path = "parametrization", unique_name = true, item = { type = "${other_param_type | trim}", name = "${other_param_name | nonempty}", path = "${other_param_path | nonempty}" } }
+
+[[config_rules]]
+priority = 21
+when = { all = [{ field = "mode", is = "finetune" }, { field = "finetune_method", is = "other_parametrization" }, { field = "other_param_config", truthy = true }] }
+merge = { "parametrization.0" = "${other_param_config | json}" }
+
+[[config_rules]]
+priority = 22
+when = { all = [{ field = "mode", is = "finetune" }, { field = "finetune_method", is = "other_parametrization" }, { field = "training", exists = true }, { field = "other_param_freeze_backbone", truthy = true }, { field = "freeze_preset", is = "none" }] }
+set = { "training.freeze_config" = { freeze = ["backbone"] } }
+
+[[config_rules]]
+priority = 22
+when = { all = [{ field = "mode", is = "finetune" }, { field = "finetune_method", is = "other_parametrization" }, { field = "training", exists = true }] }
+set = { "training.save_what" = "${other_param_save_mode ?? 'parametrizations'}" }

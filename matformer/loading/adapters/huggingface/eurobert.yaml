@@ -7,7 +7,7 @@
 # (the fused qkv_proj stack only exists for MHA; GQA runs the separate q/k/v path).
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: false
     bias: false
     training_objective: masked
@@ -19,6 +19,7 @@ defaults:
       sequence_mixer: attention
       sequence_mixer_config:
         positional_encoding: rope
+        separate_qkv: true
 
 model_mapping:
   hidden_size: hidden_size

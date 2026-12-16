@@ -332,4 +332,7 @@ class TextDiffusionModel:
         """
         raise NotImplementedError
         
-                    
+@registry.register("model","language_model","default")
+class LanguageModel(Autoregressive_Model,BERTModel):
+   pass
+               

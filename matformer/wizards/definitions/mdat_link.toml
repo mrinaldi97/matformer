@@ -1,8 +1,9 @@
 id = "mdat_link"
 title = "Link a dataset into a container"
 description = "Attach an existing linked dataset folder to a container."
-category = "Data"
+category = "MDAT"
 order = 40
+includes = ["_fragments/mdat_plan.toml"]
 
 [[steps]]
 id = "paths"
@@ -24,6 +25,7 @@ required = true
 name = "alias"
 kind = "text"
 label = "Alias"
+default = ""
 doc = "Name used by views and strategies. Empty uses the dataset's own name."
 [[steps.fields]]
 name = "repair"
@@ -36,17 +38,13 @@ doc = "Rebuild the pointer files so the new dataset is part of every view."
 kind = "mdat"
 name = "link"
 container = "${container}"
+open = false
 [[action.commands]]
 cmd = "open"
 args = { path = "${container}" }
 [[action.commands]]
 cmd = "link"
-when = { field = "alias", truthy = true }
-args = { path = "${dataset_path}", alias = "${alias}" }
-[[action.commands]]
-cmd = "link"
-when = { field = "alias", exists = false }
-args = { path = "${dataset_path}" }
+args = { path = "${dataset_path}", alias = "${alias | nonempty}" }
 [[action.commands]]
 cmd = "repair"
 when = { field = "repair", truthy = true }

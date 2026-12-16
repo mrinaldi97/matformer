@@ -1,0 +1,24 @@
+# Shared activation/vector store triple: file, backend, databank.
+# Include with prefix/rename/defaults/labels/docs/when as needed.
+
+[[fields]]
+name = "file"
+kind = "path"
+label = "Activation store"
+default = "$STORE_ASSETS/activations.lmdb"
+required = true
+doc = "LMDB or DuckDB store file."
+
+[[fields]]
+name = "backend"
+kind = "choice"
+label = "Store backend"
+default = "lmdb"
+options = ["lmdb", "duckdb"]
+
+[[fields]]
+name = "databank"
+kind = "text"
+label = "Databank"
+default = "activations"
+doc = "Databank name inside the store."

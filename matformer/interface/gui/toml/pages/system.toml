@@ -1,0 +1,27 @@
+# System: the machine the server runs on. Read-only dashboard (sys.info).
+# Mirrors syspage.py: one call, three tables, right-click to copy a value.
+# (A node is always one line: TOML inline tables cannot span lines.)
+
+[page]
+id = "system"
+title = "System"
+subtitle_of = "{info.name}   ·   {info.host}"
+on_open = ["info"]
+
+[source.info]
+rpc = "sys.info"
+
+[[view]]
+type = "row"
+layout = { stretch = "x" }
+children = [
+  { type = "button", text = "Refresh", variant = "primary", do = [{ refresh = true }] },
+]
+
+[[view]]
+type = "paned"
+layout = { stretch = "both", grow = true, pad = [0, 6] }
+children = [
+  { type = "table", weight = 1, source = "info", transform = "kv", drop = ["gpus", "roots"], humanize = ["ram", "disk"], columns = ["property", "value"], height = 14, pending = "Nothing to show.", empty = "Server offline.", menu = [{ label = "Copy value", do = [{ copy = "{row.value}" }] }], layout = { stretch = "both", grow = true } },
+  { type = "box", weight = 1, children = [ { type = "head", text = "GPUs", layout = { stretch = "x" } }, { type = "table", source = "info", at = "gpus", height = 5, layout = { stretch = "x" }, columns = ["index", "name", "mem_used_mib", "mem_total_mib", "util", "driver"], empty = "No GPU visible to nvidia-smi." }, { type = "head", text = "Allowed roots", layout = { stretch = "x", pad = [0, [8, 0]] } }, { type = "table", source = "info", at = "roots", transform = "items", column = "root", columns = ["root"], height = 5, layout = { stretch = "both", grow = true } }, ] },
+]

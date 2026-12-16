@@ -106,3 +106,13 @@ class SandboxTrain(MatformerTask):
             self.run()
         finally:
             self.end_task()
+
+
+@registry.register_documentation("task", "sandbox_train")
+class SandboxTrainDoc:
+    short_description = """Snapshot the live model mid-training, run nested fine-tunes or probes in isolation, and resume pretraining cleanly."""
+    docstring = """
+    `sandbox_train` lets you run full downstream fine-tunes or [[interpretability/probing | MultiProbe]] evaluations *inside* a pretraining validation step without losing or mutating the outer training state.
+
+    When triggered from a `validation:` entry (or live via [[training/control | Control]]), it writes a temporary snapshot of the current model, offloads the outer model and optimizer states to CPU, drops DDP to free VRAM, and launches one or more nested [[training/trainer | MatformerTrainer]] runs from `sandbox_configs` backed by a [[training/logger#scoped-loggers | scoped logger]] (`sandbox/<name>`). When the inner runs finish, it restores the outer model and DDP and removes the temporary snapshot (unless `keep_snapshot: true`). See [[tutorials/developmental-probing-and-early-exit | Tracking emergent capabilities during pretraining]] for a complete walkthrough.
+    """

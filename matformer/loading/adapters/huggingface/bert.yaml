@@ -9,7 +9,7 @@
 # lm_head_transform. Full forward-pass parity vs HF verified (max abs diff ~1e-6).
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: false
     bias: true
     training_objective: masked

@@ -5,7 +5,7 @@
 # HF projections (weight and bias) are stacked into it via weight_transforms.
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: true
     training_objective: clm
     lm_head_bias: false

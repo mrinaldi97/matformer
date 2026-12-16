@@ -8,7 +8,7 @@
 # equivalent because it is elementwise).
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: true
     bias: false
     training_objective: clm

@@ -2,66 +2,79 @@ sections:
   - title: Introduction
     pages:
       - index
-      - intro/limitations
-      - intro/env-vars
+      - intro/matformer
+      - intro/quick-start
+      - intro/agents_mcp
+      - intro/preferences
   - title: Core
     pages:
+      - components/wrapper
       - components/registry
       - components/configuration
       - components/transformer
       - components/sockets-and-stream
       - components/plugins
+      - components/parametrizations
       - components/virtual-models
+      - components/stores
       - components/matformer-module
       - components/tensors
       - components/cache
       - components/maskerator
-      - components/tokenizers
-      - components/source-layout
   - title: Training
     pages:
-      - training/wrapper
       - training/trainer
       - training/learning-signals
+      - training/checkpointing
       - training/logger
       - training/control
       - training/analysis
-      - training/checkpointing
   - title: Data
     pages:
-      - data/index
-      - data/mdat
       - data/data-module
+      - data/mdat
+      - data/mdat-tutorial-text-corpus
+      - data/mdat-tutorial-labels-multimodal
       - data/lazy-dataset
+      - data/generative-dataset
   - title: Tasks
     pages:
       - tasks/index
-      - tasks/built-in-tasks
-      - tasks/interactive-session
-      - tasks/chat-templates
+  - title: Interpretability
+    pages:
+      - interpretability/interpretability
+      - interpretability/probing
+      - interpretability/sae
+      - interpretability/steering
   - title: Models
     pages:
+      - loading/pretrained-models
       - loading/checkpoint-holder
       - loading/huggingface
   - title: Tools
     pages:
       - tools/server
-      - tools/gui
-      - tools/remote
       - tools/cluster
       - tools/commands
+      - tools/cli-entry-points
       - tools/wizards
-      - tools/analysis
   - title: Tutorials
-    pages:
-      - tutorials/index
-      - tutorials/registry
-      - tutorials/add-a-task
-      - tutorials/use-matformer-model
-      - tutorials/write-a-plugin
-      - tutorials/custom-tokenizer
-      - tutorials/train-and-run
+    groups:
+      - title: Training & Models
+        pages:
+          - tutorials/train-and-run
+          - tutorials/sweeps-and-live-control
+          - tutorials/use-matformer-model
+      - title: Extending Matformer
+        pages:
+          - tutorials/registry
+          - tutorials/write-a-plugin
+          - tutorials/add-a-task
+          - tutorials/custom-learning-signal
+      - title: Interpretability
+        pages:
+          - tutorials/virtual-model-and-weight-editing
+          - tutorials/developmental-probing-and-early-exit
   - title: About
     pages:
-      - about/repository
       - about/documentation-system

@@ -1,0 +1,124 @@
+# Activation Store Manager: inspect, browse, prune, manage clusters, and export lightweight subsets.
+
+[page]
+id = "store_manager"
+title = "Activation Store"
+subtitle = "inspect databanks, browse & prune rows, manage saved clusters, and export subsets"
+
+# ── Top Store Bar ─────────────────────────────────────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "label", text = "Store:" },
+  { type = "pathentry", id = "sm_path", exts = [".lmdb", ".duckdb", ".db"], title = "Choose an activation store", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] } },
+  { type = "label", text = "Backend:", layout = { pad = [[6, 2], 0] } },
+  { type = "combo", id = "sm_backend", values = ["lmdb", "duckdb"], default = "lmdb", width = 8, layout = { pad = [2, 0] } },
+  { type = "button", text = "Inspect", variant = "primary", layout = { pad = [4, 0] }, do = [{ handler = "sm_inspect" }] },
+  { type = "button", text = "Export Subset…", variant = "ghost", layout = { pad = [2, 0] }, do = [{ dialog = "export_subset" }] },
+  { type = "button", text = "Open in Explorer", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "sm_open_in_activations" }] },
+]
+
+# ── Main Paned Layout: Left (Overview / Databanks / Clusters) · Right (Rows + Detail) ────
+[[view]]
+type = "paned"
+orient = "horizontal"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "tabs", id = "sm_left_tabs", weight = 2, children = [
+    { tab = "Databanks", type = "box", children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+        { type = "head", text = "Databanks" },
+        { type = "button", text = "Refresh", variant = "ghost", right = true, do = [{ handler = "sm_inspect" }] },
+      ] },
+      { type = "table", id = "sm_banks_table", columns = ["name", "row_count", "addresses", "has_clusters"], height = 10, empty = "Choose a store above and click Inspect.", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "sm_select_bank" }], on_double = [{ handler = "sm_select_bank" }], menu = [
+        { label = "Browse rows", do = [{ handler = "sm_select_bank" }] },
+        { label = "Open in Activations Explorer", do = [{ handler = "sm_open_in_activations" }] },
+        { label = "Export this databank to new store…", do = [{ dialog = "export_subset" }] },
+        { sep = true },
+        { label = "Delete databank", do = [{ handler = "sm_delete_bank" }] },
+      ] },
+      { type = "head", text = "Store Info", layout = { stretch = "x", pad = [0, [6, 2]] } },
+      { type = "table", id = "sm_info_table", columns = ["property", "value"], height = 6, empty = "No store inspected yet.", layout = { stretch = "x" } },
+    ] },
+    { tab = "Saved Clusters", type = "box", children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+        { type = "head", text = "Cluster Catalogs" },
+        { type = "button", text = "Refresh", variant = "ghost", right = true, do = [{ handler = "sm_refresh_catalogs" }] },
+      ] },
+      { type = "table", id = "sm_catalogs_table", columns = ["uuid", "databank", "address", "method", "algorithm", "cluster_count"], height = 14, empty = "No saved cluster catalogs in this store.", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ handler = "sm_catalog_inspect" }], menu = [
+        { label = "Inspect catalog", do = [{ handler = "sm_catalog_inspect" }] },
+        { label = "Export cluster examples…", do = [{ dialog = "export_catalog" }] },
+        { label = "Export catalog rows to new store…", do = [{ dialog = "export_subset" }] },
+        { sep = true },
+        { label = "Copy catalog UUID", do = [{ copy = "{row.uuid}" }] },
+        { label = "Delete catalog", do = [{ handler = "sm_catalog_delete" }] },
+      ] },
+    ] },
+  ] },
+  { type = "box", weight = 3, children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [2, 2]] }, children = [
+      { type = "label", text = "Bank:" },
+      { type = "combo", id = "sm_databank", width = 10, readonly = false, layout = { pad = [2, 0] }, do = [{ handler = "sm_browse_rows" }] },
+      { type = "label", text = "Search:", layout = { pad = [[3, 2], 0] } },
+      { type = "entry", id = "sm_search", width = 7, layout = { side = "left", stretch = "x", grow = true, pad = [2, 0] }, keys = "return", do = [{ handler = "sm_browse_rows" }] },
+      { type = "label", text = "Lbl:", layout = { pad = [[3, 2], 0] } },
+      { type = "entry", id = "sm_label_filter", width = 4, layout = { pad = [2, 0] }, keys = "return", do = [{ handler = "sm_browse_rows" }] },
+      { type = "button", text = "Filter", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "sm_browse_rows" }] },
+    ] },
+    { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+      { type = "button", text = "|<", width = 3, variant = "ghost", do = [{ handler = "sm_step_offset", mode = "first" }] },
+      { type = "button", text = "<", width = 3, variant = "ghost", do = [{ handler = "sm_step_offset", mode = "prev" }] },
+      { type = "label", id = "sm_page_lbl", text = "0-0 of 0", tone = "muted", layout = { pad = [4, 0] } },
+      { type = "button", text = ">", width = 3, variant = "ghost", do = [{ handler = "sm_step_offset", mode = "next" }] },
+      { type = "combo", id = "sm_page_size", values = [50, 100, 200, 500], default = 100, width = 4, layout = { pad = [3, 0] }, do = [{ handler = "sm_browse_rows" }] },
+      { type = "button", text = "Export...", variant = "ghost", right = true, layout = { pad = [2, 0] }, do = [{ handler = "sm_export_selected_rows" }] },
+      { type = "button", text = "Delete", variant = "danger", right = true, layout = { pad = [2, 0] }, do = [{ handler = "sm_delete_rows" }] },
+    ] },
+    { type = "paned", orient = "vertical", layout = { stretch = "both", grow = true }, children = [
+      { type = "table", id = "sm_rows_table", multi = true, columns = ["id", "label", "num_tokens", "addresses", "text_preview"], height = 10, weight = 3, empty = "Select a databank to browse stored activation rows.", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "sm_row_detail" }], on_double = [{ handler = "sm_row_detail_window" }], menu = [
+        { label = "Inspect full row details…", do = [{ handler = "sm_row_detail_window" }] },
+        { label = "Export selected row(s) to new store…", do = [{ handler = "sm_export_selected_rows" }] },
+        { sep = true },
+        { label = "Copy row id", do = [{ copy = "{row.id}" }] },
+        { label = "Delete selected row(s)", do = [{ handler = "sm_delete_rows" }] },
+      ] },
+      { type = "box", weight = 2, children = [
+        { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+          { type = "head", text = "Row Detail (Text, Metadata & Tensors)" },
+          { type = "button", text = "Open in window…", variant = "ghost", right = true, do = [{ handler = "sm_row_detail_window" }] },
+        ] },
+        { type = "console", id = "sm_detail", rows = 8, layout = { stretch = "both", grow = true } },
+      ] },
+    ] },
+  ] },
+]
+
+[dialog.export_subset]
+title = "Export Subset to New Activation Store"
+accept = "Export subset"
+min_width = 580
+fields = [
+  { name = "target_path", label = "Target store path (.lmdb)", kind = "path", exts = [".lmdb"], doc = "Destination path for the new lightweight ActivationStore." },
+  { name = "databanks", label = "Databanks (comma-separated, blank = all)", kind = "text", default = "{value.sm_databank}" },
+  { name = "addresses", label = "Addresses (comma-separated, blank = all)", kind = "text", doc = "e.g. encoder.blocks.layers.5.mlp_output" },
+  { name = "labels", label = "Filter by labels (comma-separated, optional)", kind = "text" },
+  { name = "row_ids", label = "Row IDs (comma-separated, optional)", kind = "text" },
+  { name = "catalog_uuid", label = "Cluster catalog UUID (optional)", kind = "text" },
+  { name = "cluster_ids", label = "Cluster IDs (comma-separated, optional)", kind = "text" },
+  { name = "include_clusters", label = "Copy & remap matching cluster catalogs", kind = "bool", default = true },
+]
+require = ["target_path"]
+do = [{ handler = "sm_export_subset" }]
+
+[dialog.export_catalog]
+title = "Export Cluster Examples for Annotation"
+accept = "Export"
+min_width = 500
+fields = [
+  { name = "max_examples", label = "Examples per cluster (0 = all)", kind = "int", default = 10 },
+  { name = "format", label = "Format", kind = "choice", default = "json", options = ["json", "jsonl", "csv"] },
+  { name = "destination", label = "Destination", kind = "choice", default = "textarea", options = ["textarea", "local", "remote"] },
+  { name = "remote_path", label = "Remote path (if destination = remote)", kind = "text" },
+]
+do = [{ handler = "sm_catalog_export" }]

@@ -1,0 +1,54 @@
+# Shared config assembly rules and plan template for training wizards.
+
+# Base model attachment (when live, i.e. not virtual)
+[[config_rules]]
+priority = 20
+when = { all = [{ field = "base_model", truthy = true }, { not = { field = "training.virtual_only", is = true } }, { field = "model.type", in = ["classification", "multiprobe"] }] }
+set = { "model.base_model" = "${base_model | trim}", "model.base_model_hf" = false }
+
+[[config_rules]]
+priority = 20
+when = { all = [{ field = "base_model", truthy = true }, { not = { field = "training.virtual_only", is = true } }, { field = "model.type", in = ["classification", "multiprobe"] }, { field = "base_model", startswith = "hf://" }] }
+set = { "model.base_model_hf" = true }
+
+[[config_rules]]
+priority = 20
+when = { all = [{ field = "base_model", truthy = true }, { not = { field = "training.virtual_only", is = true } }, { not = { field = "model.type", in = ["classification", "multiprobe"] } }, { field = "resume_state", truthy = true }, { field = "base_model", not_contains = "://" }] }
+set = { "training.checkpoint" = "${base_model | trim}", "training.what_to_reset" = "${what_to_reset | nonempty}" }
+
+[[config_rules]]
+priority = 20
+when = { all = [{ field = "base_model", truthy = true }, { not = { field = "training.virtual_only", is = true } }, { not = { field = "model.type", in = ["classification", "multiprobe"] } }, { any = [{ not = { field = "resume_state", truthy = true } }, { field = "base_model", contains = "://" }] }] }
+set = { "checkpoint" = [{ name = "base", path = "${base_model | trim}" }] }
+
+# Training field normalizations
+[[config_rules]]
+priority = 20
+when = { all = [{ field = "training", exists = true }, { not = { field = "training.batch_size", exists = true } }, { field = "data.0.batch_size", exists = true }] }
+set = { "training.batch_size" = "${data.0.batch_size}" }
+
+[[config_rules]]
+priority = 20
+when = { field = "training.logger", exists = true }
+set = { "training.logger" = "${training.logger | list}" }
+
+[[config_rules]]
+priority = 20
+when = { all = [{ field = "training", exists = true }, { field = "training.logger", exists = true }, { not = { field = "training.logger", truthy = true } }] }
+set = { "training.logger" = ["sqlite", "tqdm"] }
+
+[[config_rules]]
+priority = 20
+when = { field = "training.learning_signals", exists = true }
+set = { "training.learning_signals" = "${training.learning_signals | list}" }
+
+[plan]
+yaml = true
+name = "${_action.name ?? training.run_name ?? 'training'}"
+project = "${_action.project ?? training.project_name ?? 'wizard'}"
+lines = [
+  "Action: queue a training job",
+  "Run: ${_action.name ?? training.run_name ?? 'training'}",
+  "Project: ${_action.project ?? training.project_name ?? 'wizard'}",
+  "Config: ${_yaml_lines} lines generated",
+]

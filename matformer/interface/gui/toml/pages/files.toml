@@ -1,0 +1,47 @@
+# File Manager: browser over the server filesystem. Context menus and double-click are declared here.
+
+[page]
+id = "files"
+title = "File Manager"
+chrome = false
+
+[[view]]
+type = "file_manager"
+id = "explorer"
+root = ""
+on_double = [ { open = "file", path = "{path}" } ]
+layout = { stretch = "both", grow = true }
+menu = [
+  { label = "Open in Data / MDAT", when = { field = "mdat", truthy = true }, do = [ { open = "dataset", path = "{path}" } ] },
+  { label = "Open folder", when = { field = "dir", is = true }, do = [ { call = "navigate", args = ["{path}"] } ] },
+  { label = "Open as Checkpoint folder…", when = { field = "dir", is = true }, do = [ { handler = "file_open_checkpoints" } ] },
+  { label = "Import plugins (unmounted)", when = { field = "dir", is = true }, do = [ { handler = "file_import_plugins" } ] },
+  { label = "Mount as plugin folder…", when = { field = "dir", is = true }, do = [ { handler = "file_mount_plugin_folder" } ] },
+  { label = "Inspect config…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".yaml", ".yml", ".ckpt", ".pt"] } ] }, do = [ { handler = "file_inspect_config" } ] },
+  { label = "Edit config", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".yaml", ".yml"] } ] }, do = [ { open = "config", path = "{path}" } ] },
+  { label = "Train with this config", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".yaml", ".yml"] } ] }, do = [ { call = "start_training", args = ["{path}"] } ] },
+  { label = "Load as model in Tasks", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".ckpt", ".pt", ".safetensors", ".bin"] } ] }, do = [ { open = "model", path = "{path}" } ] },
+  { label = "Import plugin (unmounted)", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".pt"] } ] }, do = [ { handler = "file_import_plugins" } ] },
+  { label = "Load as plugin…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".pt"] } ] }, do = [ { handler = "file_load_plugin" } ] },
+  { label = "Manage in Activation Store", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { handler = "file_open_store_manager" } ] },
+  { label = "Open in Activations Explorer", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { handler = "file_open_activations" } ] },
+  { label = "Open in Vectors & Steering", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { handler = "file_open_vectors" } ] },
+  { label = "Inspect in Lazy Dataset Explorer", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".jsonl", ".json", ".csv", ".tsv", ".conll", ".conllu"] } ] }, do = [ { handler = "file_open_lazy" } ] },
+  { label = "Open in Generative Dataset", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".pl"] } ] }, do = [ { handler = "file_open_generative" } ] },
+  { label = "Preview…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".jsonl", ".csv", ".tsv"] } ] }, do = [ { rpc = "fs.preview", params = { path = "{path}" }, window = "Preview: {name}" } ] },
+  { label = "Preview…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".json", ".txt", ".log", ".md", ".pl"] } ] }, do = [ { rpc = "fs.preview", params = { path = "{path}" }, at = "text", window = "Preview: {name}" } ] },
+  { label = "Annotate…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".jsonl", ".json", ".csv"] } ] }, do = [ { wizard = "annotate", initial = { input = "{path}" } } ] },
+  { sep = true },
+  { label = "Properties…", do = [ { handler = "file_properties" } ] },
+  { label = "Copy path", do = [ { copy = "{path}" } ] },
+  { sep = true },
+  { label = "Add to favourite models", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".ckpt", ".pt", ".safetensors", ".bin"] } ] }, do = [ { file = { op = "fav", kind = "models", path = "{path}" } } ] },
+  { label = "Add to favourite datasets", when = { any = [ { field = "mdat", truthy = true }, { all = [ { field = "dir", is = false }, { field = "ext", in = [".jsonl", ".json", ".csv", ".tsv", ".conll", ".conllu", ".pl"] } ] } ] }, do = [ { file = { op = "fav", kind = "datasets", path = "{path}" } } ] },
+  { sep = true },
+  { label = "Rename…", do = [ { file = { op = "rename" } } ] },
+  { label = "Delete…", do = [ { file = { op = "delete" } } ] },
+]
+blank_menu = [
+  { label = "New folder…", do = [ { file = { op = "mkdir" } } ] },
+  { label = "Refresh", do = [ { handler = "file_refresh" } ] },
+]

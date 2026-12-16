@@ -1,0 +1,151 @@
+# Run Inspector: dedicated single-run deep dive (KPI strip, plots, hyperparameters, notes, tasks).
+
+[page]
+id = "run_detail"
+title = "Run Inspector"
+on_open = ["runs"]
+actions = [
+  { type = "button", text = "← Back to Runs", variant = "ghost", do = [ { nav = "runs" } ] },
+  { type = "button", text = "Export…", variant = "ghost", do = [ { handler = "runs_export", single = true } ] },
+  { type = "button", text = "Refresh", variant = "ghost", do = [ { handler = "run_detail_refresh" } ] },
+]
+
+[source.runs]
+rpc = "runs.list"
+on_answer = "run_detail_runs_loaded"
+
+[source.detail_choices]
+local = "run_detail.choices"
+
+[source.detail_badge]
+local = "run_detail.badge"
+
+[source.detail_kpi]
+local = "run_detail.kpi"
+
+[source.detail_params]
+local = "run_detail.params"
+
+[source.detail_tasks]
+local = "run_detail.tasks"
+
+[source.detail_task_summary]
+local = "run_detail.task_summary"
+
+[source.detail_records]
+local = "run_detail.records"
+
+[source.detail_records_info]
+local = "run_detail.records_info"
+
+[source.metrics_table]
+local = "runs.metrics_table"
+
+[source.plot_state]
+var = "plot_state"
+
+[on.event.metric]
+do = [ { handler = "runs_metric" } ]
+
+[on.event.export_progress]
+do = [ { handler = "runs_export_progress" } ]
+
+# ── Run selector, status badge & live controls ───────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "label", text = "Run", layout = { pad = [[0, 6], 0] } },
+  { type = "combo", id = "detail_run", searchable = true, readonly = false, values_source = "detail_choices", value_column = "id", width = 34, do = [ { handler = "run_detail_select" } ] },
+  { type = "label", id = "detail_status_badge", source = "detail_badge", text = "{detail_badge}", tone = "heading", layout = { pad = [[12, 8], 0] } },
+  { type = "button", text = "Stop", variant = "danger", right = true, layout = { pad = [3, 0] }, do = [ { confirm = "Send stop command to this live run?", do = [ { handler = "run_detail_control", cmd = "stop" } ] } ] },
+  { type = "button", text = "Save checkpoint", variant = "ghost", right = true, layout = { pad = [3, 0] }, do = [ { handler = "run_detail_control", cmd = "save" } ] },
+  { type = "button", text = "Resume", variant = "ghost", right = true, layout = { pad = [3, 0] }, do = [ { handler = "run_detail_control", cmd = "resume" } ] },
+  { type = "button", text = "Pause", variant = "ghost", right = true, layout = { pad = [3, 0] }, do = [ { handler = "run_detail_control", cmd = "pause" } ] },
+]
+
+# ── Overview KPI strip ───────────────────────────────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 6]] }
+children = [
+  { type = "label", id = "detail_kpi_lbl", source = "detail_kpi", text = "{detail_kpi}", tone = "muted", layout = { stretch = "x", grow = true } },
+]
+
+# ── Single-run tabs: Metric Plots, Hyperparameters & Notes, Tasks & Summaries ────────────
+[[view]]
+type = "tabs"
+id = "detail_tabs"
+layout = { stretch = "both", grow = true }
+children = [
+  { tab = "Metric Plots", type = "box", children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+      { type = "label", text = "Smooth" },
+      { type = "slider", id = "smooth", from = 0, to = 0.99, default = 0.0, length = 130, layout = { pad = [6, 0] }, do = [ { handler = "runs_apply_smooth" } ] },
+      { type = "check", id = "logy", text = "Log-Y", layout = { pad = [8, 0] } },
+      { type = "check", id = "xlink", text = "Link X", default = true, layout = { pad = [6, 0] } },
+      { type = "check", id = "hires", text = "Hi-res", layout = { pad = [6, 0] } },
+      { type = "label", text = "X", layout = { pad = [[10, 4], 0] } },
+      { type = "combo", id = "xaxis", values = ["step", "epoch", "time"], width = 7, default = "step", do = [ { handler = "runs_apply_globals" } ] },
+      { type = "label", text = "Cols", layout = { pad = [[10, 4], 0] } },
+      { type = "spin", id = "cols", from = 1, to = 4, default = 2, width = 3, do = [ { handler = "runs_redraw" } ] },
+      { type = "button", text = "+ Add plot…", variant = "ghost", right = true, do = [ { handler = "runs_edit_panel" } ] },
+    ] },
+    { type = "plot_grid", id = "detail_grid", source = "plot_state", default_cols = 2, layout = { stretch = "both", grow = true } },
+  ] },
+  { tab = "Metrics Table", type = "box", fetch = ["metrics_table"], children = [
+    { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+      { type = "label", text = "Filter:", layout = { pad = [[0, 6], 0] } },
+      { type = "entry", id = "detail_metrics_filter", filter_on = "detail_metrics_table", layout = { stretch = "x", grow = true } },
+      { type = "button", text = "+ Plot selected", variant = "primary", from_table = "detail_metrics_table", layout = { pad = [[6, 0], 0] }, do = [ { handler = "runs_plot_metric" } ] },
+    ] },
+    { type = "table", id = "detail_metrics_table", source = "metrics_table", columns = ["metric", "last", "min", "max", "mean", "step", "count"], height = 18, empty = "no metrics logged for this run yet", layout = { stretch = "both", grow = true }, filter_by = "{value.detail_metrics_filter}", on_double = [ { handler = "runs_plot_metric" } ], menu = [
+      { label = "Plot this metric", do = [ { handler = "runs_plot_metric" } ] },
+      { label = "Copy metric name", do = [ { copy = "{row.metric}" } ] },
+      { label = "Copy row", do = [ { copy_row = true } ] },
+    ] },
+  ] },
+  { tab = "Hyperparameters & Notes", type = "paned", orient = "horizontal", children = [
+    { type = "box", weight = 3, children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+        { type = "label", text = "Search", layout = { pad = [[0, 6], 0] } },
+        { type = "entry", id = "param_search", filter_on = "detail_params_table", layout = { stretch = "x", grow = true } },
+      ] },
+      { type = "table", id = "detail_params_table", source = "detail_params", columns = ["key", "value"], height = 18, empty = "no hyperparameters recorded", layout = { stretch = "both", grow = true }, filter_by = "{value.param_search}", menu = [
+        { label = "Search runs with same hyperparameter…", do = [ { handler = "runs_search_same_hparam" } ] },
+        { sep = true },
+        { label = "Copy value", do = [ { copy = "{row.value}" } ] },
+        { label = "Copy key = value", do = [ { copy = "{row.key} = {row.value}" } ] },
+      ] },
+    ] },
+    { type = "box", weight = 2, children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
+        { type = "head", text = "Run notes" },
+        { type = "button", text = "Save note", variant = "primary", right = true, do = [ { handler = "run_detail_save_note" } ] },
+      ] },
+      { type = "textarea", id = "detail_notes", height = 14, layout = { stretch = "both", grow = true } },
+    ] },
+  ] },
+  { tab = "Tasks & Summaries", type = "paned", orient = "horizontal", children = [
+    { type = "box", weight = 2, children = [
+      { type = "head", text = "Task executions", layout = { stretch = "x", pad = [0, [0, 4]] } },
+      { type = "table", id = "detail_tasks_table", source = "detail_tasks", columns = ["id", "task", "phase", "step", "epoch", "elapsed", "records"], height = 18, empty = "no task executions recorded", layout = { stretch = "both", grow = true }, on_select = [ { handler = "run_detail_task_selected" } ] },
+    ] },
+    { type = "box", weight = 3, children = [
+      { type = "head", text = "Task summary", layout = { stretch = "x", pad = [0, [0, 4]] } },
+      { type = "table", id = "detail_summary_table", source = "detail_task_summary", columns = ["key", "value"], height = 8, empty = "select a task execution to view its summary", layout = { stretch = "x", pad = [0, [0, 6]] }, menu = [
+        { label = "Copy value", do = [ { copy = "{row.value}" } ] },
+      ] },
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
+        { type = "head", text = "Task records" },
+        { type = "label", id = "detail_records_info_lbl", source = "detail_records_info", text = "{detail_records_info}", tone = "muted", layout = { pad = [[10, 0], 0] } },
+        { type = "button", text = "Next >", variant = "ghost", right = true, layout = { pad = [3, 0] }, do = [ { handler = "run_detail_records_page", delta = 1 } ] },
+        { type = "button", text = "< Prev", variant = "ghost", right = true, layout = { pad = [3, 0] }, do = [ { handler = "run_detail_records_page", delta = -1 } ] },
+      ] },
+      { type = "table", id = "detail_records_table", source = "detail_records", columns = ["item", "task", "step", "data"], height = 10, empty = "no task records for this execution", layout = { stretch = "both", grow = true }, on_double = [ { handler = "run_detail_inspect_record" } ], menu = [
+        { label = "Inspect record…", do = [ { handler = "run_detail_inspect_record" } ] },
+        { label = "Copy row", do = [ { copy_row = true } ] },
+      ] },
+    ] },
+  ] },
+]

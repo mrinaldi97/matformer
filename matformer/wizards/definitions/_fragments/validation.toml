@@ -1,0 +1,185 @@
+# Shared validation step and declarative task/schedule assembly rules.
+id = "validation"
+title = "Validation"
+description = "Optional validation tasks run periodically during training."
+
+[[fields]]
+name = "validation_enabled"
+kind = "bool"
+label = "Enable validation during training"
+default = false
+
+[[fields]]
+name = "validation_every_n_epochs"
+kind = "int"
+label = "Run every N epochs"
+default = 1
+optional = true
+doc = "Leave empty to disable epoch-based validation."
+when = { field = "validation_enabled", truthy = true }
+
+[[fields]]
+name = "validation_every_n_steps"
+kind = "int"
+label = "Run every N steps"
+default = ""
+optional = true
+doc = "Leave empty to disable step-based validation."
+when = { field = "validation_enabled", truthy = true }
+
+[[fields]]
+name = "val_eval"
+kind = "bool"
+label = "Evaluation (loss, accuracy, perplexity)"
+default = true
+when = { field = "validation_enabled", truthy = true }
+
+[[fields]]
+name = "val_eval_data"
+kind = "path"
+label = "Evaluation dataset (optional)"
+default = ""
+doc = "Leave empty to use Test dataset (generative datasets auto-create a separate-seed 'val' split)."
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_eval", truthy = true }] }
+
+[[fields]]
+name = "val_seed"
+kind = "int"
+label = "Validation random seed"
+default = ""
+optional = true
+doc = "Used for generative validation split (empty uses train_seed + 10000)."
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "data_kind", is = "generative" }] }
+
+[[fields]]
+name = "val_num_samples"
+kind = "int"
+label = "Validation sample count"
+default = 2048
+optional = true
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "data_kind", is = "generative" }] }
+
+[[fields]]
+name = "val_eval_confusion"
+kind = "bool"
+label = "Compute confusion matrix"
+default = false
+advanced = true
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_eval", truthy = true }] }
+
+[[fields]]
+name = "val_masking"
+kind = "bool"
+label = "Masked cloze evaluation"
+default = false
+when = { field = "validation_enabled", truthy = true }
+
+[[fields]]
+name = "val_masking_data"
+kind = "path"
+label = "Masking dataset (optional)"
+default = ""
+doc = "Leave empty to use Test dataset (or Training dataset)."
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_masking", truthy = true }] }
+
+[[fields]]
+name = "val_masking_ratio"
+kind = "float"
+label = "Masking ratio"
+default = 0.15
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_masking", truthy = true }] }
+
+[[fields]]
+name = "val_masking_mode"
+kind = "choice"
+label = "Masking mode"
+default = "maskerator"
+options = ["maskerator", "auto", "manual"]
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_masking", truthy = true }] }
+
+[[fields]]
+name = "val_activation_analysis"
+kind = "bool"
+label = "Activation analysis"
+default = false
+when = { field = "validation_enabled", truthy = true }
+
+[[fields]]
+name = "val_activation_data"
+kind = "path"
+label = "Activation analysis dataset (optional)"
+default = ""
+doc = "Leave empty to use Test dataset (or Training dataset)."
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_activation_analysis", truthy = true }] }
+
+[[fields]]
+name = "val_static_analysis"
+kind = "bool"
+label = "Static model analysis (weights and norms)"
+default = false
+when = { field = "validation_enabled", truthy = true }
+
+[[fields]]
+name = "val_sandbox_configs"
+kind = "paths"
+label = "Sandbox training YAML configs"
+default = []
+advanced = true
+doc = "Optional child training configs executed as sandbox validation."
+when = { field = "validation_enabled", truthy = true }
+
+# -- Declarative validation config rules --
+[[config_rules]]
+priority = 30
+when = { field = "validation_enabled", truthy = true }
+set_var = { _val_ref = "train", _val_ls = "${training.learning_signals.0 | nonempty}" }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "test_data_root", truthy = true }] }
+set_var = { _val_ref = "test" }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "_val_ref", is = "train" }, { field = "data.0.type", is = "generative" }] }
+set_var = { _def_val_seed = "${data.0.seed ?? 42 | add(10000)}", _def_val_n = "${data.0.num_samples ?? 1024 | min(2048)}", _val_seed_i = "${val_seed | int}", _val_n_p = "${val_num_samples | positive}" }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "_val_ref", is = "train" }, { field = "data.0.type", is = "generative" }] }
+set_var = { _val_ref = "val" }
+clone = { from = "data.0", to = "data", skip_if_name_exists = true, overrides = { name = "val", seed = "${_val_seed_i ?? _def_val_seed}", num_samples = "${_val_n_p ?? _def_val_n}" } }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_eval", truthy = true }] }
+ensure_ref = { source_field = "val_eval_data", list_path = "data", fallback = "${_val_ref}", set_var = "_eval_ref", name_prefix = "task_data", prune_section = "data", drop = ["mdat_dataset"], infer_variant = "file_extensions" }
+append = { path = "task", unique_name = true, item = { name = "val_eval", type = "evaluation", ref_data = "${_eval_ref}", learning_signal = "${_val_ls}", compute_confusion_matrix = "${val_eval_confusion | flag}" } }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_masking", truthy = true }] }
+ensure_ref = { source_field = "val_masking_data", list_path = "data", fallback = "${_val_ref}", set_var = "_mask_ref", name_prefix = "task_data", prune_section = "data", drop = ["mdat_dataset"], infer_variant = "file_extensions" }
+append = { path = "task", unique_name = true, item = { name = "val_masking", type = "masking", ref_data = "${_mask_ref}", masking_ratio = "${val_masking_ratio ?? 0.15 | float}", mode = "${val_masking_mode ?? 'maskerator'}" } }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_activation_analysis", truthy = true }] }
+ensure_ref = { source_field = "val_activation_data", list_path = "data", fallback = "${_val_ref}", set_var = "_act_ref", name_prefix = "task_data", prune_section = "data", drop = ["mdat_dataset"], infer_variant = "file_extensions" }
+append = { path = "task", unique_name = true, item = { name = "val_activation_analysis", type = "activation_analysis", ref_data = "${_act_ref}" } }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_static_analysis", truthy = true }] }
+append = { path = "task", unique_name = true, item = { name = "val_static_analysis", type = "static_model_analysis" } }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "val_sandbox_configs", truthy = true }] }
+append = { path = "task", unique_name = true, item = { name = "val_sandbox", type = "sandbox_train", sandbox_configs = "${val_sandbox_configs | list}" } }
+
+[[config_rules]]
+priority = 30
+when = { all = [{ field = "validation_enabled", truthy = true }, { field = "task", truthy = true }] }
+for_each = "task"
+append = { path = "validation", item = { name = "${_item.name}_schedule", ref_task = "${_item.name}", every_n_epochs = "${validation_every_n_epochs | positive}", every_n_steps = "${validation_every_n_steps | positive}" } }

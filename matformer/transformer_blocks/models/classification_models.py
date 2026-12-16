@@ -12,7 +12,27 @@ from matformer.transformer_blocks import TransformerWithEmbeddingHead, Transform
 from matformer.matformer_module import MatformerModule
 from matformer.dataclasses.tensors_dataclasses import NormalTensor
 
-@registry.register_dataclass("plugin", "classification", default=True)
+def pool_sequence(tensor, padding_mask=None, pool="mean"):
+    """One vector per sequence from (B, T, D); `padding_mask` True marks padding.
+
+    The one implementation shared by the classification head and the vector collector, so a
+    pooling type means the same thing in a probe and in a stored vector."""
+    if pool == "cls":
+        return tensor[:, 0, :]
+    if padding_mask is None:
+        padding_mask = torch.zeros(tensor.shape[:2], dtype=torch.bool, device=tensor.device)
+    keep = (~padding_mask).unsqueeze(-1)
+    if pool == "mean":
+        return (tensor * keep).sum(1) / keep.sum(1).clamp(min=1e-9)
+    if pool == "max":
+        return tensor.masked_fill(padding_mask.unsqueeze(-1), float('-inf')).max(1).values
+    if pool == "last":
+        last = (~padding_mask).sum(1).clamp(min=1) - 1
+        return tensor.gather(1, last[:, None, None].expand(-1, 1, tensor.shape[-1])).squeeze(1)
+    raise ValueError(f"Pooling type '{pool}' not in ['cls', 'mean', 'max', 'last', 'attention']")
+
+
+@registry.register_dataclass("plugin", "classification")
 @dataclass
 class ClassificationPluginConfig(PluginConfig):
     scope: Literal["sequence", "token"] = "sequence"
@@ -31,6 +51,7 @@ class ClassificationPluginConfig(PluginConfig):
     # if True, the plugin stores its logits in the cache instead of returning them
     # (used for probes; keeps the plugin "passive")
     as_probe: bool = False
+    early_exit: bool = False                       # when active (as_probe=False), abort remaining layers and return logits
     do_rms_norm: bool = False
     rms_elementwise_affine: bool = False
     exclude_end_from_norm: bool = True #Don't compute RMS norm if plugin is mounted on "final_norm"
@@ -38,6 +59,7 @@ class ClassificationPluginConfig(PluginConfig):
     l1_penalty: float = 0.0
     random_proj_dim: Optional[int] = None
     random_proj_seed: int = 0
+    label2id: Optional[Dict[str, int]] = None
 
 @registry.register("plugin", "classification", "default")
 class ClassificationPlugin(Plugin):
@@ -127,23 +149,9 @@ class ClassificationPlugin(Plugin):
             torch.zeros(tensor.shape[:2], dtype=torch.bool, device=tensor.device),
         ).to(device=tensor.device, dtype=torch.bool)
         pt = self.config.pooling_type
-        if pt == 'cls':
-            return tensor[:, 0, :]
         if pt == 'attention':
             return self._attn_pooled(tensor, padding_mask)
-        keep = (~padding_mask).unsqueeze(-1)
-        if pt == 'mean':
-            return (tensor * keep).sum(1) / keep.sum(1).clamp(min=1e-9)
-        if pt == 'max':
-            return tensor.masked_fill(
-                padding_mask.unsqueeze(-1), float('-inf')
-            ).max(1).values
-        if pt == 'last':
-            last = (~padding_mask).sum(1).clamp(min=1) - 1
-            return tensor.gather(
-                1, last[:, None, None].expand(-1, 1, tensor.shape[-1])
-            ).squeeze(1)
-        raise ValueError(f"Pooling type '{pt}' not in ['cls', 'mean', 'max', 'last', 'attention']")
+        return pool_sequence(tensor, padding_mask, pt)
 
     def _compute(self, x):
         if self.classification_transformer:
@@ -156,8 +164,6 @@ class ClassificationPlugin(Plugin):
         if self.config.scope == 'token':
             t = x.tensor.to(self.classification_head.inner.weight.dtype)
             return self.classification_head(self.dropout(NormalTensor(tensor=t))).tensor
-        if self.config.do_rms_norm:
-            F.rms_norm(x.tensor.float(), x.tensor.shape[-1:])
         pooled = self._pooled(x.pad()) # Padding before pooling
         if self.random_proj is not None:
             pooled = pooled.float() @ self.random_proj
@@ -170,6 +176,9 @@ class ClassificationPlugin(Plugin):
             # stored under the socket address; "@n" marks the n-th pass in looped models
             key = self.address if not self.visit else f"{self.address}@{self.visit}"
             self.cache.storage.setdefault('probe_outputs', {})[key] = logits
+            return None
+        if self.config.early_exit or self.layer_idx is not None:
+            self.cache.storage['active_classifier_output'] = logits
             return None
         return logits
 
@@ -205,7 +214,14 @@ class ClassificationConfig(ModelConfig):
     base_model_hf: bool = False #wether the base model is from huggingface or not
     do_rms_norm: bool = False
     rms_elementwise_affine: bool = False
+    exclude_end_from_norm: bool = True
     in_features: Optional[int] = None
+    classification_target: str = "*.final_norm"
+    early_exit: bool = False
+    random_proj_dim: Optional[int] = None
+    random_proj_seed: int = 0
+    label2id: Optional[Dict[str, int]] = None
+
 @registry.register("model", "classification", "default")
 class TransformerWithClassificationHead(MatformerModule):
     encoder: "transparent"
@@ -217,7 +233,9 @@ class TransformerWithClassificationHead(MatformerModule):
         self.encoder = TransformerWithLMHead(config=config, cache=self.cache)
 
     def default_plugins(self):
-        return [("*.final_norm", classification_plugin_config(self.config, as_probe=False))]
+        target = getattr(self.config, "classification_target", None) or "*.final_norm"
+        return [(target, classification_plugin_config(self.config, as_probe=False))]
+
     def forward(self, x, attention_mask=None, **kwargs):
         return self.encoder(x, return_type='hidden', **kwargs)
 
@@ -228,16 +246,7 @@ class TransformerWithClassificationHead(MatformerModule):
 @dataclass
 class MultiProbeConfig(ClassificationConfig):
     probe_targets: List[str] = field(default_factory=lambda: ["*.layers.*.layer_output","*final_norm"])
-    base_model: Optional[str] = None
-    base_model_hf: bool = False
-    base_model: Optional[str] = None #The path (or repo name) of the base model to take config and weights from
-    base_model_hf: bool = False #wether the base model is from huggingface or not
-    do_rms_norm: bool = False
-    rms_elementwise_affine: bool = False
     l1_penalty: float = 0.0
-    random_proj_dim: Optional[int] = None
-    random_proj_seed: int = 0
-    in_features: Optional[int] = None
 @registry.register("model", "multiprobe", "default")
 class MultiProbeClassifier(MatformerModule):
     def __init__(self, config, cache=None, **kwargs):
@@ -247,11 +256,22 @@ class MultiProbeClassifier(MatformerModule):
         self.encoder = TransformerWithEmbeddingHead(config=config, cache=self.cache)
 
     def default_plugins(self):
+        """One probe per target. An entry is a socket pattern, or a dict `{"target": pattern, ...}`
+        when that probe needs fields of its own: a probe on an SAE's latents sees `d_sae` features,
+        not the model's hidden size, so `in_features` (and pooling) cannot be shared with the probes
+        on the residual stream -- and without this they could not be trained together."""
         targets = self.config.probe_targets
         if isinstance(targets, str):
             targets = [targets]
-        cfg = classification_plugin_config(self.config, as_probe=True)
-        return [(target, cfg) for target in targets]
+        plugins = []
+        for entry in targets:
+            overrides = dict(entry) if isinstance(entry, dict) else {}
+            target = overrides.pop("target", entry if not overrides else None)
+            if target is None:
+                raise ValueError(f"a probe entry needs a 'target': {entry}")
+            plugins.append((target, classification_plugin_config(self.config, as_probe=True,
+                                                                 **overrides)))
+        return plugins
 
     def forward(self, x, **kwargs):
         self.cache.storage['probe_outputs'] = {}

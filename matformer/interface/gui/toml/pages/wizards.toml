@@ -1,0 +1,36 @@
+# Wizards: every TOML wizard definition the server exposes, grouped by category.
+# Mirrors wizardpage.py. Double-click one, or press Open; the dialog is a renderer, not a form.
+
+[page]
+id = "wizards"
+title = "Wizards"
+subtitle_of = "{count.wizards} wizards"
+on_open = ["wizards"]
+
+[source.wizards]
+rpc = "wizard.list"
+
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 6]] }
+children = [
+  { type = "label", text = "Search:" },
+  { type = "entry", id = "filter", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] }, filter_on = "wizard_tree" },
+  { type = "button", text = "Open", variant = "primary", layout = { pad = [4, 0] }, from_table = "wizard_tree", do = [{ wizard = "{row.id}" }] },
+  { type = "button", text = "Refresh", variant = "ghost", do = [{ refresh = ["wizards"] }] },
+]
+
+[[view]]
+type = "tree"
+id = "wizard_tree"
+source = "wizards"
+group_by = "category"
+label = "{row.title}"
+key_heading = "Wizard"
+columns = ["description"]
+width = 310
+height = 20
+empty = "no wizards on this server"
+filter_by = "{value.filter}"
+layout = { stretch = "both", grow = true }
+on_double = [{ wizard = "{row.id}" }]

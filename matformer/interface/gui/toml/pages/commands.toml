@@ -1,0 +1,44 @@
+# Commands: the server's own manual (rpc.list) plus the commands that raised (rpc.failures).
+# Nothing is hardcoded: a new command appears when it is registered.
+
+[page]
+id = "commands"
+title = "Commands"
+subtitle = "RPC methods exposed by this server and recent failures"
+on_open = ["cmds", "failures"]
+
+[source.cmds]
+rpc = "rpc.list"
+
+[source.failures]
+rpc = "rpc.failures"
+
+[[view]]
+type = "row"
+layout = { stretch = "x" }
+children = [
+  { type = "entry", id = "filter", filter_on = "cmds", layout = { side = "left", stretch = "x", grow = true, pad = [[0, 6], 0] } },
+  { type = "button", text = "Run with params…", variant = "primary", from_table = "cmds", enable_if = "{row.method}", layout = { pad = [[0, 4], 0] }, do = [{ dialog = "run_cmd" }] },
+  { type = "button", text = "Refresh", variant = "ghost", do = [{ refresh = true }] },
+]
+
+[[view]]
+type = "paned"
+orient = "vertical"
+layout = { stretch = "both", grow = true, pad = [0, 6] }
+children = [
+  { type = "table", id = "cmds", weight = 3, source = "cmds", transform = "rename", rename = { name = "method" }, columns = ["method", "doc"], height = 12, empty = "no server", empty_filtered = "no matching command", filter_by = "{value.filter}", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ dialog = "run_cmd" }], menu = [ { label = "Run with params…", do = [{ dialog = "run_cmd" }] }, { label = "Run (no params)", do = [{ rpc = "{row.method}", into = "detail" }] }, { sep = true }, { label = "Copy method name", do = [{ copy = "{row.method}" }] } ] },
+  { type = "box", weight = 2, children = [ { type = "row", layout = { stretch = "x" }, children = [ { type = "head", text = "Failures" }, { type = "button", text = "Clear", variant = "ghost", width = 6, right = true, do = [{ rpc = "rpc.failures", params = { clear = true }, refresh = ["failures"] }] }, ] }, { type = "table", id = "failures_table", source = "failures", columns = ["at", "method", "error"], height = 6, empty = "no failed command", layout = { stretch = "both", grow = true }, on_double = [{ rpc = "rpc.failures", params = { index = "{index}" }, into = "detail", replace = true, line = "{result.text}" }], menu = [ { label = "Inspect traceback", do = [{ rpc = "rpc.failures", params = { index = "{index}" }, into = "detail", replace = true, line = "{result.text}" }] }, { label = "Copy method", do = [{ copy = "{row.method}" }] }, { sep = true }, { label = "Clear all failures", do = [{ rpc = "rpc.failures", params = { clear = true }, refresh = ["failures"] }] } ] }, { type = "console", id = "detail", rows = 6, layout = { stretch = "both", grow = true } }, ] },
+]
+
+[dialog.run_cmd]
+title = "Run RPC — {row.method}"
+accept = "Run"
+min_width = 560
+explicit = true
+fields = [
+  { name = "method", label = "Method", kind = "text", default = "{row.method}" },
+  { name = "params", label = "Params (JSON object)", kind = "json", default = "{}" },
+]
+require = [ "method" ]
+do = [ { rpc = "{answers.method}", params = "{answers.params}", into = "detail", replace = true } ]

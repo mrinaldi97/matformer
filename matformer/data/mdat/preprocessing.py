@@ -12,6 +12,7 @@ import os
 import orjson
 from tqdm import tqdm
 
+from matformer.utils.env_variables import MDAT_JSONL_READ_BYTES
 from .lmdb_store import LMDBDataset
 
 
@@ -52,7 +53,7 @@ def HuggingFaceIterator(dataset_path, logger, dataset_args, dataset_config='', d
         yield item
 
 
-def JSONIterator(json_path, logger, dataset_args={}, progress_bar=True, batch_size_bytes=16 * 1024 * 1024, skip=0):
+def JSONIterator(json_path, logger, dataset_args={}, progress_bar=True, batch_size_bytes=MDAT_JSONL_READ_BYTES, skip=0):
     file_size = os.path.getsize(json_path)
 
     ProgressBar = tqdm if progress_bar else _NullProgressBar
@@ -91,12 +92,10 @@ def CSVIterator(csv_path, logger, dataset_args={}, progress_bar=True, skip=0):
     """Read a CSV file as one document per row. The column names become the document keys;
     `data_key` later selects the raw text column. `dataset_args` accepts `delimiter`."""
     delimiter = (dataset_args or {}).get('delimiter', ',')
-    file_size = os.path.getsize(csv_path)
     ProgressBar = tqdm if progress_bar else _NullProgressBar
     with open(csv_path, newline='', encoding='utf-8') as handle:
         reader = csv.DictReader(handle, delimiter=delimiter)
-        with ProgressBar(total=file_size, unit='B', unit_scale=True,
-                         desc="Processing CSV file...") as pbar:
+        with ProgressBar(unit='rows', desc="Processing CSV file...") as pbar:
             for i, row in enumerate(reader):
                 pbar.update(1)
                 if i >= skip:

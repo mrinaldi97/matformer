@@ -1,4 +1,42 @@
 """TOML wizard definitions and their renderer-independent engine."""
-from .engine import action, catalog, config_document, load, plan, schema, substitute, validate
+from .engine import (
+    CATEGORY_ORDER,
+    DEFINITIONS,
+    SECTIONS,
+    action,
+    catalog,
+    categories,
+    category_docs,
+    config_document,
+    definitions,
+    export_bundle,
+    load,
+    parse_string_list,
+    plan,
+    schema,
+    substitute,
+    to_json,
+    validate,
+    validate_step,
+)
 
-__all__ = ["action", "catalog", "config_document", "load", "plan", "schema", "substitute", "validate"]
+__all__ = [
+    "CATEGORY_ORDER",
+    "DEFINITIONS",
+    "SECTIONS",
+    "action",
+    "catalog",
+    "categories",
+    "category_docs",
+    "config_document",
+    "definitions",
+    "export_bundle",
+    "load",
+    "parse_string_list",
+    "plan",
+    "schema",
+    "substitute",
+    "to_json",
+    "validate",
+    "validate_step",
+]

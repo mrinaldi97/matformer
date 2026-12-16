@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="data-module.html">Data modules</a></li><li><a class="nav-link" href="mdat.html">MDAT</a></li><li><a class="nav-link" href="mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link current" href="mdat-tutorial-labels-multimodal.html" aria-current="page">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Data</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/data/mdat/mdat_common.py.html"><code>matformer/data/mdat/mdat_common.py</code></a> <a href="../file/matformer/data/mdat/splitters/continuous_tensor.py.html"><code>matformer/data/mdat/splitters/continuous_tensor.py</code></a> <a href="../file/matformer/data/matformer_data_module.py.html"><code>matformer/data/matformer_data_module.py</code></a> <a href="../file/matformer/data/lazy_dataset.py.html"><code>matformer/data/lazy_dataset.py</code></a></div>
+    
+<a id="top"></a><h1 id="mdat-tutorial-labels-contrastive-metadata-multimodal-tensors">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors<a class="headerlink" href="#mdat-tutorial-labels-contrastive-metadata-multimodal-tensors" title="Permanent link"></a></h1>
+<p>This tutorial shows how to use MDAT for supervised classification/regression, contrastive interpretability with <code>metadata_columns</code>, converting a <code>LazyDataset</code> to <code>MDat</code>, and storing/chunking continuous multimodal tensors (such as audio or vision autoencoder latents).</p>
+<h2 id="1-convert-a-labelled-lazydataset-into-an-mdat"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>1. Convert a labelled <code>LazyDataset</code> into an <code>MDat</code><a class="headerlink" href="#1-convert-a-labelled-lazydataset-into-an-mdat" title="Permanent link"></a></h2>
+<p>Any JSONL, CSV, HuggingFace, or CoNLL dataset configured with <code>LazyDataModuleConfig</code> can be materialized into a standalone <code>MDat</code> with <code>to_mdat()</code>, preserving text, labels, and metadata:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.matformer_data_module</span><span class="w"> </span><span class="kn">import</span> <span class="n">LazyDataModule</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.dataclasses.data_dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">LazyDataModuleConfig</span>
+
+<span class="n">lazy_cfg</span> <span class="o">=</span> <span class="n">LazyDataModuleConfig</span><span class="p">(</span>
+    <span class="n">data_root</span><span class="o">=</span><span class="s2">&quot;data/contrastive_pairs.jsonl&quot;</span><span class="p">,</span>
+    <span class="n">file_format</span><span class="o">=</span><span class="s2">&quot;jsonl&quot;</span><span class="p">,</span>
+    <span class="n">text_column</span><span class="o">=</span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+    <span class="n">task</span><span class="o">=</span><span class="s2">&quot;sentence-level&quot;</span><span class="p">,</span>
+    <span class="n">label_column</span><span class="o">=</span><span class="s2">&quot;harmful&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">lazy_dm</span> <span class="o">=</span> <span class="n">LazyDataModule</span><span class="p">(</span><span class="n">lazy_cfg</span><span class="p">)</span>
+<span class="n">summary</span> <span class="o">=</span> <span class="n">lazy_dm</span><span class="o">.</span><span class="n">to_mdat</span><span class="p">(</span>
+    <span class="s2">&quot;mdats/contrastive&quot;</span><span class="p">,</span>
+    <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">strategy_name</span><span class="o">=</span><span class="s2">&quot;minerva512&quot;</span><span class="p">,</span>
+    <span class="n">strategy_dict</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+    <span class="n">pretokenize</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+</code></pre></div>
+
+<h2 id="2-stream-labels-and-contrastive-metadata-through-mdatdatamodule"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>2. Stream labels and contrastive metadata through <code>MDATDataModule</code><a class="headerlink" href="#2-stream-labels-and-contrastive-metadata-through-mdatdatamodule" title="Permanent link"></a></h2>
+<p><code>MDATDataModuleConfig</code> inherits all label fields (<code>task</code>, <code>label_column</code>, <code>label2id</code>, <code>id2label</code>, <code>scan_labels</code>, <code>missing_label_values</code>) and metadata filters (<code>keep_metadata</code>, <code>metadata_columns</code>) from <code>DataConfig</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.matformer_data_module</span><span class="w"> </span><span class="kn">import</span> <span class="n">MDATDataModule</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.dataclasses.data_dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MDATDataModuleConfig</span>
+
+<span class="n">cfg</span> <span class="o">=</span> <span class="n">MDATDataModuleConfig</span><span class="p">(</span>
+    <span class="n">data_root</span><span class="o">=</span><span class="s2">&quot;mdats/contrastive&quot;</span><span class="p">,</span>
+    <span class="n">mdat_strategy</span><span class="o">=</span><span class="s2">&quot;minerva512&quot;</span><span class="p">,</span>
+    <span class="n">iteration_modality</span><span class="o">=</span><span class="s2">&quot;chunked_tokens&quot;</span><span class="p">,</span>
+    <span class="n">max_seq_len</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+    <span class="n">task</span><span class="o">=</span><span class="s2">&quot;sentence-level&quot;</span><span class="p">,</span>
+    <span class="n">label_column</span><span class="o">=</span><span class="s2">&quot;harmful&quot;</span><span class="p">,</span>
+    <span class="n">metadata_columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;harmful&quot;</span><span class="p">,</span> <span class="s2">&quot;positive&quot;</span><span class="p">,</span> <span class="s2">&quot;topic&quot;</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">dm</span> <span class="o">=</span> <span class="n">MDATDataModule</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">num_devices</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">dm</span><span class="o">.</span><span class="n">setup</span><span class="p">()</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Label maps:&quot;</span><span class="p">,</span> <span class="n">dm</span><span class="o">.</span><span class="n">get_label_maps</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Class weights:&quot;</span><span class="p">,</span> <span class="n">dm</span><span class="o">.</span><span class="n">get_class_weights</span><span class="p">())</span>
+
+<span class="n">batch</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">dm</span><span class="o">.</span><span class="n">train_dataloader</span><span class="p">()))</span>
+<span class="n">labels</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">attributes</span><span class="p">[</span><span class="s2">&quot;labels&quot;</span><span class="p">]</span>         <span class="c1"># [B] torch.long (repeated on each chunk)</span>
+<span class="n">harmful</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">meta_tensor</span><span class="p">(</span><span class="s2">&quot;harmful&quot;</span><span class="p">)</span>      <span class="c1"># [B] torch.Tensor for contrastive directions</span>
+<span class="n">topics</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">meta</span><span class="p">(</span><span class="s2">&quot;topic&quot;</span><span class="p">)</span>                <span class="c1"># list[str]</span>
+</code></pre></div>
+
+<p>Only the columns listed in <code>metadata_columns</code> are carried in <code>TensorDC.attributes["metadata"]</code>, keeping batches lean while enabling <code>ActivationStore</code>, plugins, and contrastive direction extraction identically across <code>LazyDataModule</code> and <code>MDATDataModule</code>.</p>
+<h2 id="3-store-tensors-and-binary-files-with-columnspec"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>3. Store tensors and binary files with <code>ColumnSpec</code><a class="headerlink" href="#3-store-tensors-and-binary-files-with-columnspec" title="Permanent link"></a></h2>
+<p>Define extra LMDB columns via <code>ColumnSpec</code> when creating a dataset or opening <code>mdat_writer</code>. Fixed shapes store headerless C-contiguous bytes; variable shapes (such as <code>[-1, D]</code> frame sequences) automatically store a compact shape header:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.mdat</span><span class="w"> </span><span class="kn">import</span> <span class="n">ColumnSpec</span><span class="p">,</span> <span class="n">mdat_writer</span><span class="p">,</span> <span class="n">mdat_reader</span>
+
+<span class="n">specs</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">ColumnSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;audio_latents&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;tensor&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">64</span><span class="p">],</span> <span class="n">modality</span><span class="o">=</span><span class="s2">&quot;audio&quot;</span><span class="p">,</span> <span class="n">modality_id</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">ColumnSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;clip_emb&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;tensor&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;float16&quot;</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">[</span><span class="mi">768</span><span class="p">],</span> <span class="n">modality</span><span class="o">=</span><span class="s2">&quot;image&quot;</span><span class="p">,</span> <span class="n">modality_id</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
+    <span class="n">ColumnSpec</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;thumbnail&quot;</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;bytes&quot;</span><span class="p">),</span>
+<span class="p">]</span>
+
+<span class="k">with</span> <span class="n">mdat_writer</span><span class="p">(</span><span class="s2">&quot;mdats/multimodal&quot;</span><span class="p">,</span> <span class="n">data_column</span><span class="o">=</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">modality</span><span class="o">=</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">specs</span><span class="p">)</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">100</span><span class="p">):</span>
+        <span class="n">w</span><span class="o">.</span><span class="n">write</span><span class="p">({</span>
+            <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;Clip </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2"> transcript with metadata.&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;label&quot;</span><span class="p">:</span> <span class="n">i</span> <span class="o">%</span> <span class="mi">2</span><span class="p">,</span>
+            <span class="s2">&quot;audio_latents&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">40</span> <span class="o">+</span> <span class="n">i</span><span class="p">,</span> <span class="mi">64</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span>
+            <span class="s2">&quot;clip_emb&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">768</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">),</span>
+            <span class="s2">&quot;thumbnail&quot;</span><span class="p">:</span> <span class="sa">b</span><span class="s2">&quot;</span><span class="se">\x89</span><span class="s2">PNG...&quot;</span><span class="p">,</span>
+        <span class="p">})</span>
+
+<span class="k">with</span> <span class="n">mdat_reader</span><span class="p">(</span><span class="s2">&quot;mdats/multimodal&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">r</span><span class="p">:</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">r</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;audio_latents&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;clip_emb&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;thumbnail&quot;</span><span class="p">]))</span>
+</code></pre></div>
+
+<p>For non-text-only datasets (such as audio-only or vision-only feature corpora), pass <code>data_column=None</code> (or omit <code>'data'</code> from <code>db_types</code>): ingestion relaxes text-only length filters automatically.</p>
+<h2 id="4-chunk-continuous-autoencoder-sequences-emit-modality-masks"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>4. Chunk continuous autoencoder sequences &amp; emit modality masks<a class="headerlink" href="#4-chunk-continuous-autoencoder-sequences-emit-modality-masks" title="Permanent link"></a></h2>
+<p>Long continuous sequences (<code>[T, D]</code>) use the built-in <code>chunk_continuous_tensors</code> splitter with <code>tokenizer_type: "none"</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">matformer.data.mdat</span><span class="w"> </span><span class="kn">import</span> <span class="n">MDat</span>
+
+<span class="n">ds</span> <span class="o">=</span> <span class="n">MDat</span><span class="o">.</span><span class="n">open_standalone</span><span class="p">(</span><span class="s2">&quot;mdats/multimodal&quot;</span><span class="p">,</span> <span class="n">readonly</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">audio_strategy</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;strategy_name&quot;</span><span class="p">:</span> <span class="s2">&quot;audio_ae_16&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;tokenizer_type&quot;</span><span class="p">:</span> <span class="s2">&quot;none&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;tokenizer_name&quot;</span><span class="p">:</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;splitter_class&quot;</span><span class="p">:</span> <span class="s2">&quot;chunk_continuous_tensors&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;splitter_init&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;dtype&quot;</span><span class="p">:</span> <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="s2">&quot;modality_id&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span>
+    <span class="s2">&quot;modality&quot;</span><span class="p">:</span> <span class="s2">&quot;audio&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;chunk_size&quot;</span><span class="p">:</span> <span class="mi">16</span><span class="p">,</span>
+    <span class="s2">&quot;wants_from_db&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;audio_latents&quot;</span><span class="p">],</span>
+    <span class="s2">&quot;wants_raw&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">&quot;returns&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;features&quot;</span><span class="p">,</span> <span class="s2">&quot;chunks&quot;</span><span class="p">,</span> <span class="s2">&quot;token_modality_ids&quot;</span><span class="p">],</span>
+    <span class="s2">&quot;supports_batch&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">&quot;required_databases&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;features&quot;</span><span class="p">,</span> <span class="s2">&quot;chunks&quot;</span><span class="p">,</span> <span class="s2">&quot;token_modality_ids&quot;</span><span class="p">],</span>
+<span class="p">}</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">container</span><span class="o">.</span><span class="n">register_strategy</span><span class="p">(</span><span class="s2">&quot;audio_ae_16&quot;</span><span class="p">,</span> <span class="n">audio_strategy</span><span class="p">)</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">pretokenize</span><span class="p">(</span><span class="s2">&quot;audio_ae_16&quot;</span><span class="p">,</span> <span class="n">parallel</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">shuffle</span><span class="p">(</span><span class="s2">&quot;default&quot;</span><span class="p">)</span>
+<span class="n">ds</span><span class="o">.</span><span class="n">container</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</code></pre></div>
+
+<p>Load it with <code>MDATDataModule</code> at any multiple of <code>chunk_size</code> (e.g. <code>max_seq_len=32</code> joins two 16-frame chunks):</p>
+<div class="highlight"><pre><span></span><code><span class="n">cfg</span> <span class="o">=</span> <span class="n">MDATDataModuleConfig</span><span class="p">(</span>
+    <span class="n">data_root</span><span class="o">=</span><span class="s2">&quot;mdats/multimodal&quot;</span><span class="p">,</span>
+    <span class="n">mdat_strategy</span><span class="o">=</span><span class="s2">&quot;audio_ae_16&quot;</span><span class="p">,</span>
+    <span class="n">iteration_modality</span><span class="o">=</span><span class="s2">&quot;chunked_features&quot;</span><span class="p">,</span>
+    <span class="n">max_seq_len</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">extra_columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;clip_emb&quot;</span><span class="p">],</span>
+    <span class="n">modality_mask</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">varlen_strategy</span><span class="o">=</span><span class="s2">&quot;unpadding&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">dm</span> <span class="o">=</span> <span class="n">MDATDataModule</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">num_devices</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">dm</span><span class="o">.</span><span class="n">setup</span><span class="p">()</span>
+
+<span class="n">batch</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">dm</span><span class="o">.</span><span class="n">train_dataloader</span><span class="p">()))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">tensor</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>                              <span class="c1"># [total_frames, 64] float32</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">following_attributes</span><span class="p">[</span><span class="s2">&quot;token_modality_ids&quot;</span><span class="p">])</span>  <span class="c1"># [total_frames] int64</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">attributes</span><span class="p">[</span><span class="s2">&quot;modality_mask&quot;</span><span class="p">])</span>               <span class="c1"># [B, M] bool</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">batch</span><span class="o">.</span><span class="n">attributes</span><span class="p">[</span><span class="s2">&quot;clip_emb&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>              <span class="c1"># [B, 768] float16</span>
+
+<span class="c1"># Padding and unpadding keep token_modality_ids aligned automatically:</span>
+<span class="n">padded</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">pad</span><span class="p">()</span>
+<span class="k">assert</span> <span class="n">padded</span><span class="o">.</span><span class="n">tensor</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="n">padded</span><span class="o">.</span><span class="n">following_attributes</span><span class="p">[</span><span class="s2">&quot;token_modality_ids&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#1-convert-a-labelled-lazydataset-into-an-mdat">1. Convert a labelled LazyDataset into an MDat</a></li><li><a href="#2-stream-labels-and-contrastive-metadata-through-mdatdatamodule">2. Stream labels and contrastive metadata through MDATDataModule</a></li><li><a href="#3-store-tensors-and-binary-files-with-columnspec">3. Store tensors and binary files with ColumnSpec</a></li><li><a href="#4-chunk-continuous-autoencoder-sequences-emit-modality-masks">4. Chunk continuous autoencoder sequences &amp;amp; emit modality masks</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

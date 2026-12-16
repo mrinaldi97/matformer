@@ -4,79 +4,213 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Write a plugin · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
 <link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
 <link rel="stylesheet" href="../assets/pygments.css">
 </head>
-<body class="doc-page">
+<body class="doc-page has-toc">
 <a class="skip-link" href="#content">Skip to content</a>
 <header class="site-header">
-  <div class="brand-row">
-    <a class="brand" href="../index.html">matformer<span>.docs</span></a>
-    <nav class="top-nav"><a class="" href="../index.html">Documentation</a><a class="" href="../registry/index.html">Registry</a><a class="" href="../configuration/index.html">Configuration</a><a class="" href="../tools/commands.html">Commands</a><a class="" href="../file/index.html">Repository</a><a class="external" href="https://github.com/mrinaldi97/matformer">GitHub</a></nav>
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
   </div>
 </header>
 <div class="layout">
-  <aside class="sidebar" id="sidebar"><details class="nav-section"><summary>Introduction</summary><ul><li><a href="../index.html">Matformer</a></li><li><a href="../intro/limitations.html">Limitations</a></li><li><a href="../intro/env-vars.html">Environment variables</a></li></ul></details><details class="nav-section"><summary>Core</summary><ul><li><a href="../components/registry.html">The Matformer Registry</a></li><li><a href="../components/configuration.html">Configuration</a></li><li><a href="../components/transformer.html">Transformer architecture</a></li><li><a href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a href="../components/plugins.html">Plugins</a></li><li><a href="../components/virtual-models.html">Virtual models and activation stores</a></li><li><a href="../components/matformer-module.html">MatformerModule</a></li><li><a href="../components/tensors.html">TensorsDC</a></li><li><a href="../components/cache.html">The cache</a></li><li><a href="../components/maskerator.html">The Maskerator</a></li><li><a href="../components/tokenizers.html">Tokenizers</a></li><li><a href="../components/source-layout.html">Source layout</a></li></ul></details><details class="nav-section"><summary>Training</summary><ul><li><a href="../training/wrapper.html">MatformerWrapper</a></li><li><a href="../training/trainer.html">MatformerTrainer</a></li><li><a href="../training/learning-signals.html">Learning signals</a></li><li><a href="../training/logger.html">Logging</a></li><li><a href="../training/control.html">Control</a></li><li><a href="../training/analysis.html">Model and activation analysis</a></li><li><a href="../training/checkpointing.html">Checkpointing</a></li></ul></details><details class="nav-section"><summary>Data</summary><ul><li><a href="../data/index.html">Data</a></li><li><a href="../data/mdat.html">MDAT</a></li><li><a href="../data/data-module.html">Data module</a></li><li><a href="../data/lazy-dataset.html">Lazy dataset</a></li></ul></details><details class="nav-section"><summary>Tasks</summary><ul><li><a href="../tasks/index.html">MatformerTask</a></li><li><a href="../tasks/built-in-tasks.html">Built-in tasks</a></li><li><a href="../tasks/interactive-session.html">Interactive console</a></li></ul></details><details class="nav-section"><summary>Models</summary><ul><li><a href="../loading/checkpoint-holder.html">CheckpointHolder</a></li><li><a href="../loading/huggingface.html">HuggingFace</a></li></ul></details><details class="nav-section"><summary>Tools</summary><ul><li><a href="../tools/server.html">Server</a></li><li><a href="../tools/gui.html">GUI</a></li><li><a href="../tools/remote.html">Remote client</a></li><li><a href="../tools/cluster.html">Cluster</a></li><li><a href="../tools/commands.html">Commands</a></li><li><a href="../tools/wizards.html">Wizards</a></li><li><a href="../tools/analysis.html">Analysis, vectors and steering</a></li></ul></details><details class="nav-section" open><summary>Tutorials</summary><ul><li><a href="index.html">Tutorials</a></li><li><a href="registry.html">Use the registry</a></li><li><a href="add-a-task.html">Add a task</a></li><li><a href="use-matformer-model.html">Use a Matformer model from HuggingFace</a></li><li><a class="current" href="write-a-plugin.html">Write a plugin</a></li><li><a href="custom-tokenizer.html">Add a tokenizer</a></li><li><a href="train-and-run.html">Train a model from a YAML file</a></li></ul></details><details class="nav-section"><summary>About</summary><ul><li><a href="../about/repository.html">Repository</a></li><li><a href="../about/documentation-system.html">Documentation system</a></li></ul></details></aside>
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="registry.html">Register a custom kernel or component</a></li><li><a class="nav-link current" href="write-a-plugin.html" aria-current="page">Write a plugin</a></li><li><a class="nav-link" href="add-a-task.html">Add a task</a></li><li><a class="nav-link" href="custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
   <main class="content" id="content">
-    <nav class="breadcrumbs"><a href="../index.html">Docs</a> <span class="sep">/</span> Tutorials <span class="sep">/</span> Write a plugin</nav>
-    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/plugins/plugin_classes.py.html"><code>matformer/plugins/plugin_classes.py</code></a> <a href="../file/matformer/plugins/plugin_manager.py.html"><code>matformer/plugins/plugin_manager.py</code></a> <a href="../file/matformer/transformer_blocks/models/classification_models.py.html"><code>matformer/transformer_blocks/models/classification_models.py</code></a></div>
-<h1 id="write-a-plugin">Write a plugin<a class="headerlink" href="#write-a-plugin" title="Permanent link"></a></h1>
-<p>This example records the norm of the residual stream at every layer. It does not change the computation.</p>
-<h2 id="config">Config<a class="headerlink" href="#config" title="Permanent link"></a></h2>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Tutorials</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Write a plugin</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/plugins/plugin_classes.py.html"><code>matformer/plugins/plugin_classes.py</code></a> <a href="../file/matformer/plugins/plugin_manager.py.html"><code>matformer/plugins/plugin_manager.py</code></a> <a href="../file/matformer/utils/matformer_cache.py.html"><code>matformer/utils/matformer_cache.py</code></a></div>
+    
+<a id="top"></a><h1 id="write-a-plugin">Write a plugin<a class="headerlink" href="#write-a-plugin" title="Permanent link"></a></h1>
+<p>In Matformer, <a href="../components/plugins.html">plugins</a> are how you observe, modify, or extend a neural network without touching a single line of the model's code. If you find yourself reaching for PyTorch's <code>register_forward_hook</code> or monkey-patching a transformer block, a plugin is almost always the cleaner answer.</p>
+<p>Below we build two plugins, a <strong>passive</strong> probe that records residual norms and an <strong>active, trainable</strong> bottleneck adapter that modifies the residual stream and contributes an auxiliary regularization loss, and then show how to mount, save, and even attach a live GUI tab to them.</p>
+<p>Put your code anywhere under <code>$PLUGIN_ASSETS</code> (<code>$MATFORMER_ASSETS/extra_plugins/</code>), for example <code>$PLUGIN_ASSETS/my_plugins.py</code>. The <a href="../components/registry.html">registry</a> scans that directory automatically at startup.</p>
+<h2 id="1-a-passive-diagnostic-plugin"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>1. A passive diagnostic plugin<a class="headerlink" href="#1-a-passive-diagnostic-plugin" title="Permanent link"></a></h2>
+<p>A plugin has two pieces: a <a href="../file/matformer/plugins/plugin_classes.py.html#L48">PluginConfig</a> subclass (which inherits <code>targets</code>, <code>only_first</code>, <code>name</code>, and <code>path</code>) and a <a href="../file/matformer/plugins/plugin_classes.py.html#L6">Plugin</a> subclass (which inherits from <a href="../components/matformer-module.html">MatformerModule</a>).</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.plugins.plugin_classes</span><span class="w"> </span><span class="kn">import</span> <span class="n">PluginConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.plugins.plugin_classes</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plugin</span><span class="p">,</span> <span class="n">PluginConfig</span>
+
 
 <span class="nd">@registry</span><span class="o">.</span><span class="n">register_dataclass</span><span class="p">(</span><span class="s2">&quot;plugin&quot;</span><span class="p">,</span> <span class="s2">&quot;norm_probe&quot;</span><span class="p">)</span>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">NormProbeConfig</span><span class="p">(</span><span class="n">PluginConfig</span><span class="p">):</span>
-    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;norms&quot;</span>
-</code></pre></div>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;residual_norms&quot;</span>
 
-<p><code>PluginConfig</code> provides <code>targets</code> and <code>name</code>. <code>targets</code> is the pattern used when the plugin is mounted from the config; <code>name</code> is the instance alias.</p>
-<h2 id="plugin">Plugin<a class="headerlink" href="#plugin" title="Permanent link"></a></h2>
-<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.plugins.plugin_classes</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plugin</span>
 
 <span class="nd">@registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;plugin&quot;</span><span class="p">,</span> <span class="s2">&quot;norm_probe&quot;</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">NormProbe</span><span class="p">(</span><span class="n">Plugin</span><span class="p">):</span>
     <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;norm_probe&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-        <span class="n">value</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">tensor</span><span class="o">.</span><span class="n">float</span><span class="p">()</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">storage</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-        <span class="k">return</span> <span class="kc">None</span>
+        <span class="c1"># x is a TensorDC (NormalTensor, PaddedTensor, or UnpaddedTensor)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">tensor</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">float</span><span class="p">()</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+        <span class="n">bucket</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">storage</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="c1"># self.address and self.visit tell you exactly which socket and loop pass fired</span>
+        <span class="n">tag</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">address</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">visit</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">visit</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">address</span>
+        <span class="n">bucket</span><span class="p">[</span><span class="n">tag</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>   <span class="c1"># returning None keeps the plugin passive</span>
 </code></pre></div>
 
-<p><code>forward</code> receives a <a href="../components/tensors.html">TensorDC</a>; <code>x.tensor</code> is the underlying tensor. Returning <code>None</code> keeps the input unchanged. Returning a new value makes the plugin active.</p>
-<h2 id="mount">Mount<a class="headerlink" href="#mount" title="Permanent link"></a></h2>
-<p>From the config:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">plugin</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">norms</span>
-<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">norm_probe</span>
-<span class="w">    </span><span class="nt">targets</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;*.layers.*.post_add_mlp&quot;</span>
-<span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">residual_norms</span>
+<p>Returning <code>None</code> tells the <a href="../components/sockets-and-stream.html">Socket</a> to pass <code>x</code> on untouched. Because <code>NormProbe</code> writes into <code>self.cache.storage</code>, any downstream plugin or <a href="../tasks/index.html">task</a> can read <code>model.cache.storage["residual_norms"]</code> after the forward pass.</p>
+<h2 id="2-an-active-trainable-plugin-with-auxiliary-losses"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>2. An active, trainable plugin with auxiliary losses<a class="headerlink" href="#2-an-active-trainable-plugin-with-auxiliary-losses" title="Permanent link"></a></h2>
+<p>Active plugins are where Matformer's socket architecture really pays off. Suppose we want to insert a trainable low-rank bottleneck adapter on selected layers, penalize its activation magnitude with an auxiliary loss during training, and log its gate norm on every step:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.plugins.plugin_classes</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plugin</span><span class="p">,</span> <span class="n">PluginConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.utils.matformer_cache</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdditionalLoss</span>
+
+
+<span class="nd">@registry</span><span class="o">.</span><span class="n">register_dataclass</span><span class="p">(</span><span class="s2">&quot;plugin&quot;</span><span class="p">,</span> <span class="s2">&quot;resid_adapter&quot;</span><span class="p">)</span>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ResidAdapterConfig</span><span class="p">(</span><span class="n">PluginConfig</span><span class="p">):</span>
+    <span class="n">bottleneck_dim</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">64</span>
+    <span class="n">scale_init</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.01</span>
+    <span class="n">reg_weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-4</span>
+
+
+<span class="nd">@registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;plugin&quot;</span><span class="p">,</span> <span class="s2">&quot;resid_adapter&quot;</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ResidAdapter</span><span class="p">(</span><span class="n">Plugin</span><span class="p">):</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;resid_adapter&quot;</span>
+    <span class="n">down</span><span class="p">:</span> <span class="s2">&quot;param_name:down&quot;</span>
+    <span class="n">up</span><span class="p">:</span> <span class="s2">&quot;param_name:up&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">model_config</span><span class="p">,</span> <span class="n">cache</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">model_config</span><span class="p">,</span> <span class="n">cache</span><span class="p">)</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">model_config</span><span class="o">.</span><span class="n">hidden_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">down</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s2">&quot;linear&quot;</span><span class="p">,</span> <span class="s2">&quot;linear&quot;</span><span class="p">,</span> <span class="n">in_features</span><span class="o">=</span><span class="n">d</span><span class="p">,</span> <span class="n">out_features</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">bottleneck_dim</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">up</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s2">&quot;linear&quot;</span><span class="p">,</span> <span class="s2">&quot;linear&quot;</span><span class="p">,</span> <span class="n">in_features</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">bottleneck_dim</span><span class="p">,</span> <span class="n">out_features</span><span class="o">=</span><span class="n">d</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">scale_init</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">enabled</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">enabled</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="c1"># Keep the math TensorDC-safe: works on NormalTensor, PaddedTensor, and UnpaddedTensor</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">functional</span><span class="o">.</span><span class="n">gelu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">down</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">tensor</span><span class="p">)</span>
+        <span class="n">delta</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">up</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">tensor</span><span class="o">=</span><span class="n">h</span><span class="p">))</span><span class="o">.</span><span class="n">tensor</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">training</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">reg_weight</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">reg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">reg_weight</span> <span class="o">*</span> <span class="n">h</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">additional_losses</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">AdditionalLoss</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;adapter/</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">/reg&quot;</span><span class="p">,</span> <span class="n">reg</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">additional_logs</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;adapter/</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">/scale&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">abs</span><span class="p">()</span>
+
+        <span class="c1"># Returning a new TensorDC replaces the tensor flowing through the socket</span>
+        <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">tensor</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">tensor</span> <span class="o">+</span> <span class="n">delta</span><span class="p">)</span>
 </code></pre></div>
 
-<p>The plugin manager matches the pattern against every socket address and mounts one instance per match. At runtime:</p>
-<div class="highlight"><pre><span></span><code><span class="n">wrapper</span><span class="o">.</span><span class="n">add_end</span><span class="p">(</span><span class="s2">&quot;*.layers.*.post_add_mlp&quot;</span><span class="p">,</span> <span class="n">NormProbeConfig</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="s2">&quot;residual_norms&quot;</span><span class="p">))</span>
-</code></pre></div>
-
-<p>The pattern uses <code>fnmatch</code>; <code>*</code> crosses dots. <code>attach</code> raises when the pattern matches no socket. <code>wrapper.inspect("*.layers.*")</code> lists the current sockets.</p>
-<h2 id="read-the-data">Read the data<a class="headerlink" href="#read-the-data" title="Permanent link"></a></h2>
-<p><code>cache.storage["residual_norms"]</code> contains one entry per socket and visit. A task can read it in <code>compute()</code> and return it in the summary. <code>visit</code> distinguishes the passes of a looped model.</p>
-<h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link"></a></h2>
-<p>A plugin that creates modules in <code>__init__</code> is an <code>nn.Module</code>. Its parameters are stored in the model state dict under <code>&lt;socket&gt;_&lt;name&gt;.*</code> and are trained with the model unless frozen. <code>freeze: ["plugin_type:norm_probe"]</code> freezes them.</p>
-<h2 id="further-examples">Further examples<a class="headerlink" href="#further-examples" title="Permanent link"></a></h2>
+<p>Notice a few Matformer idioms working together here:</p>
 <ul>
-<li><a href="../components/plugins.html">Plugins</a> documents the runtime operations, naming rules and state dict.</li>
-<li><code>ClassificationPlugin</code> is an active plugin with pooling, dropout, extra layers and a head.</li>
-<li>The activation-cache plugins in <code>matformer/plugins/plugin_modules</code> are passive plugins that write to an activation store.</li>
-</ul>  </main>
+<li><strong>No raw <code>nn.Linear</code></strong>: linear layers go through <code>registry.create("linear", "linear", ...)</code> and accept <code>TensorDC</code> directly.</li>
+<li><strong>Preserve <code>TensorDC</code></strong>: returning <code>replace(x, tensor=...)</code> keeps <code>padding_mask</code>, <code>cu_seqlens</code>, <code>following_attributes</code>, and <code>attributes</code> intact so the rest of the transformer never sees a bare tensor.</li>
+<li><strong>String annotations only</strong>: <code>down: "param_name:down"</code> gives the module a clean stable key inside <code>stable_state_dict()</code>. Avoid putting non-string Python type annotations (like <code>down: nn.Linear</code>) on child module attributes of a <code>MatformerModule</code>, because <code>ParametersRenamer</code> inspects string annotations when scanning the tree.</li>
+<li><strong>Automatic training integration</strong>: any <code>AdditionalLoss</code> appended to <code>self.cache.additional_losses</code> is summed into the training loss and logged as <code>train/adapter/&lt;id&gt;/reg</code> and <code>train/aux_loss</code> automatically by <a href="../components/wrapper.html">MatformerModelWrapper</a>, and <code>self.cache.additional_logs</code> is logged without affecting gradients.</li>
+</ul>
+<h2 id="3-mounting-from-yaml-or-at-runtime"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>3. Mounting from YAML or at runtime<a class="headerlink" href="#3-mounting-from-yaml-or-at-runtime" title="Permanent link"></a></h2>
+<p>From YAML, mount the adapter on every layer's post-MLP residual stream and freeze the backbone so only the adapter trains:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">plugin</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adapter</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">resid_adapter</span>
+<span class="w">    </span><span class="nt">targets</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;*.layers.*.post_add_mlp&quot;</span>
+<span class="w">    </span><span class="nt">bottleneck_dim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64</span>
+<span class="w">    </span><span class="nt">reg_weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1e-4</span>
+
+<span class="nt">training</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">freeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;backbone&quot;</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">unfreeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;plugin:resid_adapter&quot;</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">save_what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plugins</span>
+</code></pre></div>
+
+<p>At runtime (for example in a notebook or interactive script), you can inspect sockets, attach, temporarily disable without losing weights, or detach:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">print</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">inspect</span><span class="p">(</span><span class="s2">&quot;*.layers.0.*&quot;</span><span class="p">))</span>
+
+<span class="n">mounted</span> <span class="o">=</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">add_end</span><span class="p">(</span><span class="s2">&quot;*.layers.*.post_add_mlp&quot;</span><span class="p">,</span> <span class="n">ResidAdapterConfig</span><span class="p">(</span><span class="n">bottleneck_dim</span><span class="o">=</span><span class="mi">64</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;adapter&quot;</span><span class="p">)</span>
+<span class="n">pid</span> <span class="o">=</span> <span class="n">mounted</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">id</span>
+
+<span class="n">wrapper</span><span class="o">.</span><span class="n">disable_plugin</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>   <span class="c1"># detaches from the graph, keeps weights &amp; original socket position</span>
+<span class="n">wrapper</span><span class="o">.</span><span class="n">enable_plugin</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>    <span class="c1"># mounts right back at the same socket and index</span>
+<span class="n">wrapper</span><span class="o">.</span><span class="n">detach</span><span class="p">(</span><span class="s2">&quot;*.layers.*.post_add_mlp&quot;</span><span class="p">,</span> <span class="s2">&quot;adapter&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>If a target glob matches no sockets, <code>attach</code> raises loudly, usually a sign that the pattern has a typo or that you targeted an internal socket (like <code>attn_pattern</code>) on a fused kernel instead of an interpretable one (<code>wrapper.set_interpretable_layers(...)</code>).</p>
+<h2 id="4-saving-and-restoring-plugin-weights"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>4. Saving and restoring plugin weights<a class="headerlink" href="#4-saving-and-restoring-plugin-weights" title="Permanent link"></a></h2>
+<p>To save a trained plugin independently of the backbone:</p>
+<div class="highlight"><pre><span></span><code><span class="n">mounted</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">&quot;my_adapter_l0.pt&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>The saved <code>.pt</code> file is self-describing (kind, alias, socket address, chain index, config, and <code>stable_state_dict()</code>). Anyone can later mount it onto the base model in YAML with zero boilerplate:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">weights</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_adapter_l0.pt</span><span class="w">    </span><span class="c1"># or a whole *_plugins/ directory</span>
+</code></pre></div>
+
+<h2 id="5-optional-shipping-commands-and-a-live-gui-tab"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>5. Optional: shipping commands and a live GUI tab<a class="headerlink" href="#5-optional-shipping-commands-and-a-live-gui-tab" title="Permanent link"></a></h2>
+<p>If you want to toggle or inspect your plugin interactively from the CLI, RPC server, MCP, or GUI, without touching any frontend file, place a small <code>MatformerCommands</code> class and a declarative TOML file right beside <code>my_plugins.py</code> inside <code>$PLUGIN_ASSETS/my_study/</code> and add <code>@registry.register_gui_panel(...)</code> onto <code>ResidAdapter</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;plugin&quot;</span><span class="p">,</span> <span class="s2">&quot;resid_adapter&quot;</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">)</span>
+<span class="nd">@registry</span><span class="o">.</span><span class="n">register_gui_panel</span><span class="p">(</span>
+    <span class="s2">&quot;resid_adapter&quot;</span><span class="p">,</span>
+    <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Residual Adapter&quot;</span><span class="p">,</span>
+    <span class="n">slot</span><span class="o">=</span><span class="s2">&quot;task_inspector&quot;</span><span class="p">,</span>
+    <span class="n">toml</span><span class="o">=</span><span class="s2">&quot;gui_panels/resid_adapter.toml&quot;</span><span class="p">,</span>
+    <span class="n">plugin_kind</span><span class="o">=</span><span class="s2">&quot;resid_adapter&quot;</span><span class="p">,</span>
+    <span class="n">when</span><span class="o">=</span><span class="s2">&quot;mounted&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ResidAdapter</span><span class="p">(</span><span class="n">Plugin</span><span class="p">):</span>
+    <span class="o">...</span>
+</code></pre></div>
+
+<p>Whenever <code>ResidAdapter</code> is mounted on the active model, the server automatically sends the TOML spec over RPC and the GUI opens a <strong>Residual Adapter</strong> tab in the Task inspector, even across an SSH connection to a remote GPU host. Check the built-in <a href="../interpretability/steering.html">steering</a> and <a href="../interpretability/sae.html">SAE</a> plugins as compact working references.</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#1-a-passive-diagnostic-plugin">1. A passive diagnostic plugin</a></li><li><a href="#2-an-active-trainable-plugin-with-auxiliary-losses">2. An active, trainable plugin with auxiliary losses</a></li><li><a href="#3-mounting-from-yaml-or-at-runtime">3. Mounting from YAML or at runtime</a></li><li><a href="#4-saving-and-restoring-plugin-weights">4. Saving and restoring plugin weights</a></li><li><a href="#5-optional-shipping-commands-and-a-live-gui-tab">5. Optional: shipping commands and a live GUI tab</a></li></ul></div></aside>
 </div>
+<script defer src="../assets/yaml-editor.js"></script>
 <footer class="site-footer">
   <span>Matformer documentation</span>
-  <span>Built 2026-11-24 23:40 from <code>documentation/src</code></span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
 </footer>
 </body>
 </html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VirtualModel training, live switching, and weight-space editing · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="add-a-task.html">Add a task</a></li><li><a class="nav-link" href="custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link current" href="virtual-model-and-weight-editing.html" aria-current="page">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Tutorials</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">VirtualModel training, live switching, and weight-space editing</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/virtual_model.py.html"><code>matformer/virtual_model.py</code></a> <a href="../file/matformer/matformer_wrapper.py.html"><code>matformer/matformer_wrapper.py</code></a> <a href="../file/matformer/matformer_module.py.html"><code>matformer/matformer_module.py</code></a></div>
+    
+<a id="top"></a><h1 id="virtualmodel-training-live-switching-and-weight-space-editing">VirtualModel training, live switching, and weight-space editing<a class="headerlink" href="#virtualmodel-training-live-switching-and-weight-space-editing" title="Permanent link"></a></h1>
+<p>Interpretability experiments often oscillate between two very different regimes: cheap offline sweeps over cached activations (where running a 7B transformer a hundred times is pointless) and causal interventions on the live model (where you want to see how editing a hidden state or projecting a direction out of a weight matrix actually changes next-token probabilities).</p>
+<p>This tutorial walks through that full loop: training a probe on a <a href="../components/virtual-models.html">VirtualModel</a>, transferring it to the live backbone with <code>set_runtime_mode("live")</code>, and using <a href="../components/matformer-module.html#parametereditor">ParameterEditor</a> to perform reversible weight-space surgery on the model's parameters.</p>
+<h2 id="1-collect-activations-once-or-reuse-an-existing-store"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>1. Collect activations once (or reuse an existing store)<a class="headerlink" href="#1-collect-activations-once-or-reuse-an-existing-store" title="Permanent link"></a></h2>
+<p>Use the <code>collect</code> wizard, or a tiny <code>forward</code> task YAML with <code>activation_cache</code> + <code>activation_store_lmdb</code> (see <a href="../components/stores.html">Activation and vector stores</a>), to record <code>*model_input</code>, <code>*layers.*.post_add_mlp</code>, and <code>*final_norm</code> into <code>$STORE_ASSETS/concept.lmdb</code> under databanks <code>train</code> and <code>val</code>.</p>
+<p>Remember the ordering rule: mount <code>activation_store_lmdb</code> at a downstream socket like <code>*before_unembed</code> so it sees every socket written by <code>activation_cache</code> earlier in the forward pass.</p>
+<h2 id="2-train-on-a-virtualmodel-without-loading-the-backbone"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>2. Train on a <code>VirtualModel</code> without loading the backbone<a class="headerlink" href="#2-train-on-a-virtualmodel-without-loading-the-backbone" title="Permanent link"></a></h2>
+<p>With <code>training.virtual_only: true</code>, the wrapper builds a <code>VirtualModel</code> straight from the store's embedded <code>model_config</code> and never touches the backbone weights:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">multiprobe</span>
+<span class="w">  </span><span class="nt">num_classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">  </span><span class="nt">pooling_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mean</span>
+<span class="w">  </span><span class="nt">l1_penalty</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1e-4</span>
+<span class="w">  </span><span class="nt">probe_targets</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;*.layers.*.post_add_mlp&quot;</span>
+
+<span class="nt">activation_store</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lmdb</span>
+<span class="w">  </span><span class="nt">filename</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;$STORE_ASSETS/concept.lmdb&quot;</span>
+<span class="w">  </span><span class="nt">databank</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">  </span><span class="nt">readonly</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+
+<span class="nt">virtual_model</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">check_input</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">input_address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encoder.model_input</span>
+<span class="w">  </span><span class="nt">return_multiprobe</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+
+<span class="nt">data</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lazy</span>
+<span class="w">    </span><span class="nt">data_root</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data/concept_train.jsonl</span>
+<span class="w">    </span><span class="nt">file_format</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jsonl</span>
+<span class="w">    </span><span class="nt">text_column</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">text</span>
+<span class="w">    </span><span class="nt">label_column</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">label</span>
+<span class="w">    </span><span class="nt">task</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sentence-level</span>
+<span class="w">    </span><span class="nt">precompute_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+
+<span class="nt">training</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ref_data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">  </span><span class="nt">project_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">concept_study</span>
+<span class="w">  </span><span class="nt">run_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">virtual_probes</span>
+<span class="w">  </span><span class="nt">learning_signals</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">multiprobe_ls</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">virtual_only</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">save_what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plugins</span>
+<span class="w">  </span><span class="nt">optimizer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adamw</span>
+<span class="w">  </span><span class="nt">lr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2e-3</span>
+<span class="w">  </span><span class="nt">max_epochs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+</code></pre></div>
+
+<p>Because no transformer layers execute, 5 epochs across every layer finish in seconds, writing lightweight <code>.pt</code> probe files into the run's <code>*_plugins/</code> folder.</p>
+<h2 id="3-switch-live-or-mount-onto-the-live-backbone"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>3. Switch live (or mount onto the live backbone)<a class="headerlink" href="#3-switch-live-or-mount-onto-the-live-backbone" title="Permanent link"></a></h2>
+<p>In a notebook or script, you can either mount the saved probes onto a freshly loaded live model or, if you trained inside a wrapper holding both modes, switch directly in memory with <code>wrapper.set_runtime_mode("live")</code>, which unmounts every plugin from the virtual model and remounts the exact same instances onto the live sockets with their trained weights intact:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_model</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matformer.loading.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_holder</span>
+
+<span class="n">loaded</span> <span class="o">=</span> <span class="n">load_model</span><span class="p">(</span><span class="s2">&quot;hf://Qwen/Qwen3-0.6B&quot;</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span> <span class="n">inference</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">loaded</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span>
+
+<span class="c1"># Mount the probes trained on the VirtualModel onto the live backbone</span>
+<span class="n">holder</span> <span class="o">=</span> <span class="n">make_holder</span><span class="p">(</span><span class="s2">&quot;$CHECKPOINT_ASSETS/concept_study/virtual_probes/v1/checkpoint_v_1_s_100_plugins&quot;</span><span class="p">)</span>
+<span class="n">mounted</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">mount_plugins</span><span class="p">(</span><span class="n">holder</span><span class="o">.</span><span class="n">get_plugins</span><span class="p">())</span>
+
+<span class="c1"># Inspect the best layer&#39;s linear probe direction (class 1 minus class 0)</span>
+<span class="n">probe_l14</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">find_plugin</span><span class="p">(</span><span class="s2">&quot;*layers.14.post_add_mlp*&quot;</span><span class="p">)</span>
+<span class="n">W</span> <span class="o">=</span> <span class="n">probe_l14</span><span class="o">.</span><span class="n">_p</span><span class="p">(</span><span class="s2">&quot;classifier.weight&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">float</span><span class="p">()</span>   <span class="c1"># shape (2, hidden_size)</span>
+<span class="n">concept_dir</span> <span class="o">=</span> <span class="n">W</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">W</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+
+<h2 id="4-reversible-weight-space-surgery-with-parametereditor"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>4. Reversible weight-space surgery with <code>ParameterEditor</code><a class="headerlink" href="#4-reversible-weight-space-surgery-with-parametereditor" title="Permanent link"></a></h2>
+<p>Every <code>MatformerModule</code>, including the wrapper itself, inherits <a href="../components/matformer-module.html#parametereditor">ParameterEditor</a>, so you can inspect singular directions, measure how much a weight matrix aligns with <code>concept_dir</code>, project that direction cleanly out of a matrix's input or output space, and restore the untouched weights afterwards.</p>
+<p>All <code>ParameterEditor</code> methods address weights by their <strong>stable name</strong> (the same names shown by <code>model._mappings</code>):</p>
+<div class="highlight"><pre><span></span><code><span class="n">target_weight</span> <span class="o">=</span> <span class="s2">&quot;encoder.blocks.layers.14.mlp.down_proj.weight&quot;</span>
+
+<span class="c1"># 1. Measure baseline stats and how much of the matrix&#39;s output space lies along concept_dir</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Before stats:&quot;</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">stats</span><span class="p">(</span><span class="n">target_weight</span><span class="p">)[</span><span class="s2">&quot;effective_rank&quot;</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Before leak (out):&quot;</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">leak</span><span class="p">(</span><span class="n">target_weight</span><span class="p">,</span> <span class="n">concept_dir</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">&quot;out&quot;</span><span class="p">))</span>
+
+<span class="c1"># 2. Inspect the top-3 output singular vectors</span>
+<span class="n">top_dirs</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">directions</span><span class="p">(</span><span class="n">target_weight</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">&quot;out&quot;</span><span class="p">)</span>
+
+<span class="c1"># 3. Project concept_dir out of the output space of layer 14&#39;s MLP down-projection</span>
+<span class="c1">#    (also attaches a gradient hook so fine-tuning cannot re-learn along that direction!)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">project_out</span><span class="p">(</span><span class="n">target_weight</span><span class="p">,</span> <span class="n">concept_dir</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">&quot;out&quot;</span><span class="p">,</span> <span class="n">freeze_grad</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;After leak (out):&quot;</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">leak</span><span class="p">(</span><span class="n">target_weight</span><span class="p">,</span> <span class="n">concept_dir</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">&quot;out&quot;</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Relative weight delta:&quot;</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">delta</span><span class="p">(</span><span class="n">target_weight</span><span class="p">))</span>
+
+<span class="c1"># 4. Run a live prompt or evaluation to measure the causal effect on logits / probe scores</span>
+<span class="n">tokens</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;The witness lied about the event&quot;</span><span class="p">)[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">])</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">model</span><span class="o">.</span><span class="n">capture</span><span class="p">(</span><span class="s2">&quot;*.layers.15.post_add_mlp&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">acts</span><span class="p">:</span>
+    <span class="n">edited_logits</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span>
+
+<span class="c1"># 5. Undo the edit and remove all gradient hooks cleanly</span>
+<span class="n">model</span><span class="o">.</span><span class="n">restore</span><span class="p">(</span><span class="n">target_weight</span><span class="p">)</span>   <span class="c1"># or model.restore() to revert every edited parameter</span>
+</code></pre></div>
+
+<p>Two practical <code>ParameterEditor</code> caveats are worth keeping in mind if you combine weight surgery with further fine-tuning:</p>
+<ul>
+<li><strong>Mask polarity</strong>: in <code>model.edit(name, value=0, mask=keep)</code> and <code>model.freeze(name, train=mask)</code>, <code>True</code> marks entries that stay <strong>untouched / trainable</strong>, while <code>False</code> marks entries that get overwritten or have their gradients zeroed.</li>
+<li><strong>First-touch snapshot</strong>: <code>ParameterEditor</code> saves its backup the <em>first</em> time a parameter is touched; repeated edits do not overwrite that backup, so <code>model.restore()</code> always returns to the original pristine weights.</li>
+</ul>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#1-collect-activations-once-or-reuse-an-existing-store">1. Collect activations once (or reuse an existing store)</a></li><li><a href="#2-train-on-a-virtualmodel-without-loading-the-backbone">2. Train on a VirtualModel without loading the backbone</a></li><li><a href="#3-switch-live-or-mount-onto-the-live-backbone">3. Switch live (or mount onto the live backbone)</a></li><li><a href="#4-reversible-weight-space-surgery-with-parametereditor">4. Reversible weight-space surgery with ParameterEditor</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

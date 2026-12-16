@@ -22,8 +22,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
 from typing import Any, Dict, List, Optional
+
+from .mdat_common import utc_now_iso
 
 # Columns added to the "submdat" table by the linking redesign. Older
 # databases get them via ALTER TABLE in _ensure_schema_upgrades().
@@ -31,6 +32,7 @@ _SUBMDAT_EXTRA_COLUMNS = {
     'source_rel_path': 'TEXT',   # NULL => internal submdat; else relative link
     'uuid': 'TEXT',              # stable identity of the external dataset
     'generation': 'INTEGER DEFAULT 0',  # bumped whenever documents change
+    'default_transform_fn': 'TEXT',     # persisted transform function name for raw datasets
 }
 
 
@@ -69,6 +71,15 @@ class DatabaseManager:
                 "PRAGMA table_info('pretok_strategy')").fetchall()}
             if 'pad_token_id' not in strategy_cols:
                 self.conn.execute("ALTER TABLE pretok_strategy ADD COLUMN pad_token_id INTEGER")
+            if 'supports_batch' not in strategy_cols:
+                self.conn.execute("ALTER TABLE pretok_strategy ADD COLUMN supports_batch INTEGER DEFAULT 0")
+            if 'transform_fn' not in strategy_cols:
+                self.conn.execute("ALTER TABLE pretok_strategy ADD COLUMN transform_fn TEXT")
+        if 'pretok_strategy_submdat' in tables:
+            ps_cols = {x[1] for x in self.conn.execute(
+                "PRAGMA table_info('pretok_strategy_submdat')").fetchall()}
+            if 'transform_fn' not in ps_cols:
+                self.conn.execute("ALTER TABLE pretok_strategy_submdat ADD COLUMN transform_fn TEXT")
         if 'pretok_strategy_view_distributed_length' in tables:
             lengths = {x[1] for x in self.conn.execute(
                 "PRAGMA table_info('pretok_strategy_view_distributed_length')").fetchall()}
@@ -90,6 +101,20 @@ class DatabaseManager:
                 # partial dataset: appending above it cannot invalidate the view.
                 self.conn.execute("ALTER TABLE view_submdat ADD COLUMN max_document_number INTEGER")
         self._create_append_schema()
+        self._create_transform_schema()
+
+    def _create_transform_schema(self):
+        conn = self.connect()
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS transform_function (
+            name TEXT PRIMARY KEY,
+            kind TEXT NOT NULL CHECK (kind IN ('jinja', 'python')),
+            source TEXT NOT NULL,
+            description TEXT,
+            created_at TEXT NOT NULL
+        );
+        """)
+        conn.commit()
 
     def _create_append_schema(self):
         """Tables backing document appends: per-strategy pretokenization
@@ -168,7 +193,8 @@ class DatabaseManager:
             finalized_at TEXT,          -- DATETIME stored as TEXT
             source_rel_path TEXT,       -- NULL = internal, else relative link
             uuid TEXT,                  -- stable identity of the dataset
-            generation INTEGER DEFAULT 0
+            generation INTEGER DEFAULT 0,
+            default_transform_fn TEXT
         );
         """)
 
@@ -230,7 +256,9 @@ class DatabaseManager:
             chunks_datatype TEXT, 
             vocab_size INT,                           
             tokens_datatype TEXT,              
-            required_databases TEXT    -- JSON stored as TEXT
+            required_databases TEXT,   -- JSON stored as TEXT
+            supports_batch INTEGER DEFAULT 0, --BOOL STORED AS INT
+            transform_fn TEXT
         );
         """)
 
@@ -246,6 +274,7 @@ class DatabaseManager:
             total_chunks INTEGER CHECK (total_chunks >= 0),
             max_chunks_per_doc INTEGER CHECK (max_chunks_per_doc >= 0),
             processed_docs INTEGER CHECK (processed_docs >= 0),
+            transform_fn TEXT,
             PRIMARY KEY (strategy_name, submdat_id),
             FOREIGN KEY (strategy_name) REFERENCES pretok_strategy(strategy_name) ON DELETE CASCADE,
             FOREIGN KEY (submdat_id) REFERENCES submdat(ds_map_id) ON DELETE CASCADE
@@ -364,6 +393,7 @@ class DatabaseManager:
 
         conn.commit()
         self._create_append_schema()
+        self._create_transform_schema()
 
     # ------------------------------------------------------------------ helpers
     def _dict_from_row(self, cursor, row):
@@ -394,15 +424,26 @@ class DatabaseManager:
         c.execute(q, tuple(params))
         self.connect().commit()
 
+    def _execute(self, q, params=()):
+        c = self.connect().cursor()
+        c.execute(q, params)
+        self.connect().commit()
+        return c
+
+    def _upsert(self, table, payload, conflict_cols):
+        cols = ",".join(payload.keys())
+        vals = ",".join(["?"] * len(payload))
+        conflict = ",".join(conflict_cols)
+        updates = ",".join(f"{k}=excluded.{k}" for k in payload if k not in conflict_cols)
+        q = f"INSERT INTO {table}({cols}) VALUES({vals}) ON CONFLICT({conflict}) DO UPDATE SET {updates}"
+        self._execute(q, tuple(payload.values()))
+
     def _insert(self, table, data):
         """Generic insert. `data` is dict of col->value. Returns lastrowid."""
         cols = ",".join(data.keys())
         vals = ",".join(["?" for _ in data])
         q = f"INSERT INTO {table}({cols}) VALUES({vals})"
-        c = self.connect().cursor()
-        c.execute(q, tuple(data.values()))
-        self.connect().commit()
-        return c.lastrowid
+        return self._execute(q, tuple(data.values())).lastrowid
 
     # ------------------------------------------------------------- row accessors
     # One explicit accessor pair per table. (The old get_manifest/update_manifest
@@ -475,9 +516,12 @@ class DatabaseManager:
         if isinstance(keys, str):
             keys = [keys]
         mapping = {
+            'preserved_datasets': 'is_preserved',
+            'partial_datasets': 'is_partial',
+            'skipped_datasets': 'is_skipped',
             'preserved_submdats': 'is_preserved',
             'partial_submdats': 'is_partial',
-            'skipped_submdats': 'is_skipped'
+            'skipped_submdats': 'is_skipped',
         }
         res = {}
         for k in keys:
@@ -487,19 +531,16 @@ class DatabaseManager:
         return res if len(keys) > 1 else res[keys[0]]
 
     def add_view(self, view_name):
-        c = self.connect().cursor()
-        c.execute("INSERT INTO view(view_name,shuffle_struct_format) VALUES (?,?)", (view_name, None))
-        self.connect().commit()
+        self._execute("INSERT INTO view(view_name,shuffle_struct_format) VALUES (?,?)", (view_name, None))
         return view_name
 
     def remove_view(self, view_name):
         """Delete a view and every row that depends on it."""
-        c = self.connect().cursor()
-        c.execute("DELETE FROM view_submdat WHERE view_name=?", (view_name,))
-        c.execute("DELETE FROM pretok_strategy_view_submdat_precomputed_length WHERE view_name=?", (view_name,))
-        c.execute("DELETE FROM pretok_strategy_view_distributed_length WHERE view_name=?", (view_name,))
-        c.execute("DELETE FROM view WHERE view_name=?", (view_name,))
-        self.connect().commit()
+        conn = self.connect()
+        for table in ("view_submdat", "pretok_strategy_view_submdat_precomputed_length",
+                      "pretok_strategy_view_distributed_length", "view"):
+            conn.execute(f"DELETE FROM {table} WHERE view_name=?", (view_name,))
+        conn.commit()
 
     def list_views(self):
         rows = self._fetchall("SELECT view_name FROM view")
@@ -511,7 +552,7 @@ class DatabaseManager:
 
     def add_submdat_link(self, submdat_name, source_rel_path, uuid=None,
                          data_type=None, modality=None, data_key=None,
-                         document_number=0, generation=0):
+                         document_number=0, generation=0, default_transform_fn=None):
         """Register an *external* dataset folder under a local alias."""
         return self._insert('submdat', {
             'name': submdat_name,
@@ -522,6 +563,7 @@ class DatabaseManager:
             'data_key': data_key,
             'document_number': document_number,
             'generation': generation,
+            'default_transform_fn': default_transform_fn,
         })
 
     def list_submdats(self) -> List[Dict[str, Any]]:
@@ -550,13 +592,22 @@ class DatabaseManager:
         submdat_id = int(submdat_id)
         r = self._fetchone(
             """
-            SELECT s.ds_map_id AS submdat_id, s.document_number,
-                   sd.raw_data_bytes
+            SELECT s.ds_map_id AS submdat_id, s.ds_map_id AS dataset_id,
+                   s.document_number,
+                   COALESCE(
+                       NULLIF(sd.raw_data_bytes, 0),
+                       sm.raw_data_bytes,
+                       sd.raw_data_bytes,
+                       0
+                   ) AS raw_data_bytes
             FROM submdat AS s
-            LEFT JOIN submdat_database AS sd ON sd.submdat_id = s.ds_map_id
-            WHERE s.ds_map_id = ? AND sd.is_data = ?
+            LEFT JOIN submdat_database AS sd
+                ON sd.submdat_id = s.ds_map_id AND sd.is_data = 1
+            LEFT JOIN submdat_database AS sm
+                ON sm.submdat_id = s.ds_map_id AND sm.is_meta = 1
+            WHERE s.ds_map_id = ?
             """,
-            (submdat_id, 1,)
+            (submdat_id,)
         )
         return r
 
@@ -634,9 +685,8 @@ class DatabaseManager:
         return self._insert('pretok_strategy_submdat', payload)
 
     def remove_strategy_submdat(self, strategy_name, submdat_id):
-        c = self.connect().cursor()
-        c.execute("DELETE FROM pretok_strategy_submdat WHERE strategy_name=? AND submdat_id=?", (strategy_name, submdat_id))
-        self.connect().commit()
+        self._execute("DELETE FROM pretok_strategy_submdat WHERE strategy_name=? AND submdat_id=?",
+                      (strategy_name, submdat_id))
 
     # ------------------------------------------------------------ strategy dbs
     def get_strategy_dbs(self, strategy_name, submdat_id, db_id=None):
@@ -667,16 +717,14 @@ class DatabaseManager:
             self._update_table('database_ref', dr_fields, 'id=?', (database_id,))
 
     def add_strategy_db(self, database_id, strategy_name, submdat_id, datatype, is_tokens, is_chunks, is_extra, is_complete=1):
-        c = self.connect().cursor()
-        c.execute("INSERT INTO pretok_strategy_db(db_id,strategy_name,submdat_id,datatype,is_tokens,is_chunks,is_extra,is_complete) VALUES(?,?,?,?,?,?,?,?)", (database_id, strategy_name, submdat_id, datatype, is_tokens, is_chunks, is_extra, is_complete))
-        db_id = c.lastrowid
-        self.connect().commit()
-        return db_id
+        return self._insert('pretok_strategy_db', {
+            'db_id': database_id, 'strategy_name': strategy_name, 'submdat_id': submdat_id,
+            'datatype': datatype, 'is_tokens': is_tokens, 'is_chunks': is_chunks,
+            'is_extra': is_extra, 'is_complete': is_complete,
+        })
 
     def remove_strategy_db(self, db_id):
-        c = self.connect().cursor()
-        c.execute("DELETE FROM pretok_strategy_db WHERE db_id=?", (db_id,))
-        self.connect().commit()
+        self._execute("DELETE FROM pretok_strategy_db WHERE db_id=?", (db_id,))
 
     # ------------------------------------------------------------ strategies
     def list_strategies(self):
@@ -686,17 +734,13 @@ class DatabaseManager:
     def remove_strategy(self, strategy_name):
         """Delete a strategy row; FK cascades remove its associations, precomputed
         lengths and (view/distributed) dependents."""
-        c = self.connect().cursor()
-        c.execute("DELETE FROM pretok_strategy WHERE strategy_name = ?", (strategy_name,))
-        self.connect().commit()
+        self._execute("DELETE FROM pretok_strategy WHERE strategy_name = ?", (strategy_name,))
 
     # ------------------------------------------------------- precomputed lengths
     def set_strategy_view_precomp(self, strategy_name, view_name, submdat_id, multiplier, precomputed_length):
-        c = self.connect().cursor()
-        c.execute("""INSERT OR REPLACE INTO pretok_strategy_view_submdat_precomputed_length
-                     (strategy_name,view_name,submdat_id,multiplier,precomputed_length) VALUES(?,?,?,?,?)""",
-                  (strategy_name, view_name, submdat_id, multiplier, precomputed_length))
-        self.connect().commit()
+        self._execute("""INSERT OR REPLACE INTO pretok_strategy_view_submdat_precomputed_length
+                         (strategy_name,view_name,submdat_id,multiplier,precomputed_length) VALUES(?,?,?,?,?)""",
+                      (strategy_name, view_name, submdat_id, multiplier, precomputed_length))
 
     def set_strategy_view_precomp_many(self, rows):
         """Batch version of set_strategy_view_precomp: rows is an iterable of
@@ -711,35 +755,28 @@ class DatabaseManager:
         self.connect().commit()
 
     def get_strategy_precomp(self, strategy_name, view_name=None, submdat_id=None, multiplier=None):
-        if view_name:
-            table = 'pretok_strategy_view_submdat_precomputed_length'
-        else:
-            table = 'pretok_strategy_submdat_precomputed_length'
+        table = 'pretok_strategy_view_submdat_precomputed_length' if view_name else 'pretok_strategy_submdat_precomputed_length'
         q = f"SELECT * FROM {table} WHERE strategy_name=?"
         params = [strategy_name]
-        if view_name:
+        if view_name is not None:
             q += " AND view_name=?"
             params.append(view_name)
-        if submdat_id:
+        if submdat_id is not None:
             q += " AND submdat_id=?"
             params.append(submdat_id)
-        if multiplier:
+        if multiplier is not None:
             q += " AND multiplier=?"
             params.append(multiplier)
         return self._fetchall(q, tuple(params))
 
     def set_strategy_submdat_precomp(self, strategy_name, submdat_id, multiplier, precomputed_length):
-        c = self.connect().cursor()
-        c.execute("""INSERT OR REPLACE INTO pretok_strategy_submdat_precomputed_length
-                     (strategy_name,submdat_id,multiplier,precomputed_length) VALUES(?,?,?,?)""",
-                  (strategy_name, submdat_id, multiplier, precomputed_length))
-        self.connect().commit()
+        self._execute("""INSERT OR REPLACE INTO pretok_strategy_submdat_precomputed_length
+                         (strategy_name,submdat_id,multiplier,precomputed_length) VALUES(?,?,?,?)""",
+                      (strategy_name, submdat_id, multiplier, precomputed_length))
 
     def clear_strategy_submdat_precomp(self, strategy_name, submdat_id):
-        c = self.connect().cursor()
-        c.execute("DELETE FROM pretok_strategy_submdat_precomputed_length "
-                  "WHERE strategy_name=? AND submdat_id=?", (strategy_name, submdat_id))
-        self.connect().commit()
+        self._execute("DELETE FROM pretok_strategy_submdat_precomputed_length "
+                      "WHERE strategy_name=? AND submdat_id=?", (strategy_name, submdat_id))
 
     # ------------------------------------------------ pretokenization coverage
     # Coverage of every strategy over a dataset as half-open [start, end) ranges.
@@ -770,15 +807,13 @@ class DatabaseManager:
             'start': int(start), 'end': int(end)})
 
     def remove_strategy_coverage(self, strategy_name, submdat_id):
-        c = self.connect().cursor()
-        c.execute("DELETE FROM pretok_strategy_coverage WHERE strategy_name=? AND submdat_id=?",
-                  (strategy_name, submdat_id))
-        self.connect().commit()
+        self._execute("DELETE FROM pretok_strategy_coverage WHERE strategy_name=? AND submdat_id=?",
+                      (strategy_name, submdat_id))
 
     # ---------------------------------------------------------- ingestion log
     def add_ingestion_log(self, submdat_id, operation, source, start_key, rows_inserted,
                           status='running'):
-        now = datetime.utcnow().isoformat()
+        now = utc_now_iso()
         return self._insert('ingestion_log', {
             'submdat_id': submdat_id, 'operation': operation, 'source': source,
             'start_key': int(start_key), 'rows_inserted': int(rows_inserted),
@@ -789,7 +824,7 @@ class DatabaseManager:
         upd = {k: v for k, v in (data or {}).items() if k in allowed}
         if not upd:
             return
-        upd.setdefault('updated_at', datetime.utcnow().isoformat())
+        upd.setdefault('updated_at', utc_now_iso())
         self._update_table('ingestion_log', upd, 'id=?', (log_id,))
 
     def get_ingestion_log(self, submdat_id, limit=100):
@@ -809,30 +844,15 @@ class DatabaseManager:
         flags = (int(bool(is_skipped)), int(bool(is_partial)), int(bool(is_preserved)))
         if sum(flags) != 1:
             raise ValueError("Exactly one of is_skipped, is_partial, is_preserved must be true")
-
-        c = self.connect().cursor()
-
-        # Check if the row already exists
-        exists = c.execute(
-            "SELECT 1 FROM view_submdat WHERE submdat_id=? AND view_name=?",
-            (submdat_id, view_name)
-        ).fetchone()
-
-        if exists:
-            # Update existing entry
-            c.execute("""
-                UPDATE view_submdat
-                SET is_skipped=?, is_partial=?, is_preserved=?, document_number=?, bytes_criteria=?
-                WHERE submdat_id=? AND view_name=?
-            """, (flags[0], flags[1], flags[2], document_number, bytes_criteria, submdat_id, view_name))
-        else:
-            # Insert new entry
-            c.execute("""
-                INSERT INTO view_submdat(submdat_id, view_name, is_skipped, is_partial, is_preserved, document_number, bytes_criteria)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (submdat_id, view_name, flags[0], flags[1], flags[2], document_number, bytes_criteria))
-
-        self.connect().commit()
+        self._upsert('view_submdat', {
+            'view_name': view_name,
+            'submdat_id': submdat_id,
+            'is_skipped': flags[0],
+            'is_partial': flags[1],
+            'is_preserved': flags[2],
+            'document_number': document_number,
+            'bytes_criteria': bytes_criteria,
+        }, ('view_name', 'submdat_id'))
 
     def get_view_submdat(self, view_name, submdat_id):
         return self._fetchone(
@@ -875,21 +895,36 @@ class DatabaseManager:
 
     STRATEGY_COLUMNS = ['strategy_name', 'modality', 'tokenizer_type', 'tokenizer_name',
                         'tokenizer_args', 'bos_token_id', 'eos_token_id', 'mask_token_id',
-                        'wants_raw', 'splitter_class', 'splitter_init', 'splitter_arguments',
-                        'chunk_size', 'wants_from_db', 'returns', 'chunks_datatype',
-                        'vocab_size', 'tokens_datatype', 'required_databases']
+                        'pad_token_id', 'wants_raw', 'splitter_class', 'splitter_init',
+                        'splitter_arguments', 'chunk_size', 'wants_from_db', 'returns',
+                        'chunks_datatype', 'vocab_size', 'tokens_datatype',
+                        'required_databases', 'supports_batch', 'transform_fn']
+
+    def upsert_transform_function(self, name: str, kind: str, source: str,
+                                  description: Optional[str] = None,
+                                  created_at: Optional[str] = None) -> None:
+        self._upsert('transform_function', {
+            'name': name,
+            'kind': kind,
+            'source': source,
+            'description': description or '',
+            'created_at': created_at or utc_now_iso(),
+        }, ('name',))
+
+    def get_transform_function(self, name: str) -> Dict[str, Any]:
+        return self._fetchone("SELECT * FROM transform_function WHERE name=?", (name,))
+
+    def list_transform_functions(self) -> List[Dict[str, Any]]:
+        return self._fetchall("SELECT * FROM transform_function ORDER BY name")
+
+    def remove_transform_function(self, name: str) -> None:
+        self._execute("DELETE FROM transform_function WHERE name=?", (name,))
+        self._execute("UPDATE submdat SET default_transform_fn=NULL WHERE default_transform_fn=?", (name,))
 
     def upsert_strategy_row(self, row: Dict[str, Any]):
         """Mirror a full pretok_strategy row (insert or overwrite)."""
         payload = {col: row.get(col) for col in self.STRATEGY_COLUMNS}
-        cols = ",".join(payload.keys())
-        vals = ",".join(["?"] * len(payload))
-        updates = ",".join([f"{c}=excluded.{c}" for c in payload if c != 'strategy_name'])
-        q = (f"INSERT INTO pretok_strategy({cols}) VALUES({vals}) "
-             f"ON CONFLICT(strategy_name) DO UPDATE SET {updates}")
-        c = self.connect().cursor()
-        c.execute(q, tuple(payload.values()))
-        self.connect().commit()
+        self._upsert('pretok_strategy', payload, ('strategy_name',))
 
     def upsert_strategy_submdat(self, strategy_name, submdat_id, stats: Dict[str, Any]):
         """Mirror per (strategy, dataset) stats (insert or overwrite)."""
@@ -899,29 +934,54 @@ class DatabaseManager:
                    'max_tokens_per_doc': stats.get('max_tokens_per_doc'),
                    'total_chunks': stats.get('total_chunks'),
                    'max_chunks_per_doc': stats.get('max_chunks_per_doc'),
-                   'processed_docs': stats.get('processed_docs')}
-        cols = ",".join(payload.keys())
-        vals = ",".join(["?"] * len(payload))
-        updates = ",".join([f"{c}=excluded.{c}" for c in payload if c not in ('strategy_name', 'submdat_id')])
-        q = (f"INSERT INTO pretok_strategy_submdat({cols}) VALUES({vals}) "
-             f"ON CONFLICT(strategy_name,submdat_id) DO UPDATE SET {updates}")
-        c = self.connect().cursor()
-        c.execute(q, tuple(payload.values()))
-        self.connect().commit()
+                   'processed_docs': stats.get('processed_docs'),
+                   'transform_fn': stats.get('transform_fn')}
+        self._upsert('pretok_strategy_submdat', payload, ('strategy_name', 'submdat_id'))
 
-    def upsert_mirrored_database_ref(self, db_row: Dict[str, Any]) -> int:
+    def upsert_mirrored_database_ref(self, db_row: Dict[str, Any], owner_id: Optional[int] = None) -> int:
         """Mirror a database_ref row of an external catalog; returns the local id.
 
-        The local extra_data column carries a tag pointing to the external
-        database id, so repeated refreshes update the same local row.
+        The local extra_data carries a mirror key scoped by (owner_id, source_db_id)
+        so multiple linked datasets never overwrite each other, while preserving
+        the original extra_data (e.g. ColumnSpec metadata).
         """
-        tag = json.dumps({'mirrored_source_db_id': db_row.get('id')})
-        existing = self._fetchone("SELECT id FROM database_ref WHERE extra_data=?", (tag,))
+        orig_extra = db_row.get('extra_data')
+        parsed_extra = None
+        if isinstance(orig_extra, str):
+            try:
+                parsed_extra = json.loads(orig_extra)
+            except ValueError:
+                parsed_extra = orig_extra
+        elif orig_extra is not None:
+            parsed_extra = orig_extra
+        mirror_payload: Dict[str, Any] = {'mirrored_source_db_id': db_row.get('id')}
+        if owner_id is not None:
+            mirror_payload['mirrored_owner_id'] = int(owner_id)
+        if isinstance(parsed_extra, dict):
+            for k, v in parsed_extra.items():
+                if k not in ('mirrored_source_db_id', 'mirrored_owner_id'):
+                    mirror_payload[k] = v
+        elif parsed_extra is not None:
+            mirror_payload['source_extra'] = parsed_extra
+        tag_prefix = json.dumps({
+            'mirrored_source_db_id': db_row.get('id'),
+            **({'mirrored_owner_id': int(owner_id)} if owner_id is not None else {}),
+        })
+        existing = None
+        for candidate in self._fetchall("SELECT id, extra_data FROM database_ref WHERE extra_data IS NOT NULL"):
+            try:
+                meta = json.loads(candidate['extra_data'])
+            except (TypeError, ValueError):
+                continue
+            if isinstance(meta, dict) and meta.get('mirrored_source_db_id') == db_row.get('id'):
+                if owner_id is None or meta.get('mirrored_owner_id') == int(owner_id):
+                    existing = candidate
+                    break
         data = {'type': db_row.get('type'),
                 'compression_level': db_row.get('compression_level'),
                 'map_size': db_row.get('map_size'),
                 'disk_size': db_row.get('disk_size'),
-                'extra_data': tag}
+                'extra_data': json.dumps(mirror_payload) if mirror_payload else tag_prefix}
         if existing:
             self._update_table('database_ref', data, 'id=?', (existing['id'],))
             return existing['id']
@@ -1023,3 +1083,25 @@ class DatabaseManager:
             f"Available configurations: {[w[0] for w in available]}. "
             f"Please run precompute_chunks_distributed() with a number divisible by {target_num_workers} and suitable for sequence length {chunk_multiplier} the base sequence length"
         )
+
+    # Canonical dataset-oriented names (SQLite table schema stays unchanged for disk compatibility)
+    get_dataset_row = get_submdat_row
+    update_dataset_row = update_submdat_row
+    add_dataset = add_submdat
+    add_dataset_link = add_submdat_link
+    list_datasets = list_submdats
+    remove_dataset = remove_submdat
+    get_dataset_info = get_submdat_info
+    link_dataset_database = link_submdat_database
+    get_dataset_databases = get_submdat_databases
+    update_dataset_database = update_submdat_database
+    get_strategy_datasets = get_strategy_submdats
+    update_strategy_dataset = update_strategy_submdat
+    add_strategy_dataset = add_strategy_submdat
+    remove_strategy_dataset = remove_strategy_submdat
+    upsert_strategy_dataset = upsert_strategy_submdat
+    set_strategy_dataset_precomp = set_strategy_submdat_precomp
+    clear_strategy_dataset_precomp = clear_strategy_submdat_precomp
+    link_dataset_view = link_submdat_view
+    get_view_dataset = get_view_submdat
+    update_view_dataset = update_view_submdat

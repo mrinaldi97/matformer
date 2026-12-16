@@ -1,0 +1,32 @@
+{
+  "strategy_name": "gettone1024_batched",
+  "tokenizer_type": "huggingface",
+  "tokenizer_name": "mrinaldi/Gettone",
+  "tokenizer_args": {
+    "preferred": "gigatoken"
+  },
+  "vocab_size": 32768,
+  "bos_token_id": 5,
+  "eos_token_id": 6,
+  "mask_token_id": 4,
+  "splitter_class": "BatchedSentenceSplitter",
+  "splitter_init": {
+    "language": "italian"
+  },
+  "splitter_arguments": null,
+  "modality": "text",
+  "chunk_size": 1024,
+  "wants_from_db": [
+    "data"
+  ],
+  "wants_raw": true,
+  "returns": [
+    "tokens",
+    "chunks"
+  ],
+  "supports_batch": true,
+  "required_databases": [
+    "tokens",
+    "chunks"
+  ]
+}

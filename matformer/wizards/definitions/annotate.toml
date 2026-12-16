@@ -20,7 +20,8 @@ prefill = "model"
 name = "cfg"
 kind = "path"
 label = "Config"
-doc = "Optional YAML merged into the model's own configuration."
+default = ""
+doc = "Optional YAML merged into the model configuration."
 [[steps.fields]]
 name = "task"
 kind = "choice"
@@ -46,20 +47,41 @@ default = ""
 required = true
 doc = "A JSONL, CSV or CoNLL file, or an MDAT folder."
 [[steps.fields]]
+name = "data_kind"
+kind = "radio"
+label = "Input type"
+default = "lazy"
+options = [
+  { value = "lazy", label = "Files (lazy)", doc = "JSONL, CSV, or CoNLL file." },
+  { value = "mdat", label = "MDAT", doc = "Standalone MDAT or container folder." },
+  { value = "generative", label = "Generative rules", doc = "Prolog (.pl) or Python (.py) generator script." },
+]
+[[steps.fields]]
 name = "dataset"
-kind = "text"
+kind = "choice"
 label = "MDAT dataset"
-doc = "Dataset inside a multi-dataset container. Leave empty for a standalone dataset."
+default = ""
+editable = true
+source = "mdat.datasets"
+depends_on = ["input"]
+doc = "Dataset inside a multi-dataset container. Empty for a standalone dataset."
+when = { field = "data_kind", is = "mdat" }
 [[steps.fields]]
 name = "column"
-kind = "text"
+kind = "choice"
 label = "Text column"
 default = "text"
+editable = true
+when = { field = "data_kind", is = "lazy" }
+lookup = { rpc = "wizard.dataset_columns", args = { path = "input", data_type = "data_kind" }, label = "Load columns" }
 [[steps.fields]]
 name = "label"
-kind = "text"
+kind = "choice"
 label = "Label column"
-doc = "Optional gold labels, used to score the predictions."
+default = ""
+editable = true
+doc = "Optional gold labels used to score predictions."
+lookup = { rpc = "wizard.dataset_columns", args = { path = "input", data_type = "data_kind" }, label = "Load columns" }
 [[steps.fields]]
 name = "format"
 kind = "choice"
@@ -83,13 +105,16 @@ when = { field = "format", is = "mdat" }
 name = "limit"
 kind = "int"
 label = "Row limit"
-default = 0
-doc = "Zero annotates every row."
+default = ""
+optional = true
+advanced = true
+doc = "Leave empty to annotate every row."
 [[steps.fields]]
 name = "batch_size"
 kind = "int"
 label = "Batch size"
 default = 8
+advanced = true
 [[steps.fields]]
 name = "max_new_tokens"
 kind = "int"
@@ -107,48 +132,57 @@ name = "use_chat_template"
 kind = "bool"
 label = "Use chat template"
 default = false
-doc = "Render each row through the model's own chat template before feeding it. Off keeps the row as plain text."
+advanced = true
+doc = "Render each row through the model chat template before inference."
+when = { field = "data_kind", is = "lazy" }
 [[steps.fields]]
 name = "chat_column"
 kind = "text"
 label = "Chat column"
 default = ""
-doc = "Multi-turn rows: a column holding a list of {role, content} dicts. Empty uses the text column."
-when = { field = "use_chat_template", is = true }
+advanced = true
+doc = "Column holding a list of {role, content} dicts. Empty uses the text column."
+when = { all = [{ field = "data_kind", is = "lazy" }, { field = "use_chat_template", is = true }] }
 [[steps.fields]]
 name = "role_column"
 kind = "text"
 label = "Role column"
 default = ""
-doc = "Single-turn rows: the column naming the speaker. A missing value defaults to 'user'."
-when = { field = "use_chat_template", is = true }
+advanced = true
+doc = "Column naming the speaker for single-turn rows. Defaults to 'user'."
+when = { all = [{ field = "data_kind", is = "lazy" }, { field = "use_chat_template", is = true }] }
 [[steps.fields]]
 name = "system_prompt"
 kind = "text"
 label = "System prompt"
 default = ""
+advanced = true
 doc = "Prepended as a system message when the template is applied."
-when = { field = "use_chat_template", is = true }
+when = { all = [{ field = "data_kind", is = "lazy" }, { field = "use_chat_template", is = true }] }
 [[steps.fields]]
 name = "prompt_prefix"
 kind = "text"
 label = "Prompt prefix"
 default = ""
-doc = "Prepending to every row's content, for quick question answering."
-when = { field = "use_chat_template", is = true }
+advanced = true
+doc = "Prepended to every row content."
+when = { all = [{ field = "data_kind", is = "lazy" }, { field = "use_chat_template", is = true }] }
 [[steps.fields]]
 name = "add_generation_prompt"
 kind = "bool"
 label = "Add generation prompt"
 default = true
-doc = "End each prompt with the assistant header so the model answers instead of continuing the input."
-when = { field = "use_chat_template", is = true }
+advanced = true
+doc = "Append the assistant turn header after each prompt."
+when = { all = [{ field = "data_kind", is = "lazy" }, { field = "use_chat_template", is = true }] }
 [[steps.fields]]
 name = "store_template_in_input_ids"
 kind = "bool"
 label = "Fuse template into input ids"
 default = false
-doc = "On: tokenize the whole rendered string (exact at token boundaries). Off: keep content tokens separate and cached (faster)."
+advanced = true
+doc = "Tokenize the full rendered string instead of caching content tokens separately."
+when = { all = [{ field = "data_kind", is = "lazy" }, { field = "use_chat_template", is = true }] }
 
 [action]
 kind = "annotate"
@@ -163,7 +197,7 @@ label = "${label}"
 format = "${format}"
 output = "${output}"
 keys_only = "${keys_only}"
-limit = "${limit}"
+limit = "${limit | positive}"
 batch_size = "${batch_size}"
 max_new_tokens = "${max_new_tokens}"
 temperature = "${temperature}"
@@ -174,3 +208,11 @@ system_prompt = "${system_prompt}"
 prompt_prefix = "${prompt_prefix}"
 add_generation_prompt = "${add_generation_prompt}"
 store_template_in_input_ids = "${store_template_in_input_ids}"
+
+[plan]
+lines = [
+  "Action: queue an annotation job",
+  "Input: ${input ?? '(not set)'}",
+  "Output: ${output ?? '(automatic)'}",
+  "Task: ${task ?? 'evaluation'}",
+]

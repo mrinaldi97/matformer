@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sparse Autoencoders (SAE) · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="doc-page has-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab current" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab" href="../wizards/index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../index.html">Matformer</a></li><li><a class="nav-link" href="../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../components/cache.html">The cache</a></li><li><a class="nav-link" href="../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../training/logger.html">Logging</a></li><li><a class="nav-link" href="../training/control.html">Live training control</a></li><li><a class="nav-link" href="../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section" open><summary class="nav-section-summary"><a class="nav-section-link" href="index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="interpretability.html">Interpretability</a></li><li><a class="nav-link" href="probing.html">Probing</a></li><li><a class="nav-link current" href="sae.html" aria-current="page">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../tools/server.html">Server</a></li><li><a class="nav-link" href="../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Interpretability</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Sparse Autoencoders (SAE)</span></nav>
+    
+    <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/interpretability/sae/sparse_autoencoders.py.html"><code>matformer/interpretability/sae/sparse_autoencoders.py</code></a> <a href="../file/matformer/interpretability/sae/learning_signal.py.html"><code>matformer/interpretability/sae/learning_signal.py</code></a> <a href="../file/matformer/interpretability/sae/load_pretrained.py.html"><code>matformer/interpretability/sae/load_pretrained.py</code></a></div>
+    
+<a id="top"></a><h1 id="sparse-autoencoders-sae">Sparse Autoencoders (SAE)<a class="headerlink" href="#sparse-autoencoders-sae" title="Permanent link"></a></h1>
+<p>Sparse Autoencoders decompose dense, polysemantic hidden states into a higher-dimensional dictionary of sparsely active latent features. In Matformer, SAEs are first-class <a href="../components/plugins.html">plugins</a>: you can mount one (or several, across different layers) on any <a href="../components/sockets-and-stream.html">socket</a>, train them on a live model or a <a href="../components/virtual-models.html">VirtualModel</a>, load released community SAEs with a single <code>sae://</code> URI, and inspect or clamp individual latents live during generation.</p>
+<h2 id="built-in-architectures"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Built-in architectures<a class="headerlink" href="#built-in-architectures" title="Permanent link"></a></h2>
+<p>All four SAE variants share the base <a href="../file/matformer/interpretability/sae/sparse_autoencoders.py.html#L77">SparseAutoEncoder</a> plugin class and are registered under the <a href="../registry/plugin.html">plugin</a> category:</p>
+<ul>
+<li><strong>[[registry:plugin.standard_sae | <code>standard_sae</code>]]</strong>: classic ReLU autoencoder with an $L_p$ sparsity penalty (<code>l1_coefficient</code>, <code>lp_norm</code>) scaled by decoder column norms and an optional coefficient warmup.</li>
+<li><strong>[[registry:plugin.topk_sae | <code>topk_sae</code>]]</strong>: enforces exact $L_0 = k$ sparsity per token via <code>TopK</code> activation, supports sparse COO latent tensors (<code>sparse_activations: true</code>), and adds an AuxK auxiliary loss to revive dead latents (<code>dead_feature_window</code>, <code>aux_loss_coefficient</code>).</li>
+<li><strong>[[registry:plugin.batchtopk_sae | <code>batchtopk_sae</code>]]</strong>: selects the top $k \cdot N$ activations across the whole batch during training while maintaining an exponential moving average threshold used at inference time, so easy tokens can use fewer latents and harder tokens more.</li>
+<li><strong>[[registry:plugin.jumprelu_sae | <code>jumprelu_sae</code>]]</strong>: learns per-feature thresholds via straight-through estimators (<code>JumpReLUFunction</code> and <code>StepFunction</code>) paired with a differentiable $L_0$ penalty (<code>l0_coefficient</code>, <code>jumprelu_bandwidth</code>).</li>
+</ul>
+<p>Two design choices are worth knowing up front. First, an SAE always keeps its parameters and runs its forward math in its configured <code>dtype</code> (default <code>float32</code>, outside mixed-precision autocast), even when the host model runs in <code>bfloat16</code>, preventing numerical drift in sparsity thresholds and decoder norms. Second, every SAE exposes its <em>own</em> internal sockets (<code>sae_input</code>, <code>hidden_pre</code>, <code>activation</code>, <code>feature_acts</code>, <code>recons</code>, <code>output</code>), which means you can attach an <code>ActivationCache</code>, a <a href="probing.html">probe</a>, or another plugin directly onto the SAE's sparse feature activations.</p>
+<h2 id="training-an-sae"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Training an SAE<a class="headerlink" href="#training-an-sae" title="Permanent link"></a></h2>
+<p>During training, an SAE plugin behaves passively with respect to the host model: it encodes and decodes the activation passing through its socket, records its reconstruction error in <code>cache.storage["sae_losses"]</code>, pushes any sparsity or AuxK terms to <code>cache.additional_losses</code>, logs diagnostics (<code>explained_variance</code> with quantiles, <code>l0</code>, <code>dead_latents</code>, and latent firing-frequency quantiles) to <code>cache.additional_logs</code> every <code>log_every_n_steps</code>, and returns <code>None</code>.</p>
+<p>The [[registry:learning_signal.sae_training | <code>sae_training</code>]] learning signal collects those reconstruction losses from the cache and sums them, so you can train one SAE or ten SAEs at different sockets in a single run:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">plugin</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sae_l12</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">topk_sae</span>
+<span class="w">    </span><span class="nt">targets</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;*.layers.12.post_add_mlp&quot;</span>
+<span class="w">    </span><span class="nt">expansion_factor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span>
+<span class="w">    </span><span class="nt">k</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">64</span>
+
+<span class="nt">training</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">data</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">train</span>
+<span class="w">  </span><span class="nt">learning_signals</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">sae_training</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">freeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;backbone&quot;</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">unfreeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;plugin:*sae*&quot;</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">save_what</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plugins</span>
+<span class="w">  </span><span class="nt">optimizer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adamw</span>
+<span class="w">  </span><span class="nt">lr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3e-4</span>
+</code></pre></div>
+
+<p>Just like probing, SAE training pairs naturally with an <a href="../components/stores.html">ActivationStore</a> and a <a href="../components/virtual-models.html">VirtualModel</a> (<code>training.virtual_only: true</code>), letting you train multiple SAE widths or sparsity levels without re-running the transformer. The <code>train_sae</code> <a href="../tools/wizards.html">wizard</a> can generate the full config for either live or virtual training.</p>
+<h2 id="loading-released-saes-sae"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Loading released SAEs (<code>sae://</code>)<a class="headerlink" href="#loading-released-saes-sae" title="Permanent link"></a></h2>
+<p>You do not have to train an SAE from scratch to use Matformer's tooling. The [[registry:checkpoint_holder.sae | <code>sae://</code>]] checkpoint holder reads released SAE formats, including QwenScope (<code>.pt</code>), Gemma Scope (<code>.safetensors</code>), and SAELens / Neuronpedia folders (<code>cfg.json</code> + <code>sae_weights.safetensors</code>), either from the HuggingFace Hub or from a local folder, and converts them on the fly into mount-ready Matformer plugins.</p>
+<div class="highlight"><pre><span></span><code><span class="nt">plugin</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sae20</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">topk_sae</span>
+<span class="w">    </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sae://Qwen/SAE-Res-Qwen3-1.7B-Base-W32K-L0_100/layer20.sae.pt</span>
+<span class="w">    </span><span class="nt">targets</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;encoder.blocks.layers.20.post_add_mlp&quot;</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+
+<p>It fetches only the requested file (never downloading an entire repository), infers the architecture, width, <code>k</code>, and target socket from <code>cfg.json</code> and the path (<code>resid_post</code> → <code>post_add_mlp</code>, <code>resid_mid</code> → <code>post_add_attn</code>, <code>mlp_out</code> → <code>post_mlp</code>, <code>attn_out</code> → <code>post_attn</code>), and handles transposed weights or <code>log_threshold</code> conversions automatically. Passing a bare repository path never mounts every SAE wholesale; instead, <code>list_plugins()</code> (or the <code>plugin.available</code> command) lists what the repository contains without downloading any weights.</p>
+<h2 id="live-feature-inspection-and-clamping"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Live feature inspection and clamping<a class="headerlink" href="#live-feature-inspection-and-clamping" title="Permanent link"></a></h2>
+<p>At inference time, a mounted SAE records the top activating features of the last forward pass (<code>last_top_features</code>: feature index, max/mean activation, and active token count). By default (<code>ignore_sae_output: true</code>), it remains passive so you can observe which features fire without introducing reconstruction error into the model.</p>
+<p>Whenever you want to intervene causally, you can clamp (<code>feature_clamps[idx] = value</code>) or scale (<code>feature_scales[idx] = factor</code>) specific features, or set <code>intervene = True</code> to pass the SAE's reconstruction back into the residual stream. The moment any clamp, scale, or <code>intervene</code> flag is active, the plugin automatically switches to returning its reconstructed tensor (preserving <code>TensorDC</code> padding/unpadding layout). Furthermore, any decoder row <code>sae.direction(feature_idx)</code> can be extracted as a direction vector for <a href="steering.html">activation steering</a>.</p>
+<p>Because <code>SparseAutoEncoder</code> registers a built-in <a href="../components/plugins.html#commands-and-gui-panels">GUI panel</a> and <code>sae.*</code> commands, mounting an SAE in an interactive session immediately opens an <strong>SAE</strong> tab in the GUI where you can watch top firing features after every prompt and clamp or scale channels live. To find the texts in a corpus that most strongly activate a given latent, see the <code>top_activating</code> wizard.</p>  </main>
+  <aside class="toc-rail" aria-label="On this page"><div class="toc-card"><div class="toc-title">On this page</div><ul class="toc-list"><li><a href="#built-in-architectures">Built-in architectures</a></li><li><a href="#training-an-sae">Training an SAE</a></li><li><a href="#loading-released-saes-sae">Loading released SAEs (sae://)</a></li><li><a href="#live-feature-inspection-and-clamping">Live feature inspection and clamping</a></li></ul></div></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

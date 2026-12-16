@@ -1,25 +1,3 @@
-"""Analysis tasks: what the weights are, and what the activations do.
-
-Two tasks, both ordinary ``MatformerTask`` implementations, so their output already flows to the
-run database, to the GUI and to RPC with no special casing:
-
-``static_model_analysis``
-    Reads every parameter (and its current gradient, when one exists) and logs the full tensor
-    statistics: distribution, sparsity, per-vector geometry, spectrum, layer and family totals.
-    It needs no data; ``requires_data=False`` makes it usable from a validation step that has a
-    model but no test set.
-
-``activation_analysis``
-    Runs the model over a dataset and records, for every module that produces a ``TensorDC``,
-    the same statistics of its output; optionally differentiates a learning-signal loss to get
-    gradient statistics, and asks the wrapper for the architecture-specific logs that mixers
-    implement through ``_log``. Per-token geometry is part of every activation summary (vector
-    norms, quantiles, outliers), so an unusual token is visible without storing every token.
-
-Everything is one implementation of the statistics: ``compute_tensor_stats``. These tasks decide
-*where* to look, never *how* a tensor is described.
-"""
-
 from __future__ import annotations
 
 import math
@@ -34,251 +12,209 @@ import torch
 
 from matformer.dataclasses.tensors_dataclasses import TensorDC
 from matformer.matformer_registry import registry
-from matformer.matformer_wrapper import resolve_wrapper
 from matformer.tasks.task import MatformerTask, TaskConfig
+from matformer.utils.key_templates import parameter_metadata
 from matformer.utils.tensor_stats import RunningStats, compute_tensor_stats
 
-_LAYER = re.compile(r"(?:layers|blocks\.layers)\.(\d+)")
+_SPECTRAL = {"auto": "auto", "always": True, "never": False}
 
 
-def parameter_metadata(name: str) -> dict:
-    """Layer, family and kind of one stable parameter name; shared by every analysis view."""
-    match = _LAYER.search(name)
-    layer = int(match.group(1)) if match else -1
-    lowered = name.lower()
-    if "attn" in lowered:
-        family = "attention"
-    elif "mlp" in lowered or "ffn" in lowered:
-        family = "mlp"
-    elif "embed" in lowered:
-        family = "embedding"
-    elif "head" in lowered or "classifier" in lowered or "lm_head" in lowered:
-        family = "head"
-    elif "norm" in lowered:
-        family = "norm"
-    else:
-        family = "other"
-    leaf = name.rsplit(".", 1)[-1]
-    return {"layer": layer, "family": family, "is_norm": "norm" in lowered,
-            "is_bias": leaf not in ("weight", "scale", "gamma")}
+def _unwrap(model):
+    for _ in range(4):
+        inner = getattr(model, "module", None) or getattr(model, "_forward_module", None)
+        if inner is None or inner is model:
+            break
+        model = inner
+    return model
 
 
 def _named_parameters(model) -> list:
-    """``[(stable name, parameter)]``, from the wrapper's stable mapping when available."""
-    wrapper = resolve_wrapper(model)
+    wrapper = _unwrap(model)
     mapping = getattr(wrapper, "_mappings", None)
-    if mapping:
+    if mapping and hasattr(wrapper, "_get_weight_pointer"):
         found, seen = [], set()
-        for stable, _actual in mapping.items():
-            parameter = wrapper._get_weight_pointer(stable)
-            if parameter is not None and id(parameter) not in seen:
-                seen.add(id(parameter))
-                found.append((stable, parameter))
+        for stable in mapping:
+            param = wrapper._get_weight_pointer(stable)
+            if param is not None and id(param) not in seen:
+                seen.add(id(param))
+                found.append((stable, param))
         if found:
             return found
     return list(wrapper.named_parameters())
 
 
 def _numeric(items, prefix=""):
-    """Flatten a nested diagnostic dictionary into plottable numbers."""
     out = {}
     for key, value in (items or {}).items():
         name = f"{prefix}{key}"
         if isinstance(value, dict):
             out.update(_numeric(value, f"{name}_"))
-        elif isinstance(value, bool):
-            out[name] = float(value)
         elif isinstance(value, (int, float)):
             out[name] = float(value)
     return out
 
 
-def _texture(value):
-    """A short, logger-friendly description of a shape tuple."""
-    return "x".join(str(one) for one in value) if isinstance(value, (tuple, list)) else value
-
-
-def _batch_tokens(batch) -> int:
-    """Real token count of a batch, whichever TensorDC layout it uses."""
-    if isinstance(batch, TensorDC):
-        mask = getattr(batch, "padding_mask", None)
-        if mask is not None:
+def _token_count(obj) -> int:
+    tensor = getattr(obj, "tensor", obj)
+    if torch.is_tensor(tensor):
+        if tensor.numel() == 0:
+            return 0
+        if (mask := getattr(obj, "padding_mask", None)) is not None:
             return int((~mask).sum())
-        if getattr(batch, "isUnpadded", False):
-            return int(batch.tensor.shape[0])
-        width = max(int(batch.tensor.shape[-1]), 1)
-        return int(batch.tensor.numel() // width)
-    if hasattr(batch, "detach"):
-        return sum(int(one.numel()) for one in batch.detach())
-    return 0
+        if getattr(obj, "isUnpadded", False):
+            return int(tensor.shape[0])
+        return int(tensor.numel() // max(int(tensor.shape[-1]), 1))
+    return sum(int(one.numel()) for one in obj.detach()) if hasattr(obj, "detach") else 0
+
+
+def _summarize(out: dict, prefix: str, groups: dict, slash: bool = True) -> None:
+    for key, acc in groups.items():
+        label = str(key).replace(".", "/") if slash else str(key)
+        out.update(acc.summary(f"{prefix}/{label}/"))
+
+
+_NON_LIVE_ANALYSIS = frozenset({
+    "ref_data", "batch_preprocessors", "batch_postprocessors",
+    "save_batch", "save_summary", "save_input_ids", "save_attributes",
+    "save_following_attributes", "flatten_dict", "presentation",
+})
 
 
 @registry.register_dataclass("task", "static_model_analysis")
 @dataclass
 class StaticModelAnalysisConfig(TaskConfig):
-    _ref_fields: ClassVar[dict] = {}       # weights never need a dataset
-    per_parameter: bool = True            # one summary entry per parameter; false = family totals only
-    gradients: bool = True                # include the gradients currently attached to the weights
-    spectral: str = "auto"                # "auto", "always" or "never"
+    _ref_fields: ClassVar[dict] = {}
+    _basic_fields: ClassVar[tuple] = ("per_parameter", "gradients", "spectral", "outlier_sigma", "families")
+    _non_live_fields: ClassVar[frozenset] = _NON_LIVE_ANALYSIS
+    per_parameter: bool = True
+    gradients: bool = True
+    spectral: str = "auto"
     outlier_sigma: float = 6.0
-    include: list = field(default_factory=list)   # fnmatch patterns on stable names
+    include: list = field(default_factory=list)
     exclude: list = field(default_factory=list)
-    families: list = field(default_factory=list)  # restrict to these families, empty = all
+    families: list = field(default_factory=list)
 
 
 @registry.register("task", "static_model_analysis", "default")
 class StaticModelAnalysis(MatformerTask):
-    """Everything that can be known about a model without running it."""
-
     requires_data = False
 
-    def begin_task(self):
-        super().begin_task()
-        self._families = defaultdict(RunningStats)
-        self._layers = defaultdict(RunningStats)
-        self._all = RunningStats()
-        self._gradients = defaultdict(RunningStats)
-        self._gradient_layers = defaultdict(RunningStats)
-        self._gradients_all = RunningStats()
+    def process_batch(self, batch):
+        return batch, {"summary": self.compute()}
 
-    def _spectral(self):
-        return {"auto": "auto", "always": True, "never": False}.get(
-            str(self.config.spectral).lower(), "auto")
+    def present(self, rows) -> Optional[str]:
+        if not rows or not isinstance(rows[0], dict) or "summary" not in rows[0]:
+            return None
+        s = rows[0]["summary"]
+        return (f"  Static analysis: {int(s.get('model/parameters', 0)):,} params across "
+                f"{int(s.get('model/tensors', 0))} tensors ({len(s)} metrics in Analysis tab)")
 
-    def _wanted(self, name: str) -> bool:
-        if self.config.include and not any(fnmatch(name, pattern) for pattern in self.config.include):
+    def _wanted(self, name: str, family: str) -> bool:
+        if self.config.include and not any(fnmatch(name, pat) for pat in self.config.include):
             return False
-        if self.config.exclude and any(fnmatch(name, pattern) for pattern in self.config.exclude):
+        if self.config.exclude and any(fnmatch(name, pat) for pat in self.config.exclude):
             return False
-        family = parameter_metadata(name)["family"]
         return not self.config.families or family in self.config.families
 
     def compute(self) -> dict:
-        out, counts = {}, defaultdict(lambda: {"parameters": 0, "tensors": 0})
-        layer_counts = defaultdict(lambda: {"parameters": 0, "tensors": 0})
-        total_elements = total_bytes = trainable = 0
-        for name, parameter in _named_parameters(self.model):
+        out, counts = {}, defaultdict(lambda: [0, 0])
+        weight_groups, grad_groups = defaultdict(RunningStats), defaultdict(RunningStats)
+        total_elements = total_bytes = trainable = total_tensors = 0
+        spectral = _SPECTRAL.get(str(self.config.spectral).lower(), "auto")
+
+        for name, param in _named_parameters(self.model):
             if "alibi" in name or "extra_state" in name:
                 continue
-            if not self._wanted(name):
+            meta = parameter_metadata(name)
+            if not self._wanted(name, meta["family"]):
                 continue
-            metadata = parameter_metadata(name)
-            stats = compute_tensor_stats(parameter.detach(), spectral=self._spectral(),
+            stats = compute_tensor_stats(param.detach(), spectral=spectral,
                                          outlier_sigma=self.config.outlier_sigma)
             if stats is None:
                 continue
-            details = dict(stats)
-            details.update(metadata)
-            details["shape"] = _texture(details.get("shape"))
-            details["requires_grad"] = bool(parameter.requires_grad)
-            details["dtype"] = str(parameter.dtype)
-            details["numel"] = int(parameter.numel())
-            total_elements += parameter.numel()
-            total_bytes += parameter.numel() * parameter.element_size()
-            trainable += parameter.numel() if parameter.requires_grad else 0
-            counts[metadata["family"]]["parameters"] += parameter.numel()
-            counts[metadata["family"]]["tensors"] += 1
-            layer_counts[metadata["layer"]]["parameters"] += parameter.numel()
-            layer_counts[metadata["layer"]]["tensors"] += 1
-            self._all.update(stats, weight=max(parameter.numel(), 1))
-            self._families[metadata["family"]].update(stats, weight=max(parameter.numel(), 1))
-            self._layers[metadata["layer"]].update(stats, weight=max(parameter.numel(), 1))
+            numel, weight = int(param.numel()), max(int(param.numel()), 1)
+            layer_key = "none" if meta["layer"] < 0 else str(meta["layer"])
+            total_elements += numel
+            total_bytes += numel * param.element_size()
+            total_tensors += 1
+            trainable += numel if param.requires_grad else 0
+            for bucket in (meta["family"], f"layer/{layer_key}"):
+                counts[bucket][0] += numel
+                counts[bucket][1] += 1
+            for key in ("all", meta["family"], f"layer/{layer_key}"):
+                weight_groups[key].update(stats, weight=weight)
             if self.config.per_parameter:
                 prefix = f"weights/{name.replace('.', '/')}/"
-                for key, value in details.items():
-                    if isinstance(value, (int, float, bool)):
+                for key, value in (*stats.items(), *meta.items(), ("requires_grad", bool(param.requires_grad))):
+                    if isinstance(value, (int, float)):
                         out[f"{prefix}{key}"] = value
-            gradient = parameter.grad
-            if self.config.gradients and gradient is not None:
-                gradient_stats = compute_tensor_stats(gradient.detach(), spectral=False,
-                                                      vector_stats=False,
-                                                      outlier_sigma=self.config.outlier_sigma)
-                self._gradients[name].update(gradient_stats, weight=max(parameter.numel(), 1))
-                self._gradient_layers[metadata["layer"]].update(
-                    gradient_stats, weight=max(parameter.numel(), 1))
-                self._gradients_all.update(gradient_stats, weight=max(parameter.numel(), 1))
+            if self.config.gradients and param.grad is not None:
+                gstats = compute_tensor_stats(param.grad.detach(), spectral=False,
+                                              vector_stats=False, outlier_sigma=self.config.outlier_sigma)
+                for key in ("all", f"layer/{layer_key}"):
+                    grad_groups[key].update(gstats, weight=weight)
                 if self.config.per_parameter:
-                    prefix = f"gradients/{name.replace('.', '/')}/"
-                    for key, value in (gradient_stats or {}).items():
-                        if isinstance(value, (int, float, bool)):
-                            out[f"{prefix}{key}"] = value
+                    grad_groups[name.replace(".", "/")].update(gstats, weight=weight)
 
-        out["model/parameters"] = int(total_elements)
-        out["model/trainable_parameters"] = int(trainable)
-        out["model/frozen_parameters"] = int(total_elements - trainable)
-        out["model/tensors"] = sum(one["tensors"] for one in counts.values())
-        out["model/bytes"] = int(total_bytes)
-        for family, one in counts.items():
-            out[f"model/{family}/parameters"] = one["parameters"]
-            out[f"model/{family}/tensors"] = one["tensors"]
-        for layer, one in layer_counts.items():
-            name = "none" if layer < 0 else str(layer)
-            out[f"model/layer/{name}/parameters"] = one["parameters"]
-            out[f"model/layer/{name}/tensors"] = one["tensors"]
-        out.update(self._all.summary("weights/all/"))
-        for family, accumulator in self._families.items():
-            out.update(accumulator.summary(f"weights/{family}/"))
-        for layer, accumulator in self._layers.items():
-            name = "none" if layer < 0 else str(layer)
-            out.update(accumulator.summary(f"weights/layer/{name}/"))
-        out.update(self._gradients_all.summary("gradients/all/"))
-        for name, accumulator in self._gradients.items():
-            out.update(accumulator.summary(f"gradients/{name.replace('.', '/')}/"))
-        for layer, accumulator in self._gradient_layers.items():
-            name = "none" if layer < 0 else str(layer)
-            out.update(accumulator.summary(f"gradients/layer/{name}/"))
+        out.update({"model/parameters": total_elements, "model/trainable_parameters": trainable,
+                    "model/frozen_parameters": total_elements - trainable,
+                    "model/tensors": total_tensors, "model/bytes": int(total_bytes)})
+        for bucket, (n_params, n_tensors) in counts.items():
+            out[f"model/{bucket}/parameters"] = n_params
+            out[f"model/{bucket}/tensors"] = n_tensors
+        _summarize(out, "weights", weight_groups, slash=False)
+        _summarize(out, "gradients", grad_groups, slash=False)
         return out
 
 
 @registry.register_dataclass("task", "activation_analysis")
 @dataclass
 class ActivationAnalysisConfig(TaskConfig):
-    learning_signal: Optional[str] = None   # None mirrors the model's own training selector
-    gradients: bool = True                  # differentiate the loss to describe gradient flow
+    _basic_fields: ClassVar[tuple] = (
+        "gradients", "spectral", "outlier_sigma", "record_outliers",
+        "outlier_limit", "include", "exclude", "module_logs",
+    )
+    _non_live_fields: ClassVar[frozenset] = _NON_LIVE_ANALYSIS
+    learning_signal: Optional[str] = None
+    gradients: bool = True
     per_parameter_gradients: bool = True
-    spectral: str = "never"                 # activations rarely want an SVD
+    spectral: str = "never"
     outlier_sigma: float = 6.0
-    include: list = field(default_factory=list)   # fnmatch patterns on module paths
+    include: list = field(default_factory=list)
     exclude: list = field(default_factory=list)
-    module_logs: bool = True                # architecture-specific `_log` of mixers and modules
-    evaluate_mode: bool = True              # eval() for deterministic activations
-    profile: bool = False                   # time each architectural component
-    profile_memory: bool = True             # CUDA allocator deltas while profiling
-    profile_per_module: bool = False        # also report each timed module separately
-    record_outliers: bool = False           # store per-token outliers in task_records
-    outlier_limit: int = 100                # cap per module and batch
+    module_logs: bool = True
+    evaluate_mode: bool = True
+    profile: bool = False
+    profile_memory: bool = True
+    profile_per_module: bool = False
+    record_outliers: bool = False
+    outlier_limit: int = 100
 
 
 @registry.register("task", "activation_analysis", "default")
 class ActivationAnalysis(MatformerTask):
-    """Per-module activation statistics, gradient statistics and module-specific diagnostics."""
+    def _reset_accumulators(self):
+        self._activations = defaultdict(RunningStats)
+        self._gradients = defaultdict(RunningStats)
+        self._module_logs = defaultdict(RunningStats)
+        self._loss = RunningStats(keep_std=False)
+        self._tokens = self._batches = 0
+        self._pending_outliers, self._outlier_summary = [], []
 
     def begin_task(self):
         super().begin_task()
-        self._wrapper = resolve_wrapper(self.model)
-        self._activations = defaultdict(RunningStats)
-        self._gradients = defaultdict(RunningStats)
-        self._gradients_all = RunningStats()
-        self._module_logs = defaultdict(RunningStats)
-        self._loss = RunningStats(keep_std=False)
-        self._tokens = 0
-        self._batches = 0
-        self._signal = None
+        self._wrapper = _unwrap(self.model)
+        self._reset_accumulators()
+        self._signal = (registry.create("learning_signal", self.config.learning_signal, wrapper=self.model)
+                        if self.config.learning_signal else None)
         self._profiler = None
-        self._pending_outliers = []
-        self._outlier_summary = []
-        if self.config.learning_signal:
-            self._signal = registry.create("learning_signal", self.config.learning_signal,
-                                           wrapper=self.model)
         if self.config.module_logs and hasattr(self._wrapper, "enable_module_diagnostics"):
             self._wrapper.refresh_diagnostics()
             self._wrapper.enable_module_diagnostics(True)
-        if self.config.profile:
-            factory = getattr(self._wrapper, "component_profiler", None)
-            if factory is not None:
-                self._profiler = factory(memory=self.config.profile_memory,
-                                         per_module=self.config.profile_per_module)
-                self._profiler.start()
+        if self.config.profile and (factory := getattr(self._wrapper, "component_profiler", None)):
+            self._profiler = factory(memory=self.config.profile_memory,
+                                     per_module=self.config.profile_per_module)
+            self._profiler.start()
 
     def end_task(self):
         if self._profiler is not None:
@@ -286,21 +222,6 @@ class ActivationAnalysis(MatformerTask):
         if self.config.module_logs and hasattr(self._wrapper, "enable_module_diagnostics"):
             self._wrapper.enable_module_diagnostics(False)
         super().end_task()
-
-    def _spectral(self):
-        return {"auto": "auto", "always": True, "never": False}.get(
-            str(self.config.spectral).lower(), False)
-
-    @staticmethod
-    def _token_weight(output) -> float:
-        tensor = getattr(output, "tensor", output)
-        if not torch.is_tensor(tensor) or tensor.numel() == 0:
-            return 0.0
-        mask = getattr(output, "padding_mask", None)
-        if mask is not None:
-            return float((~mask).sum())
-        width = max(int(tensor.shape[-1]), 1)
-        return float(tensor.numel() // width)
 
     def _capture(self, name, output):
         if isinstance(output, dict):
@@ -310,36 +231,33 @@ class ActivationAnalysis(MatformerTask):
         tensor = getattr(output, "tensor", output)
         if not torch.is_tensor(tensor) or tensor.numel() == 0:
             return
-        stats = output.stats(spectral=self._spectral(), outlier_sigma=self.config.outlier_sigma) \
-            if isinstance(output, TensorDC) else compute_tensor_stats(
-                tensor, spectral=self._spectral(), outlier_sigma=self.config.outlier_sigma)
-        self._activations[name].update(stats, weight=max(self._token_weight(output), 1.0))
-        if self.config.record_outliers:
-            self._remember_outliers(name, output)
+        spectral = _SPECTRAL.get(str(self.config.spectral).lower(), False)
+        stats = (output.stats(spectral=spectral, outlier_sigma=self.config.outlier_sigma)
+                 if isinstance(output, TensorDC)
+                 else compute_tensor_stats(tensor, spectral=spectral, outlier_sigma=self.config.outlier_sigma))
+        self._activations[name].update(stats, weight=max(float(_token_count(output)), 1.0))
+        if self.config.record_outliers or self.interactive:
+            self._remember_outliers(name, output, tensor)
 
-    def _remember_outliers(self, name, output):
-        """Keep the tokens whose vector norm is unusually large, capped per module and batch."""
-        tensor = getattr(output, "tensor", output)
-        if not torch.is_tensor(tensor) or tensor.numel() == 0:
-            return
+    def _remember_outliers(self, name, output, tensor):
         mask = getattr(output, "padding_mask", None)
         flat = tensor.detach().float()
         if mask is not None and flat.dim() >= 2:
-            flat, indices = flat[~mask], torch.nonzero(~mask).flatten()
+            vectors = flat[~mask].reshape(-1, flat.shape[-1])
+            indices = torch.nonzero((~mask).reshape(-1), as_tuple=True)[0]
         else:
-            indices = torch.arange(flat.reshape(-1, flat.shape[-1]).shape[0])
-        vectors = flat.reshape(-1, flat.shape[-1])
+            vectors = flat.reshape(-1, flat.shape[-1])
+            indices = torch.arange(vectors.shape[0])
         norms = vectors.norm(dim=-1)
         if not norms.numel():
             return
         threshold = float(norms.mean() + self.config.outlier_sigma * norms.std(unbiased=False))
         picks = (norms > threshold).nonzero(as_tuple=True)[0][:self.config.outlier_limit]
         tokenizer = getattr(self.model, "tokenizer", None)
+        batch_ids = getattr(self, "_batch_ids", None)
         for pick in picks.tolist():
             token = int(indices[pick])
-            token_id = None
-            if getattr(self, "_batch_ids", None) is not None and token < len(self._batch_ids):
-                token_id = int(self._batch_ids[token])
+            token_id = int(batch_ids[token]) if batch_ids is not None and token < len(batch_ids) else None
             text = None
             if token_id is not None and tokenizer is not None:
                 try:
@@ -347,84 +265,76 @@ class ActivationAnalysis(MatformerTask):
                 except Exception:
                     text = None
             record = {"module": name, "token": token, "norm": float(norms[pick]),
-                      "max_abs": float(vectors[pick].abs().max()),
-                      "token_id": token_id, "text": text}
+                      "max_abs": float(vectors[pick].abs().max()), "token_id": token_id, "text": text}
             self._pending_outliers.append(record)
             self._outlier_summary.append(record)
 
-    def _signals(self, batch):
-        if self._signal is not None:
-            return [self._signal]
-        selector = getattr(self._wrapper, "learning_signal_selector", None)
-        if selector is not None:
-            return list(selector.pick(batch, getattr(self, "_batch_index", None)) or [])
-        return []
-
     def _forward_and_loss(self, batch):
-        signals = self._signals(batch)
+        if self._signal is not None:
+            signals = [self._signal]
+        elif (selector := getattr(self._wrapper, "learning_signal_selector", None)) is not None:
+            signals = list(selector.pick(batch, getattr(self, "_batch_index", None)) or [])
+        else:
+            signals = []
         if not signals:
             self.model(batch)
             return None
         total = None
         for signal in signals:
-            input_sequence, metadata = signal.prepare_inputs(batch)
-            predictions = self.model(input_sequence, **signal.model_kwargs(metadata))
-            predictions, targets = signal.select_targets(predictions, batch, metadata)
-            loss = signal.loss_function(predictions, targets)
+            inp, meta = signal.prepare_inputs(batch)
+            preds = self.model(inp, **signal.model_kwargs(meta))
+            preds, targets = signal.select_targets(preds, batch, meta)
+            loss = signal.loss_function(preds, targets)
             total = loss if total is None else total + loss
         return total
 
     def _gradient_stats(self, loss):
-        parameters = [(name, parameter) for name, parameter in _named_parameters(self.model)
-                      if parameter.requires_grad]
-        if not parameters:
+        params = [(name, p) for name, p in _named_parameters(self.model) if p.requires_grad]
+        if not params:
             return
         try:
-            gradients = torch.autograd.grad(loss, [parameter for _, parameter in parameters],
-                                            allow_unused=True, retain_graph=False)
-        except RuntimeError as problem:
+            grads = torch.autograd.grad(loss, [p for _, p in params], allow_unused=True, retain_graph=False)
+        except RuntimeError as err:
             self._loss.update({"gradient_error": 1.0})
-            self.status = f"gradients skipped: {problem}"
+            self.status = f"gradients skipped: {err}"
             return
         total_norm_sq, max_abs, counted = 0.0, 0.0, 0
-        for (name, parameter), gradient in zip(parameters, gradients):
-            if gradient is None:
+        for (name, param), grad in zip(params, grads):
+            if grad is None:
                 continue
-            detached = gradient.detach()
+            detached = grad.detach()
             stats = compute_tensor_stats(detached, spectral=False, vector_stats=False,
                                          outlier_sigma=self.config.outlier_sigma)
-            self._gradients_all.update(stats, weight=max(parameter.numel(), 1))
+            weight = max(param.numel(), 1)
+            self._gradients["all"].update(stats, weight=weight)
             if self.config.per_parameter_gradients:
-                self._gradients[name].update(stats, weight=max(parameter.numel(), 1))
+                self._gradients[name].update(stats, weight=weight)
             total_norm_sq += float(detached.float().pow(2).sum())
             max_abs = max(max_abs, float(detached.abs().max()))
             counted += 1
-        self._loss.update({"loss": float(loss.detach()),
-                           "grad_norm": math.sqrt(total_norm_sq),
-                           "grad_max_abs": max_abs,
-                           "grad_tensors": float(counted)})
+        self._loss.update({"loss": float(loss.detach()), "grad_norm": math.sqrt(total_norm_sq),
+                           "grad_max_abs": max_abs, "grad_tensors": float(counted)})
 
     def process_batch(self, batch):
+        if self.interactive:
+            self._reset_accumulators()
         self._batch_index = self._batches
         tensor = getattr(batch, "tensor", None)
         self._batch_ids = tensor.detach().reshape(-1).cpu() if torch.is_tensor(tensor) else None
-        self._tokens += _batch_tokens(batch)
+        self._tokens += _token_count(batch)
         was_training = self.model.training
         if self.config.evaluate_mode:
             self.model.eval()
         loss = None
-        context = nullcontext() if self.config.gradients else torch.no_grad()
         try:
-            with context:
+            with (nullcontext() if self.config.gradients else torch.no_grad()):
                 if getattr(self._wrapper, "runtime_mode", None) == "virtual":
-                    produced = self.model(batch)
-                    self._capture("virtual", produced)
+                    self._capture("virtual", self.model(batch))
                 else:
-                    tracing = hasattr(self._wrapper, "trace_activations")
-                    context_trace = self._wrapper.trace_activations(
-                        self._capture, include=self.config.include,
-                        exclude=self.config.exclude) if tracing else nullcontext()
-                    with context_trace:
+                    trace_ctx = (self._wrapper.trace_activations(
+                        self._capture, include=self.config.include, exclude=self.config.exclude)
+                        if hasattr(self._wrapper, "trace_activations") else nullcontext())
+                    with trace_ctx:
                         loss = self._forward_and_loss(batch)
             if self.config.gradients and loss is not None and loss.requires_grad:
                 self._gradient_stats(loss)
@@ -433,8 +343,7 @@ class ActivationAnalysis(MatformerTask):
             if self.config.module_logs and hasattr(self._wrapper, "collect_module_diagnostics"):
                 for name, values in self._wrapper.collect_module_diagnostics().items():
                     self._module_logs[name].update(_numeric(values), weight=1.0)
-            if self._pending_outliers and self.logger is not None \
-                    and hasattr(self.logger, "log_records"):
+            if self._pending_outliers and self.logger is not None and hasattr(self.logger, "log_records"):
                 step, epoch = self._position()
                 self.logger.log_records(self.config.name, self._pending_outliers,
                                         step=step, epoch=epoch, task_run=self.execution)
@@ -443,23 +352,57 @@ class ActivationAnalysis(MatformerTask):
             if self.config.evaluate_mode:
                 self.model.train(was_training)
             self._batches += 1
+        if self.interactive:
+            return batch, {"summary": self.compute()}
         return batch, None
+
+    def present(self, rows) -> Optional[str]:
+        if not rows or not isinstance(rows[0], dict) or "summary" not in rows[0]:
+            return None
+        s = rows[0]["summary"]
+        n_act = len({k.rsplit("/", 1)[0] for k in s if k.startswith("activations/")})
+        outliers = s.get("outliers") or []
+        parts = [f"  Activation analysis: {int(s.get('tokens', 0))} tokens, {n_act} traced modules"]
+        if "loss" in s:
+            parts.append(f"loss={s['loss']:.4g}")
+        if outliers:
+            top = outliers[0]
+            tok = f" '{top['text']}'" if top.get("text") else ""
+            parts.append(f"{len(outliers)} outlier(s) (top: {top['module']} tok#{top['token']}{tok} norm={top['norm']:.3g})")
+        return " | ".join(parts) + " (see Analysis tab)"
 
     def compute(self) -> dict:
         out = {"batches": self._batches, "tokens": self._tokens}
-        for name, accumulator in self._activations.items():
-            out.update(accumulator.summary(f"activations/{name.replace('.', '/')}/"))
-        out.update(self._gradients_all.summary("gradients/all/"))
-        for name, accumulator in self._gradients.items():
-            out.update(accumulator.summary(f"gradients/{name.replace('.', '/')}/"))
+        _summarize(out, "activations", self._activations)
+        _summarize(out, "gradients", self._gradients)
         out.update(self._loss.summary())
-        for name, accumulator in self._module_logs.items():
-            out.update(accumulator.summary(f"diagnostics/{name.replace('.', '/')}/"))
+        _summarize(out, "diagnostics", self._module_logs)
         if self._outlier_summary:
             out["outliers"] = sorted(self._outlier_summary, key=lambda one: one["norm"],
                                      reverse=True)[:self.config.outlier_limit]
         if self._profiler is not None:
             if getattr(self._profiler, "_running", False):
-                self._profiler.stop()          # compute() runs before end_task(); close the clock
+                self._profiler.stop()
             out.update(self._profiler.report())
         return out
+
+
+@registry.register_documentation("task", "static_model_analysis")
+class StaticModelAnalysisDoc:
+    short_description = """Inspect weight distributions, spectra, parameter counts, and current gradients without running a dataset."""
+    docstring = """
+    `static_model_analysis` walks every model parameter by its [[components/matformer-module#parameterrenamer | stable name]] and computes the shared [[training/analysis | tensor statistics]] — distribution moments, magnitude, sparsity, outliers, and (for 2-D matrices) singular-value spectra (`effective_rank`, `stable_rank`, `condition_number`).
+
+    Because it sets `requires_data = False`, it needs no dataset and is very cheap to schedule inside `validation:` or trigger mid-training through [[training/control | Control]]. Results are aggregated globally, per layer, and per architectural family (`attention`, `mlp`, `norm`, `embedding`, `head`, `other`), and optionally include any `.grad` tensors currently attached to the weights (`gradients: true`). See [[training/analysis | Model and activation analysis]].
+    """
+
+
+@registry.register_documentation("task", "activation_analysis")
+class ActivationAnalysisDoc:
+    short_description = """Trace module activations, non-destructive gradients, outlier tokens, module diagnostics, and component timings over data."""
+    docstring = """
+    `activation_analysis` runs batches through the model and computes [[training/analysis | tensor statistics]] on the output of every socket-holding module (automatically excluding padding tokens).
+
+    When `gradients: true`, it differentiates the active [[training/learning-signals | learning signal]] via `torch.autograd.grad` so live training `.grad` buffers stay untouched. Setting `record_outliers: true` logs individual tokens exceeding `outlier_sigma` standard deviations (with decoded text), `module_logs: true` collects architecture-specific `_log()` diagnostics, and `profile: true` attaches `ComponentProfiler` to report per-component wall/CUDA time and memory deltas under `profile/*`. See [[training/analysis | Model and activation analysis]].
+    """
+

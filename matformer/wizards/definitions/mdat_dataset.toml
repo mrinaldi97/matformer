@@ -1,8 +1,9 @@
 id = "mdat_dataset"
 title = "Create a linked dataset"
 description = "Create a self-contained dataset folder and optionally link it into an MDAT container."
-category = "Data"
+category = "MDAT"
 order = 20
+includes = ["_fragments/mdat_plan.toml"]
 
 [[steps]]
 id = "dataset"

@@ -1,0 +1,66 @@
+# Config editor: a form per section, the file itself as the last tab, and the framework doing all
+# the parsing (config.read / config.save / config.derive). Mirrors configpage.py.
+# The tabs come from the config, never from this file: a new section appears on its own.
+
+[page]
+id = "config"
+title = "Config Editor"
+subtitle = "no config open"
+
+[[page.actions]]
+type = "button"
+text = "Train…"
+variant = "primary"
+do = [{ handler = "config_train" }]
+
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "button", text = "Open…", do = [{ handler = "config_open" }] },
+  { type = "button", text = "New…", layout = { pad = [3, 0] }, do = [{ handler = "config_new" }] },
+  { type = "combo", id = "config_path", width = 34, readonly = false, layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] }, keys = "return", do = [{ handler = "config_open", path = "{value.config_path}" }] },
+  { type = "button", text = "Save", variant = "primary", do = [{ handler = "config_save" }] },
+  { type = "button", text = "Save as…", layout = { pad = [3, 0] }, do = [{ handler = "config_save_as" }] },
+  { type = "menubutton", text = "Sections ▾", variant = "ghost", layout = { pad = [3, 0] }, items = [ { label = "Add section…", do = [{ handler = "config_add_entry" }] }, { label = "Remove section…", do = [{ handler = "config_remove_section" }] } ] },
+  { type = "button", text = "Close", variant = "ghost", layout = { pad = [3, 0] }, do = [{ handler = "config_close" }] },
+]
+
+[[view]]
+type = "section_tabs"
+id = "sheets"
+path_combo = "config_path"
+raw_tab = "file"
+empty = "no config open"
+layout = { stretch = "both", grow = true }
+
+# Opening a config from anywhere (the file manager, the File menu, a double-click) arrives here.
+[action.open]
+do = [{ handler = "config_open" }]
+
+# The two structure dialogs. Their fields are the server's schema; the path comes from the page.
+[dialog.add_entry]
+title = "Add entry"
+accept = "Add"
+min_width = 480
+fetch = [ { rpc = "config.sections", into_field = "section", value_key = "category" } ]
+fields = [
+  { name = "section", label = "Section", kind = "choice" },
+  { name = "variant", label = "Variant", kind = "choice", editable = true },
+  { name = "name", label = "Name", kind = "text" },
+]
+require = [ "section" ]
+do = [ { rpc = "config.add_entry", params = { path = "{data.config_path}" }, toast = true } ]
+
+[dialog.new]
+title = "New config"
+accept = "Create"
+min_width = 580
+explicit = true
+fields = [
+  { name = "path", label = "Config file (.yaml)", kind = "path", default = "{default_path}", exts = [".yaml", ".yml"] },
+  { name = "base", label = "Inherit from (optional)", kind = "path", exts = [".yaml", ".yml"] },
+  { name = "sections", label = "Sections", kind = "multi", options = ["model", "masking", "tokenizer", "data.train", "training", "validation", "task", "checkpoint", "weights", "plugin"], default = ["model", "tokenizer", "data.train", "training"] },
+]
+require = [ "path" ]
+do = [ { rpc = "config.new", params = { path = "{answers.path}", base = "{answers.base}", sections = "{answers.sections}" }, toast = true } ]

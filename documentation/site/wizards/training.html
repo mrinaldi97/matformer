@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training · Wizards · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/themes.css">
+<link rel="stylesheet" href="../assets/pygments.css">
+</head>
+<body class="reference-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../index.html">Docs</a><a class="nav-tab" href="../registry/index.html">Registry</a><a class="nav-tab" href="../configuration/index.html">Configuration</a><a class="nav-tab" href="../tools/commands.html">Commands</a><a class="nav-tab current" href="index.html">Wizards</a><a class="nav-tab" href="../file/index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Wizards"><div class="ref-context"><div class="ref-pills"><a class="ref-pill" href="../index.html">Documentation</a><a class="ref-pill" href="../registry/index.html">Registry</a><a class="ref-pill" href="../configuration/index.html">Config</a><a class="ref-pill active" href="index.html">Wizards</a></div></div><div class="ref-overview"><a class="nav-cat-link" href="index.html">All wizards</a></div><details class="nav-section ref-section" open><summary class="nav-section-summary"><a class="nav-cat-link current" href="training.html">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="training/train.html">Train a model</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="mdat.html">MDAT</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="mdat/mdat-create.html">Create an MDAT container</a></li><li><a class="nav-var-link" href="mdat/mdat-dataset.html">Create a linked dataset</a></li><li><a class="nav-var-link" href="mdat/mdat-ingest.html">Import documents into MDAT</a></li><li><a class="nav-var-link" href="mdat/mdat-link.html">Link a dataset into a container</a></li><li><a class="nav-var-link" href="mdat/mdat-pretokenize.html">Pretokenize an MDAT</a></li><li><a class="nav-var-link" href="mdat/mdat-pretokenize-lazy.html">Pretokenize a lazy dataset</a></li><li><a class="nav-var-link" href="mdat/mdat-view.html">Create and shuffle a view</a></li><li><a class="nav-var-link" href="mdat/mdat-prepare.html">Prepare an MDAT for training</a></li><li><a class="nav-var-link" href="mdat/mdat-manage.html">Manage an MDAT container</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="interpretability.html">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="interpretability/collect.html">Collect activations and vectors</a></li><li><a class="nav-var-link" href="interpretability/train-sae.html">Train a Sparse Autoencoder (SAE)</a></li><li><a class="nav-var-link" href="interpretability/train-multiprobe.html">Train linear / MLP probes (MultiProbe)</a></li><li><a class="nav-var-link" href="interpretability/steering-contrastive.html">Extract contrastive steering vector</a></li><li><a class="nav-var-link" href="interpretability/word-embeddings.html">Extract contextual word embeddings</a></li><li><a class="nav-var-link" href="interpretability/top-activating.html">Top-activating examples</a></li><li><a class="nav-var-link" href="interpretability/batch-project.html">Batch projections</a></li></ul></details><details class="nav-section ref-section"><summary class="nav-section-summary"><a class="nav-cat-link" href="tasks.html">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-var-link" href="tasks/annotate.html">Annotate a dataset</a></li><li><a class="nav-var-link" href="tasks/eval-benchmark.html">Evaluate a model on a dataset</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="index.html">Wizards</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">Training</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow">Wizards category</div><h1>Training wizards</h1><p class="page-subtitle">Build full training configurations from scratch, fine-tune existing models, or train on stored activations.</p></header><div class="wiz-card-grid"><a class="wiz-card" href="training/train.html" data-search="train Train a model Build a training configuration and queue it as a job. Training YAML config"><span class="wiz-card-title">Train a model</span><span class="wiz-card-desc">Build a training configuration and queue it as a job.</span><span class="wiz-card-meta"><span class="wiz-pill">9 steps</span><span class="wiz-pill accent">YAML config</span><code>train</code></span></a></div><h2 id="quick-comparison"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Quick comparison</h2><div class="table-wrap"><table class="data-table registry-table"><thead><tr><th>Wizard</th><th>CLI</th><th>Steps</th><th>Artifacts</th></tr></thead><tbody><tr><td><a href="training/train.html"><strong>Train a model</strong></a><br><span class="muted">Build a training configuration and queue it as a job.</span></td><td><code>matformer wizard train</code></td><td>9</td><td>YAML config</td></tr></tbody></table></div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

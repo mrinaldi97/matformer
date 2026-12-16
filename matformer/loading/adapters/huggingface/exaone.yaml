@@ -5,7 +5,7 @@
 # NOTE: EXAONE 4 (model_type "exaone4") is a different family, not covered here.
 defaults:
   model:
-    model_class: Autoregressive_Model
+    model_class: language_model
     is_causal: true
     bias: false
     training_objective: clm

@@ -1,4 +1,5 @@
 # matformer/tasks/evaluation.py
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import ClassVar, Optional, Union
 import torch
@@ -27,9 +28,28 @@ class EvaluationTaskConfig(TaskConfig):
                                                 # 0 = none, -1 = the whole class set
     save_probs: bool = False                    # keep the full distribution: task.probs answers
                                                 # any position, not only the kept candidates
+    _basic_fields: ClassVar[tuple] = ("learning_signal", "topk_present", "presentation", "use_tokenizer")
+    _non_live_fields: ClassVar[frozenset] = TaskConfig._non_live_fields | {
+        "num_classes", "compute_confusion_matrix", "compute_perplexity_by_token",
+        "topk", "save_logits", "save_logprobs", "save_argmax", "save_probs",
+        "limit_to_classes", "logit_diff_classes",
+    }
 
 @registry.register("task", "evaluation", "default")
 class EvaluationTask(MatformerTask):
+    def __init__(self, config, model=None, *args, **kwargs):
+        needs_word = (
+            getattr(getattr(model, "config", None), "scope", None) == "token"
+            or "token" in str(getattr(config, "learning_signal", ""))
+            or getattr(getattr(config, "data", None), "task", None) == "token-level"
+        )
+        if needs_word and model is not None and getattr(model, "tokenizer", None) is not None:
+            from matformer.matformer_tokenizers import ensure_word_mapping_tokenizer
+            model.tokenizer = ensure_word_mapping_tokenizer(model.tokenizer)
+        scope = registry.scoped_constraints(["has_word_mapping"]) if needs_word else nullcontext()
+        with scope:
+            super().__init__(config, model=model, *args, **kwargs)
+
     def begin_task(self):
         super().begin_task()
         if self.config.learning_signal:
@@ -60,9 +80,14 @@ class EvaluationTask(MatformerTask):
 
     @property
     def id2label(self):
-        """Class id -> class name, from the model config or from the dataset it was trained on.
+        """Class id -> class name, from the active classification plugin, model config, or dataset.
         None when the head has no named classes (a language model, usually)."""
-        l2id = getattr(self.model.config, "label2id", None) or getattr(self.config.data, "label2id", None)
+        active = getattr(self.model, "active_classifier", lambda: None)()
+        l2id = (
+            getattr(getattr(active, "config", None), "label2id", None)
+            or getattr(self.model.config, "label2id", None)
+            or getattr(self.config.data, "label2id", None)
+        )
         return {int(v): k for k, v in l2id.items()} if l2id else None
 
     def input_tokens(self, batch):
@@ -164,7 +189,7 @@ class EvaluationTask(MatformerTask):
                     s["topk_correct"][k] += (preds.topk(k, dim=-1).indices == targets.unsqueeze(-1)).any(-1).sum().item()  
 
         if self.config.compute_perplexity_by_token:
-            n = self.config.num_classes
+            n = self.config.num_classes or int(preds.shape[-1])
             if s["token_nll_sum"] is None:                                 
                 s["token_nll_sum"] = torch.zeros(n, device=targets.device, dtype=torch.float32)
                 s["token_count_by_id"] = torch.zeros(n, device=targets.device, dtype=torch.float32)
@@ -172,10 +197,12 @@ class EvaluationTask(MatformerTask):
             s["token_nll_sum"].scatter_add_(0, targets, nll.to(torch.float32))                            
             s["token_count_by_id"].scatter_add_(0, targets, torch.ones_like(nll, dtype=torch.float32))     
         if self.config.compute_confusion_matrix:
-            n = self.config.num_classes
+            n = self.config.num_classes or int(preds.shape[-1])
             if s["confusion"] is None:                                
                 s["confusion"] = torch.zeros(n, n, device=targets.device)
-            s["confusion"] += torch.bincount(targets * n + predicted_ids, minlength=n * n).view(n, n).float()  
+            s["confusion"] += torch.bincount(
+                targets.reshape(-1) * n + predicted_ids.reshape(-1), minlength=n * n
+            ).view(n, n).float()  
         if getattr(self.config, "save_batch", False) or interactive:
             data = {"targets": targets, "accuracy": (predicted_ids == targets).float()} if targets is not None else {}
             cls_idx = torch.tensor(self.config.limit_to_classes, device=preds.device) if self.config.limit_to_classes else None
@@ -292,7 +319,7 @@ class EvaluationTask(MatformerTask):
             "mean_entropy": s["entropy_sum"] / denom_preds,                
         }
 
-        if self.config.learning_signal and s["token_count"] > 0:           
+        if s["token_count"] > 0:
             mean_nll = s["nll_sum"] / s["token_count"]                     
             metrics.update({
                 "nll": mean_nll,
@@ -331,3 +358,27 @@ class EvaluationTask(MatformerTask):
                 metrics["f1_per_class"] = f1.nan_to_num().tolist()
 
         return metrics
+
+
+@registry.register_documentation("task", "evaluation")
+class EvaluationTaskDoc:
+    short_description = """Evaluate language, classification, or MultiProbe models using any learning signal, with optional per-item annotations."""
+    docstring = """
+    `evaluation` reuses the exact same [[training/learning-signals | LearningSignal]] path as training (`prepare_inputs` → forward → `select_targets`), so any model and objective you can train can be evaluated identically. Leave `learning_signal` unset if you only want unlabeled predictions (confidence, entropy, and saved probabilities/logits).
+
+    Over a dataset, it computes `mean_confidence` and `mean_entropy` unconditionally, and when targets are present adds `nll`, `perplexity`, `accuracy`, `brier_score`, `codelength_bits`, `num_tokens`, `acc@k` (`topk`), optional `perplexity_by_token`, and confusion-matrix metrics (`macro_f1`, `micro_f1`, precision, recall, and per-class breakdowns). When run on a [[interpretability/probing | MultiProbeClassifier]], every socket address gets its own `<address>/*` metric group automatically.
+
+    Enable `save_batch: true` (together with `save_argmax`, `save_probs`, `save_logprobs`, `save_logits`, `limit_to_classes`, or `logit_diff_classes`) to persist per-item predictions to `RunDB` or annotate datasets to JSONL/MDAT.
+
+    ```yaml
+    task:
+      - name: test
+        type: evaluation
+        ref_data: test
+        learning_signal: sequence_classification
+        compute_confusion_matrix: true
+        num_classes: 3
+        topk: [1, 3]
+        save_argmax: true
+    ```
+    """
