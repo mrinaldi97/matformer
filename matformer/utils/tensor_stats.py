@@ -250,6 +250,47 @@ class RunningStats:
             out[f"{prefix}{key}_max"] = self._max[key]
         return out
 
+    def merge(self, other: "RunningStats | dict | None") -> None:
+        if other is None:
+            return
+        if isinstance(other, dict):
+            weight = float(other.get("weight", 0.0) or 0.0)
+            if weight <= 0:
+                return
+            self.weight += weight
+            self.samples += int(other.get("samples", 0) or 0)
+            for k, v in (other.get("sum") or {}).items():
+                self._sum[k] = self._sum.get(k, 0.0) + float(v)
+            for k, v in (other.get("sum_sq") or {}).items():
+                self._sum_sq[k] = self._sum_sq.get(k, 0.0) + float(v)
+            for k, v in (other.get("min") or {}).items():
+                self._min[k] = min(self._min[k], float(v)) if k in self._min else float(v)
+            for k, v in (other.get("max") or {}).items():
+                self._max[k] = max(self._max[k], float(v)) if k in self._max else float(v)
+            return
+        if not other.weight:
+            return
+        self.weight += other.weight
+        self.samples += other.samples
+        for k, v in other._sum.items():
+            self._sum[k] = self._sum.get(k, 0.0) + v
+        for k, v in other._sum_sq.items():
+            self._sum_sq[k] = self._sum_sq.get(k, 0.0) + v
+        for k, v in other._min.items():
+            self._min[k] = min(self._min[k], v) if k in self._min else v
+        for k, v in other._max.items():
+            self._max[k] = max(self._max[k], v) if k in self._max else v
+
+    def to_state(self) -> dict:
+        return {
+            "weight": self.weight,
+            "samples": self.samples,
+            "sum": dict(self._sum),
+            "sum_sq": dict(self._sum_sq),
+            "min": dict(self._min),
+            "max": dict(self._max),
+        }
+
     @property
     def empty(self) -> bool:
         return self.samples == 0

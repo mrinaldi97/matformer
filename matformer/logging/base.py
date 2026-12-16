@@ -57,8 +57,35 @@ except ImportError:
 
 
 class LoggerBackend:
-    def __init__(self, fabric=None, **_):
-        self._zero = fabric is None or fabric.is_global_zero
+    is_sharded: bool = False
+
+    def __init__(self, fabric=None, runtime=None, **_):
+        self._fabric = fabric
+        self._runtime = runtime
+        if runtime is not None:
+            self._rank = runtime.rank
+            self._world_size = runtime.world_size
+            self._zero = runtime.is_global_zero
+        elif fabric is not None:
+            self._rank = int(fabric.global_rank)
+            self._world_size = max(int(fabric.world_size), 1)
+            self._zero = bool(fabric.is_global_zero)
+        elif dist.is_available() and dist.is_initialized():
+            self._rank = int(dist.get_rank())
+            self._world_size = max(int(dist.get_world_size()), 1)
+            self._zero = self._rank == 0
+        else:
+            self._rank = 0
+            self._world_size = 1
+            self._zero = True
+
+    def _barrier(self) -> None:
+        if self._runtime is not None:
+            self._runtime.barrier()
+        elif self._fabric is not None and self._world_size > 1:
+            self._fabric.barrier()
+        elif self._world_size > 1 and dist.is_available() and dist.is_initialized():
+            dist.barrier()
 
     @staticmethod
     def build_fabric_logger(training_configs): return None
@@ -92,7 +119,8 @@ class MemoryLogger(LoggerBackend):
             SUMMARIES.setdefault(self.key, []).append(dict(values))
 
     def log_records(self, task, records, step=None, epoch=None, task_run=None):
-        if self._zero and (gathered := self.gather_records(records)) is not None:
+        gathered = self.gather_records(records)
+        if self._zero and gathered is not None:
             self.records.extend(gathered)
 
 

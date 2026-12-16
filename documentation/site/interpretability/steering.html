@@ -53,15 +53,9 @@
     <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/plugins/plugin_modules/steering.py.html"><code>matformer/plugins/plugin_modules/steering.py</code></a></div>
     
 <a id="top"></a><h1 id="activation-steering">Activation Steering<a class="headerlink" href="#activation-steering" title="Permanent link"></a></h1>
-<p>Activation steering tests, or exploits, the linear representation hypothesis directly during inference: if a concept corresponds to a direction $v$ in a layer's representation space, adding $\alpha \cdot v$ to the stream at that socket nudges the model toward the concept when $\alpha &gt; 0$, and suppresses or ablates it when $\alpha &lt; 0$.</p>
 <p>In Matformer, steering is implemented as a lightweight active <a href="../components/plugins.html">plugin</a>, [[registry:plugin.steering | <code>steering</code>]] (<code>Steering</code>), which you can mount on any residual-stream or component socket (<code>*post_add_mlp</code>, <code>*layer_output</code>, <code>*post_attn</code>, ...), combine across multiple layers simultaneously, and toggle or rescale on the fly.</p>
 <h2 id="sourcing-a-steering-direction"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Sourcing a steering direction<a class="headerlink" href="#sourcing-a-steering-direction" title="Permanent link"></a></h2>
-<p>A <code>Steering</code> plugin needs a 1-D vector matching the model's <code>hidden_size</code> (dimension mismatches raise immediately at construction time). You can supply that vector in three ways:</p>
-<ol>
-<li><strong>From a <a href="../components/stores.html#vector-stores">VectorStore</a></strong> (<code>vector_store</code>, <code>vector_name</code>, plus optional <code>vector_backend</code> and <code>vector_databank</code>): the cleanest workflow for experiments, since directions produced by contrastive pairs, linear probes, class prototypes, or SAE decoder columns all live in the same store with their provenance metadata.</li>
-<li><strong>From a file</strong> (<code>direction_file</code>): a <code>.json</code> list (or dict with a <code>"direction"</code> / <code>"vector"</code> key) or a <code>.pt</code> tensor.</li>
-<li><strong>Inline</strong> (<code>direction</code>): a plain list of floats directly in the YAML or RPC payload.</li>
-</ol>
+<p>A <code>Steering</code> plugin needs a 1-D vector matching the model's <code>hidden_size</code>. This vector can be supplied either from a <strong><a href="../components/stores.html#vector-stores">VectorStore</a></strong>, from a dictionary/json having, from a .pt tensor or even inline from the RPC.</p>
 <div class="highlight"><pre><span></span><code><span class="nt">plugin</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">honesty_steer</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">steering</span>
@@ -72,9 +66,9 @@
 <span class="w">    </span><span class="nt">positions</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">    </span><span class="c1"># all | last | first</span>
 </code></pre></div>
 
-<p>The <code>positions</code> field decides which tokens receive the perturbation: <code>"all"</code> adds $\alpha \cdot v$ to every position, <code>"last"</code> steers only the last token (useful during autoregressive generation so earlier context stays untouched), and <code>"first"</code> steers only position 0. When <code>enabled</code> is <code>False</code> or <code>alpha == 0</code>, the plugin returns <code>None</code> and becomes a zero-overhead no-op.</p>
+<p>The <code>positions</code> field decides which tokens receive the perturbation: <code>"all"</code> adds $\alpha \cdot v$ to every position, <code>"last"</code> steers only the last token (useful during autoregressive generation so earlier context stays untouched), and <code>"first"</code> steers only position 0. When <code>enabled</code> is <code>False</code> or <code>alpha == 0</code>, the plugin returns <code>None</code> and becomes a no-op.</p>
 <h2 id="building-steering-vectors-and-running-live-interventions"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>Building steering vectors and running live interventions<a class="headerlink" href="#building-steering-vectors-and-running-live-interventions" title="Permanent link"></a></h2>
-<p>Because Matformer treats vectors as first-class objects across its stores and plugins, directions can come from several places:</p>
+<p>Directions can come from several places:</p>
 <ul>
 <li><strong>Contrastive activation addition</strong>: collect activations on positive vs. negative prompt pairs and take the difference of means, the <code>steering_contrastive</code> <a href="../tools/wizards.html">wizard</a> walks through this end-to-end.</li>
 <li><strong>Linear probes</strong>: a binary linear probe trained on an <a href="../components/stores.html">ActivationStore</a> (or via <a href="probing.html">MultiProbe</a>) yields a separating normal vector that can be saved straight to a <code>VectorStore</code>.</li>

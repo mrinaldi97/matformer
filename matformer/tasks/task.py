@@ -7,13 +7,15 @@ from typing import Any, Callable, ClassVar
 import torch
 import torch.distributed as dist
 
-from matformer.dataclasses.matformer_config import MatformerMultiConfig
+from matformer.dataclasses.matformer_config import MatformerMultiConfig, RuntimeConfig
 from matformer.matformer_registry import registry
+from matformer.utils import env_variables
+from matformer.utils.distributed import Runtime
 from matformer.utils.presentations.progress import progress
 
 
 @dataclass
-class TaskConfig(MatformerMultiConfig):
+class TaskConfig(MatformerMultiConfig, RuntimeConfig):
     ref_data: str = field(default="test", kw_only=True)
     _ref_fields: ClassVar[dict] = {"ref_data": "data"}
     _linked_fields: ClassVar[list] = ['tokenizer']
@@ -22,6 +24,7 @@ class TaskConfig(MatformerMultiConfig):
         "ref_data", "batch_preprocessors", "batch_postprocessors",
         "save_batch", "save_summary", "save_input_ids", "save_attributes",
         "save_following_attributes", "flatten_dict",
+        "device_count", "num_nodes", "precision", "parallel_strategy", "seed",
     })
     batch_preprocessors: list = field(default_factory=list)
     batch_postprocessors: list = field(default_factory=list)
@@ -153,9 +156,22 @@ class MatformerTask(ABC):
         trainer: optional trainer, set when the task runs as evaluation during training.
     """
     requires_data: ClassVar[bool] = True
+    _defer_record_gather: bool = False
+
+    @property
+    def runtime(self) -> Runtime:
+        rt = self.__dict__.get("_runtime")
+        if rt is None:
+            rt = Runtime.current(device=getattr(getattr(self, "model", None), "device", None))
+            self._runtime = rt
+        return rt
+
+    @runtime.setter
+    def runtime(self, value: Runtime) -> None:
+        self._runtime = value
 
     def __init__(self, config: TaskConfig, model: Any = None, num_devices: int | None = None,
-                 logger: Any = None, trainer: Any = None) -> None:
+                 logger: Any = None, trainer: Any = None, runtime: Runtime | None = None) -> None:
         """Set up the task and its dataloader (see class docstring)."""
         self.was_initialized = True
         self.config = config
@@ -163,6 +179,14 @@ class MatformerTask(ABC):
         self.single_item_id = 0 # Used to count each single saved row
         self.logger = logger
         self.trainer = trainer
+        if runtime is not None:
+            self.runtime = runtime
+        elif trainer is not None and getattr(trainer, "runtime", None) is not None:
+            self.runtime = trainer.runtime
+        elif trainer is not None and getattr(trainer, "fabric", None) is not None:
+            self.runtime = Runtime.from_fabric(trainer.fabric)
+        else:
+            self.runtime = Runtime.current(device=getattr(model, "device", None))
         self.execution = None       # logger token linking this task run to its training run
         self._began = False
         self.interactive = False    # True when driven one batch at a time (see __call__)
@@ -172,14 +196,18 @@ class MatformerTask(ABC):
         self.status = ""              # One line of run-time state the console shows after a run
         self.system_prompt = None     # Chat plumbing, not applied yet (see GenerationTask)
         self.chat_template = None
-        self._rank = dist.get_rank() if dist.is_available() and dist.is_initialized() else 0
+        self._rank = self.runtime.rank
+        self._buffered_records: list[dict] = []
+        self._defer_record_gather = False
 
         # Instantiate dataloader
         self.dataloader = None
         data = getattr(config, 'data', None)
         if data is not None:
-            datamodule = data.instantiate(num_devices=num_devices,
-                                          tokenizer=getattr(model, 'tokenizer', None))
+            eff_devices = self.runtime.dp_world_size if self.runtime.is_distributed else num_devices
+            datamodule = data.instantiate(num_devices=eff_devices,
+                                          tokenizer=getattr(model, 'tokenizer', None),
+                                          runtime=self.runtime)
             datamodule.setup()
             self.dataloader = datamodule.train_dataloader()
             if self.model and self.model.runtime_mode == 'virtual':
@@ -253,7 +281,7 @@ class MatformerTask(ABC):
     def wrap_process_batch(self, batch: Any) -> tuple[Any, Any]:
         """Run process_batch() with the pre/post-processors around it, save the result, return (batch, result)."""
         self.ensure_began()
-        device = getattr(self.model, "device", None)
+        device = self.runtime.device if self.runtime.is_distributed else getattr(self.model, "device", None)
         if device is not None and hasattr(batch, "to"):
             try:
                 batch = batch.to(device)
@@ -261,11 +289,15 @@ class MatformerTask(ABC):
                 pass
         for pre in self.config.batch_preprocessors:
             batch, _ = pre(batch)
-        batch, result = self.process_batch(batch)
+        with self.runtime.autocast():
+            batch, result = self.process_batch(batch)
         for post in self.config.batch_postprocessors:
             batch, result = post(batch, result)
         self.save_batch(batch, result)
         return batch, result
+
+    def reduce(self) -> None:
+        """Reduce per-rank accumulated state across data-parallel workers before compute()."""
 
     def compute(self) -> dict | None:
         """Final summary of the run as a dict; override it."""
@@ -296,9 +328,11 @@ class MatformerTask(ABC):
         inputs = batch.pad().detach() if self.config.save_input_ids else None
         attributes = self._split(batch.attributes, size) if self.config.save_attributes else None
         records = []
+        dp_rank, dp_world = self.runtime.dp_rank, self.runtime.dp_world_size
         for i, row in enumerate(rows):
             self.single_item_id += 1
-            data = {"id": self.single_item_id}
+            item_id = self.single_item_id if dp_world <= 1 else (dp_rank + 1 + (self.single_item_id - 1) * dp_world)
+            data = {"id": item_id}
             data.update(row if self.config.flatten_dict and isinstance(row, dict) else {"result": row})
             if inputs is not None:
                 data['input_ids'] = inputs[i]
@@ -307,13 +341,32 @@ class MatformerTask(ABC):
             records.append(data)
         return records
 
+    def _needs_record_gather_drain(self) -> bool:
+        if not self.runtime.is_distributed or not self.config.save_batch or self.logger is None:
+            return False
+        backends = getattr(self.logger, "_backends", None)
+        if backends is None:
+            parent = getattr(self.logger, "parent", None)
+            backends = getattr(parent, "_backends", None) if parent is not None else None
+        if not backends:
+            return True
+        return any(not getattr(b, "is_sharded", False) for b in backends)
+
+    def _flush_records(self, records: list[dict]) -> None:
+        if self.logger is None:
+            return
+        step, epoch = self._position()
+        self.logger.log_records(self.config.name, records, step=step, epoch=epoch, task_run=self.execution)
+
     def save_batch(self, batch: Any, result: Any) -> None:
         """Send per-item records to the logger when config.save_batch is enabled."""
         if not self.save_results or result is None or not self.config.save_batch or self.logger is None:
             return
         records = self.records(batch, result)
-        step, epoch = self._position()
-        self.logger.log_records(self.config.name, records, step=step, epoch=epoch, task_run=self.execution)
+        if self._defer_record_gather:
+            self._buffered_records.extend(records)
+            return
+        self._flush_records(records)
 
     def __call__(self, batch: Any = None, save: bool = False, stream_callback: Callable | None = None,
                  delete_keys: list[str] | None = None, wanted_keys: list[str] | None = None) -> Any:
@@ -365,19 +418,40 @@ class MatformerTask(ABC):
         self.stream_callback = None
         self.interactive = False
         self.save_results = True
+        self._buffered_records = []
         self.begin_task()
         self._began = True
         self._start_execution()
+        drain = self._needs_record_gather_drain()
+        self._defer_record_gather = drain
         try:
             if self.dataloader is not None:
                 desc = getattr(self.config, 'name', '') or type(self).__name__
-                for batch in progress(self.dataloader, total=getattr(self.dataloader, 'length', None),
-                                      desc=desc, unit="batch"):
-                    self.wrap_process_batch(batch)
+                is_zero = self.runtime.is_global_zero
+                prog_kw = {"disable": not is_zero}
+                if not is_zero:
+                    prog_kw["status_file"] = ""
+                bar = progress(self.dataloader, total=getattr(self.dataloader, 'length', None),
+                               desc=desc, unit="batch", **prog_kw)
+                if drain:
+                    def _on_chunk(chunk):
+                        for batch in chunk:
+                            self.wrap_process_batch(batch)
+                        pending = self._buffered_records
+                        self._buffered_records = []
+                        self._flush_records(pending)
+                    self.runtime.run_drain_loop(bar, _on_chunk, flush_every=env_variables.DIST_RECORD_FLUSH_BATCHES)
+                else:
+                    for batch in bar:
+                        self.wrap_process_batch(batch)
+            self.reduce()
             summary = self.compute_summary()
             self.end_task()
+            self.runtime.barrier()
             return summary
         finally:
+            self._defer_record_gather = False
+            self._buffered_records = []
             self._end_execution()
 
     def compute_summary(self) -> dict:

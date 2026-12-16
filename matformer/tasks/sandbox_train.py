@@ -18,13 +18,14 @@ class SandboxTrain(MatformerTask):
     """This task is used to perform a training without losing the base model.
     Its main utility is to perform fine-tuning tasks as evaluation during model's training
     """
-    def __init__(self, config, model=None, tokenizer=None, logger=None, trainer=None):
+    def __init__(self, config, model=None, tokenizer=None, logger=None, trainer=None, runtime=None, **kwargs):
         assert trainer is not None
         cfgs = config.sandbox_configs
         self.sandbox_configs = cfgs if isinstance(cfgs, list) else [cfgs]
         self.keep_snapshot = config.keep_snapshot
         self.trainer = trainer
         self.fabric = trainer.fabric
+        self.runtime = runtime or getattr(trainer, "runtime", None)
         self.logger = logger
         self.snapshot_path = None
         self._raw_model = None

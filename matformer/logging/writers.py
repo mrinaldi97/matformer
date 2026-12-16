@@ -12,18 +12,26 @@ from matformer.matformer_registry import registry
 
 @registry.register("logger", "jsonl", "default")
 class JsonlLogger(LoggerBackend):
-    def __init__(self, path=None, fabric=None, configs=None, mode="wb", summary_path=None, **_):
-        super().__init__(fabric=fabric)
+    def __init__(self, path=None, fabric=None, runtime=None, configs=None, mode="wb",
+                 summary_path=None, sharded: bool | None = None, **_):
+        super().__init__(fabric=fabric, runtime=runtime)
         self._run_dir = self._metrics_fh = self._records_fh = self._summary_fh = None
         self._summary_path = Path(summary_path) if summary_path else None
         self._mode = mode if "b" in mode else f"{mode}b"
-        if not self._zero:
-            return
+        self.is_sharded = bool(
+            (path is not None and self._world_size > 1) if sharded is None
+            else (sharded and path is not None and self._world_size > 1)
+        )
+        self._closed = False
+        self._wrote_records = False
         if path is not None:
             self.path = Path(path)
             self._summary_path = self._summary_path or Path(f"{self.path}.summary.jsonl")
-        elif configs is not None:
+        elif self._zero and configs is not None:
             self._open_run(configs)
+
+    def _shard_path(self, rank: int) -> Path:
+        return self.path.with_name(f"{self.path.name}.rank{rank}.part")
 
     def _open_run(self, configs):
         self._run_dir = run_dir_for(configs.training)
@@ -55,6 +63,18 @@ class JsonlLogger(LoggerBackend):
         self._metrics_fh.flush()
 
     def log_records(self, task, records, step=None, epoch=None, task_run=None):
+        if self.is_sharded:
+            if not records:
+                return
+            if self._records_fh is None:
+                target = self.path if self._zero else self._shard_path(self._rank)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                self._records_fh = target.open(self._mode)
+            for rec in records:
+                self._records_fh.write(dumps_bytes(rec) + b"\n")
+            self._records_fh.flush()
+            self._wrote_records = True
+            return
         gathered = self.gather_records(records)
         if not self._zero or gathered is None:
             return
@@ -92,30 +112,53 @@ class JsonlLogger(LoggerBackend):
                 fh.flush()
 
     def close(self):
+        if self._closed:
+            return
+        self._closed = True
         for attr in ("_metrics_fh", "_records_fh", "_summary_fh"):
             if (fh := getattr(self, attr)) is not None:
                 fh.close()
                 setattr(self, attr, None)
+        if self.is_sharded:
+            self._barrier()
+            if self._zero:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                merge_mode = "ab" if self._wrote_records else self._mode
+                with self.path.open(merge_mode) as dst:
+                    for rank in range(1, self._world_size):
+                        shard = self._shard_path(rank)
+                        if shard.is_file():
+                            with shard.open("rb") as src:
+                                shutil.copyfileobj(src, dst)
+                            shard.unlink()
+            self._barrier()
 
 
 @registry.register("logger", "mdat", "default")
 class MdatLogger(LoggerBackend):
     def __init__(self, path, data_column="text", keys_only=False, key_field="_mdat_key",
-                 map_sizes=None, overwrite=True, fabric=None, **_):
-        super().__init__(fabric=fabric)
+                 map_sizes=None, overwrite=True, fabric=None, runtime=None,
+                 sharded: bool | None = None, **_):
+        super().__init__(fabric=fabric, runtime=runtime)
         self.path = Path(path)
         self.data_column = None if keys_only else data_column
         self.keys_only, self.key_field = keys_only, key_field
         self._writer = self._summary_fh = None
         self._summary_path = Path(f"{self.path}.summary.jsonl")
-        if not self._zero:
+        self.is_sharded = bool((self._world_size > 1) if sharded is None else (sharded and self._world_size > 1))
+        self._closed = False
+        if not self._zero and not self.is_sharded:
             return
         from matformer.data.mdat.mdat import mdat_writer
-        if overwrite and self.path.exists() and self.path.is_dir() and (
-                (self.path / "mdat_container.db").exists() or (self.path / "mdat.db").exists()):
-            shutil.rmtree(self.path)
-        self._writer = mdat_writer(str(self.path), data_column=self.data_column,
+        target = self.path if self._zero else self._shard_path(self._rank)
+        if overwrite and target.exists() and target.is_dir() and (
+                (target / "mdat_container.db").exists() or (target / "mdat.db").exists()):
+            shutil.rmtree(target)
+        self._writer = mdat_writer(str(target), data_column=self.data_column,
                                    keys_only=keys_only, map_sizes=map_sizes or {})
+
+    def _shard_path(self, rank: int) -> Path:
+        return self.path.with_name(f"{self.path.name}.rank{rank}.part")
 
     def _payload(self, record):
         record = jsonable(record)
@@ -139,6 +182,12 @@ class MdatLogger(LoggerBackend):
         return metadata
 
     def log_records(self, task, records, step=None, epoch=None, task_run=None):
+        if self.is_sharded:
+            if self._writer is None or not records:
+                return
+            for rec in records:
+                self._writer.write(self._payload(rec))
+            return
         gathered = self.gather_records(records)
         if self._writer is None or gathered is None:
             return
@@ -154,7 +203,31 @@ class MdatLogger(LoggerBackend):
         self._summary_fh.flush()
 
     def close(self):
-        for attr in ("_writer", "_summary_fh"):
-            if (obj := getattr(self, attr)) is not None:
-                obj.close()
-                setattr(self, attr, None)
+        if self._closed:
+            return
+        self._closed = True
+        if self._summary_fh is not None:
+            self._summary_fh.close()
+            self._summary_fh = None
+        if self.is_sharded:
+            if not self._zero and self._writer is not None:
+                self._writer.close()
+                self._writer = None
+            self._barrier()
+            if self._zero and self._writer is not None:
+                from matformer.data.mdat.mdat import mdat_reader
+                for rank in range(1, self._world_size):
+                    shard = self._shard_path(rank)
+                    if shard.is_dir():
+                        with mdat_reader(str(shard), data_column=self.data_column,
+                                         keys_only=self.keys_only, include_key=False) as reader:
+                            for row in reader:
+                                self._writer.write(dict(row))
+                        shutil.rmtree(shard, ignore_errors=True)
+                self._writer.close()
+                self._writer = None
+            self._barrier()
+            return
+        if self._writer is not None:
+            self._writer.close()
+            self._writer = None

@@ -85,6 +85,8 @@ RPC_FAILURE_TIMEOUT = _float("MATFORMER_RPC_FAILURE_TIMEOUT", 10.0)
 ddp_gradient_as_bucket = _bool("DDP_GRADIENT_AS_BUCKET", False)
 # DDP_FIND_UNUSED_PARAMETERS: pass find_unused_parameters to the DDP strategy (default: true)
 ddp_find_unused_parameters = _bool("DDP_FIND_UNUSED_PARAMETERS", True)
+# MATFORMER_DIST_RECORD_FLUSH_BATCHES: batches buffered per rank before gathering non-sharded task records (default: 8)
+DIST_RECORD_FLUSH_BATCHES = _int("MATFORMER_DIST_RECORD_FLUSH_BATCHES", 8)
 
 # --- Chat templates ---
 # MISSING_TEMPLATE_ROLE_WARNING: warn when a lazy dataset row has no role column value (default: false)

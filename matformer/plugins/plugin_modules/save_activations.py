@@ -13,8 +13,9 @@ try:
     import duckdb          # only the DuckDB activation store needs it
 except ImportError:
     duckdb = None
-import torch
 import copy
+import torch
+import torch.distributed as dist
 from pathlib import Path
 from matformer.matformer_registry import registry
 from matformer.dataclasses.tensors_dataclasses import PaddedTensor, UnpaddedTensor,NormalTensor
@@ -104,9 +105,28 @@ class ActivationStore(Plugin):
         super().__init__(config, model_config, cache)
         self.cache, self.flush_every, self.preload = cache, config.flush_every, config.preload
         self._preloaded, self._positions, self._closed = {}, {}, False
-        self._open(config)
+        self._dist_merged = False
+        is_dist = (
+            not getattr(config, "readonly", False)
+            and dist.is_available()
+            and dist.is_initialized()
+            and dist.get_world_size() > 1
+        )
+        self._dist_rank = int(dist.get_rank()) if is_dist else 0
+        self._dist_world_size = int(dist.get_world_size()) if is_dist else 1
+        self._dist_sharded = bool(is_dist)
+        self._logical_filename = None
+        open_cfg = config
+        if self._dist_sharded:
+            self._logical_filename = _resolve_store_filename(config.filename, readonly=False)
+            if self._dist_rank > 0:
+                open_cfg = copy.copy(config)
+                open_cfg.filename = self._shard_filename(self._dist_rank)
+        self._open(open_cfg)
+        if self._dist_sharded:
+            config.filename = self._logical_filename
         # Stamp the model config once; an existing store is never overwritten
-        if model_config is not None and self._load_model_config() is None:
+        if model_config is not None and (not self._dist_sharded or self._dist_rank == 0) and self._load_model_config() is None:
             cfg = model_config.asdict() if hasattr(model_config, "asdict") else asdict(model_config)
             self._save_model_config(json.dumps(cfg, default=str))
         try:
@@ -119,6 +139,34 @@ class ActivationStore(Plugin):
                 pass
             raise
         atexit.register(self.close)     # the unflushed tail must never be lost
+
+    def _shard_filename(self, rank: int) -> str:
+        base = self._logical_filename or _resolve_store_filename(self.config.filename, readonly=False)
+        return f"{base}.rank{rank}.part"
+
+    def _merge_shard(self, shard_path: str) -> None:
+        raise NotImplementedError
+
+    def sync(self) -> None:
+        """Flush local rows and, under multi-GPU writes, merge all rank shards into rank 0's store."""
+        self.flush()
+        if not self._dist_sharded or self._dist_merged:
+            return
+        self._dist_merged = True
+        if self._dist_rank > 0:
+            self._close()
+        if dist.is_available() and dist.is_initialized():
+            dist.barrier()
+        if self._dist_rank == 0:
+            cur_bank = self.databank
+            for rank in range(1, self._dist_world_size):
+                shard = self._shard_filename(rank)
+                if os.path.exists(shard):
+                    self._merge_shard(shard)
+            self._activate(cur_bank)
+            self._preloaded.clear()
+        if dist.is_available() and dist.is_initialized():
+            dist.barrier()
 
     # ---------- backend primitives ----------
     def _open(self, config): raise NotImplementedError
@@ -228,10 +276,14 @@ class ActivationStore(Plugin):
             return
         self._closed = True
         try:
-            self.flush()
+            if self._dist_sharded:
+                self.sync()
+            else:
+                self.flush()
         finally:
             try:
-                self._close()
+                if not self._dist_sharded or self._dist_rank == 0:
+                    self._close()
             finally:
                 import sys
                 vec_mod = sys.modules.get("matformer.vectors")
@@ -1080,6 +1132,36 @@ class ActivationDuckDBStore(ActivationStore):
                 placeholders = ", ".join(["?"] * n_cols)
                 self.con.executemany(f"INSERT INTO {table} VALUES ({placeholders})", rows)
 
+    def _merge_shard(self, shard_path: str) -> None:
+        escaped = shard_path.replace("'", "''")
+        self.con.execute(f"ATTACH '{escaped}' AS _mf_shard (READ_ONLY)")
+        try:
+            rows = self.con.execute(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_catalog = '_mf_shard' AND table_name LIKE 'activation_store%'"
+            ).fetchall()
+            banks = ["default" if n == "activation_store" else n.removeprefix("activation_store__") for (n,) in rows]
+            for bank in sorted(banks, key=natural_sort_key):
+                self._select_databank(bank)
+                offset = int(self._count())
+                self.con.execute(
+                    f"INSERT INTO {self.t_seq} SELECT id + ?, meta FROM _mf_shard.{self.t_seq}",
+                    [offset],
+                )
+                self.con.execute(
+                    f"INSERT INTO {self.t_act} SELECT sequence_id + ?, address, dtype, shape, data "
+                    f"FROM _mf_shard.{self.t_act}",
+                    [offset],
+                )
+        finally:
+            self.con.execute("DETACH _mf_shard")
+        for extra in (shard_path, shard_path + ".wal"):
+            if os.path.exists(extra):
+                try:
+                    os.remove(extra)
+                except OSError:
+                    pass
+
     def _read(self, addresses, ids=None):
         where, params = "address IN (SELECT unnest(?))", [list(addresses)]
         if ids is not None:
@@ -1347,6 +1429,40 @@ class ActivationLMDBStore(ActivationStore):
         with self.env.begin(write=True) as txn:               # one atomic transaction per flush
             txn.cursor(self.seq_db).putmulti(seq)
             txn.cursor(self.act_db).putmulti(act)
+
+    def _merge_shard(self, shard_path: str) -> None:
+        src_env = lmdb.open(shard_path, subdir=False, readonly=True, lock=False, max_dbs=256, readahead=False)
+        try:
+            with src_env.begin() as txn:
+                banks = [k.decode().removeprefix("act__") for k, _ in txn.cursor() if k.startswith(b"act__")]
+            for bank in sorted(banks, key=natural_sort_key):
+                self._select_databank(bank)
+                offset = int(self._count())
+                clean = re.sub(r"\W", "_", bank)
+                src_seq = src_env.open_db(f"seq__{clean}".encode(), create=False)
+                src_act = src_env.open_db(f"act__{clean}".encode(), create=False)
+                seq_items, act_items = [], []
+                with src_env.begin() as stxn:
+                    for k, v in stxn.cursor(db=src_seq):
+                        new_sid = struct.unpack(">Q", k[:8])[0] + offset
+                        seq_items.append((struct.pack(">Q", new_sid), bytes(v)))
+                    for k, v in stxn.cursor(db=src_act):
+                        new_sid = struct.unpack(">Q", k[:8])[0] + offset
+                        act_items.append((struct.pack(">Q", new_sid) + bytes(k[8:]), bytes(v)))
+                if seq_items or act_items:
+                    with self.env.begin(write=True) as dtxn:
+                        if seq_items:
+                            dtxn.cursor(self.seq_db).putmulti(seq_items)
+                        if act_items:
+                            dtxn.cursor(self.act_db).putmulti(act_items)
+        finally:
+            src_env.close()
+        for extra in (shard_path, shard_path + "-lock"):
+            if os.path.exists(extra):
+                try:
+                    os.remove(extra)
+                except OSError:
+                    pass
 
     def _read(self, addresses, ids=None):
         out = defaultdict(dict)

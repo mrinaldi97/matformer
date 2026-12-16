@@ -5,7 +5,12 @@ pass, a list of texts) against the same TaskSession the console drives, with ful
 evaluations and static weight analyses plot directly in Runs & Plots."""
 from __future__ import annotations
 
+import os
+import signal
 from pathlib import Path
+
+from matformer.training.control import arm_pdeathsig as _arm_pdeathsig
+from matformer.utils import env_variables
 
 
 def _configs(spec):
@@ -112,26 +117,68 @@ def _overrides(spec, task):
     return overrides
 
 
-def _finish(loaded, spec, collector=None):
+def resolve_runtime_settings(spec: dict | None, configs=None, task_name: str | None = None) -> dict:
+    """Resolve effective runtime topology: explicit spec > target task config > training config > defaults."""
+    spec = spec or {}
+    task_cfg = None
+    task_group = getattr(configs, "task", None) if configs is not None else None
+    if task_group is not None and getattr(task_group, "objects", None):
+        target = task_name if (task_name and task_name in task_group.objects) else task_group.default
+        if target in task_group.objects:
+            task_cfg = getattr(task_group, target)
+    train_cfg = getattr(configs, "training", None) if configs is not None else None
+
+    def _pick(spec_keys, attr, default):
+        for k in spec_keys:
+            if spec.get(k) is not None:
+                return spec[k]
+        for obj in (task_cfg, train_cfg):
+            if obj is not None and getattr(obj, attr, None) is not None:
+                return getattr(obj, attr)
+        return default
+
+    devices = max(int(_pick(("device_count", "num_devices", "gpus_per_node"), "device_count", 1)), 1)
+    num_nodes = max(int(_pick(("num_nodes", "nodes"), "num_nodes", 1)), 1)
+    strategy = str(_pick(("parallel_strategy", "strategy"), "parallel_strategy", "ddp") or "ddp")
+    precision = str(_pick(("precision",), "precision", "bf16-mixed") or "bf16-mixed")
+    seed = _pick(("seed",), "seed", None)
+    return {
+        "device_count": devices,
+        "num_nodes": num_nodes,
+        "parallel_strategy": strategy,
+        "precision": precision,
+        "seed": int(seed) if seed is not None else None,
+    }
+
+
+def _finish(loaded, spec, collector=None, runtime=None):
+    is_zero = runtime is None or runtime.is_global_zero
     mounted = list((getattr(loaded["model"], "plugins", {}) or {}).values())
     stores = [plugin for plugin in mounted
               if hasattr(plugin, "databank") and hasattr(plugin, "available_addresses")
               and hasattr(plugin, "flush")]
     for plugin in stores:
-        plugin.flush()
+        if hasattr(plugin, "sync"):
+            plugin.sync()
+        else:
+            plugin.flush()
     vector = spec.get("vectorize") or {}
     if collector is not None:
         collector.close()
-        print(f"vectors: {collector.saved} rows -> {vector.get('filename')}", flush=True)
+        if is_zero:
+            print(f"vectors: {collector.saved} rows -> {vector.get('filename')}", flush=True)
     else:
-        print(f"stores: {len(stores)}; vectorize: {vector.get('enabled')} -> {vector.get('filename')}",
-              flush=True)
-        if vector.get("enabled") and vector.get("filename") and stores:
+        if is_zero:
+            print(f"stores: {len(stores)}; vectorize: {vector.get('enabled')} -> {vector.get('filename')}",
+                  flush=True)
+        if is_zero and vector.get("enabled") and vector.get("filename") and stores:
             from matformer.vectors.pooling import pool_activation_store
             vector.setdefault("source", getattr(getattr(stores[0], "config", None), "filename", None))
             saved = pool_activation_store(stores[0], vector, spec.get("label_key") or "label",
                                           spec.get("model"))
             print(f"vectors: {saved} rows -> {vector['filename']}", flush=True)
+        if runtime is not None:
+            runtime.barrier()
     for plugin in stores:
         plugin.close()
 
@@ -224,14 +271,15 @@ def _open_sweep_logger(spec: dict, configs, task: str):
     return logger
 
 
-def _run_one(loaded, run_configs, spec: dict, task: str, mode: str, point=None) -> dict:
-    from matformer.tasks.session import TaskSession, format_rows
+def _run_one(loaded, run_configs, spec: dict, task: str, mode: str, point=None, runtime=None) -> dict:
+    from matformer.tasks.session import TaskSession, format_rows, format_summary
 
+    is_zero = runtime is None or runtime.is_global_zero
     _ensure_collect_store(loaded["model"], spec)
     source = spec.get("model") or run_configs.checkpoint_path()
     session = TaskSession(loaded["model"], run_configs, task=task,
                           overrides=_overrides(spec, task), source=source,
-                          presentation=spec.get("presentation"))
+                          presentation=spec.get("presentation"), runtime=runtime)
     if mode == "run":
         collector = None
         mounted_stores = [
@@ -245,11 +293,24 @@ def _run_one(loaded, run_configs, spec: dict, task: str, mode: str, point=None) 
                 loaded["model"], vector, spec.get("label_key") or "label", source
             )
             session.task.config.batch_postprocessors.append(collector)
-        print(f"task {task} over the dataset", flush=True)
-        summary = session.run()
-        print(f"run complete: {summary}", flush=True)
-        _finish(loaded, spec, collector=collector)
-        return summary if isinstance(summary, dict) else {"value": summary}
+        task_names = (
+            list(run_configs.task.list_configs())
+            if (spec.get("all_tasks") and hasattr(run_configs, "task") and run_configs.task.objects)
+            else [task]
+        )
+        summaries = {}
+        for tname in task_names:
+            session.use(tname)
+            if collector is not None and collector not in session.task.config.batch_postprocessors:
+                session.task.config.batch_postprocessors.append(collector)
+            if is_zero:
+                print(f"\n=== {tname} ({type(session.task_config).__name__}) ===", flush=True)
+            summary = session.run()
+            if is_zero:
+                print(format_summary(summary) if isinstance(summary, dict) else f"run complete: {summary}", flush=True)
+            summaries[tname] = summary if isinstance(summary, dict) else {"value": summary}
+        _finish(loaded, spec, collector=collector, runtime=runtime)
+        return summaries[task_names[0]] if len(task_names) == 1 else summaries
 
     if mode == "text":
         texts = spec.get("texts") or ([spec["text"]] if spec.get("text") else [])
@@ -261,9 +322,10 @@ def _run_one(loaded, run_configs, spec: dict, task: str, mode: str, point=None) 
             line = session.task.present(rows)
             if line is None:
                 line = format_rows(rows, False)
-            print(f"\n=== {text!r} ===\n{line}\n{session.status()}", flush=True)
+            if is_zero:
+                print(f"\n=== {text!r} ===\n{line}\n{session.status()}", flush=True)
             rendered.append({"text": text, "rendered": line, "status": session.status()})
-        if spec.get("output"):
+        if spec.get("output") and is_zero:
             import json
             out_path = spec["output"]
             if point is not None:
@@ -273,7 +335,7 @@ def _run_one(loaded, run_configs, spec: dict, task: str, mode: str, point=None) 
                 for row in rendered:
                     handle.write(json.dumps(row) + "\n")
             print(f"answers written to {out_path}", flush=True)
-        _finish(loaded, spec)
+        _finish(loaded, spec, runtime=runtime)
         return {"texts": len(rendered)}
 
     out_path = spec.get("output") or None
@@ -286,36 +348,60 @@ def _run_one(loaded, run_configs, spec: dict, task: str, mode: str, point=None) 
         limit=spec.get("limit") or None, batch_size=spec.get("batch_size") or None,
         output_format=spec.get("format") or None, keys_only=bool(spec.get("keys_only")),
         mdat_dataset=spec.get("dataset") or None, chat=_chat_spec(spec))
-    print(f"annotation complete: {summary.get('rows')} rows -> {summary.get('output')}", flush=True)
-    for key, value in summary.items():
-        if key not in ("rows", "output"):
-            print(f"  {key}: {value}", flush=True)
-    _finish(loaded, spec)
+    if is_zero:
+        print(f"annotation complete: {summary.get('rows')} rows -> {summary.get('output')}", flush=True)
+        for key, value in summary.items():
+            if key not in ("rows", "output"):
+                print(f"  {key}: {value}", flush=True)
+    _finish(loaded, spec, runtime=runtime)
     return summary if isinstance(summary, dict) else {"value": summary}
 
 
 def execute(spec: dict) -> None:
+    if any(os.environ.get(k) not in (None, "") for k in ("LOCAL_RANK", "GLOBAL_RANK", "RANK")):
+        _arm_pdeathsig(signal.SIGKILL)
     import torch
     from matformer.matformer_configs import iter_sweep_models
+    from matformer.utils.distributed import Runtime
 
-    device_name = spec.get("device")
-    if not device_name or str(device_name).lower() == "auto":
-        device_name = "cuda" if torch.cuda.is_available() else "cpu"
+    torch.set_float32_matmul_precision(env_variables.matmul_precision)
+    if spec.get("attention"):
+        os.environ["MATFORMER_ATTENTION_NORMAL"] = str(spec["attention"])
+    if spec.get("gpus") and not os.environ.get("CUDA_VISIBLE_DEVICES"):
+        os.environ["CUDA_VISIBLE_DEVICES"] = spec["gpus"] if isinstance(spec["gpus"], str) else \
+            ",".join(str(one) for one in spec["gpus"])
+
+    device_name = spec.get("device") or "auto"
     configs = _configs(spec)
     mode = spec.get("mode") or ("run" if not spec.get("input") and not spec.get("text") and not spec.get("texts") else "annotate")
-    task = spec.get("task") or ("forward" if mode == "run" else "evaluation")
+    task = spec.get("task") or (
+        configs.task.default if (mode == "run" and hasattr(configs, "task") and configs.task.objects)
+        else ("forward" if mode == "run" else "evaluation")
+    )
+    rt_cfg = resolve_runtime_settings(spec, configs, task_name=task)
+    runtime = Runtime.launch(
+        accelerator=device_name,
+        devices=rt_cfg["device_count"],
+        num_nodes=rt_cfg["num_nodes"],
+        precision=rt_cfg["precision"],
+        strategy=rt_cfg["parallel_strategy"],
+        seed=rt_cfg["seed"],
+        inference=True,
+    )
     want_rundb = bool(spec.get("log_to_rundb") or isinstance(spec.get("checkpoint"), dict))
-    logger = _open_sweep_logger(spec, configs, task) if want_rundb else None
+    logger = _open_sweep_logger(spec, configs, task) if (want_rundb and runtime.is_global_zero) else None
     try:
         for index, total, point, loaded, run_configs in iter_sweep_models(
             configs,
             model=spec.get("model"),
             selection=spec.get("sweep"),
-            map_location=torch.device(device_name),
-            dtype=torch.bfloat16,
+            map_location=runtime.device,
+            dtype=runtime.dtype,
             inference=True,
+            announce=runtime.is_global_zero,
         ):
-            summary = _run_one(loaded, run_configs, spec, task, mode, point=point)
+            loaded["model"] = runtime.prepare_model(loaded["model"], inference=True)
+            summary = _run_one(loaded, run_configs, spec, task, mode, point=point, runtime=runtime)
             if logger is not None and isinstance(summary, dict):
                 source = spec.get("model") or run_configs.checkpoint_path()
                 step = _checkpoint_step(point, source, index)
@@ -324,6 +410,19 @@ def execute(spec: dict) -> None:
                     logger.log(flat, step=step)
                 logger.log_summary(task, summary, step=step, phase="checkpoint_sweep")
                 logger.flush()
+            runtime.barrier()
     finally:
         if logger is not None:
             logger.close()
+
+
+def main(argv=None) -> int:
+    from matformer.training.launch import _load_job_spec
+    os.environ["MATFORMER_SERVER"] = "0"
+    _arm_pdeathsig(signal.SIGKILL)
+    execute(_load_job_spec())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

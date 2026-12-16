@@ -53,9 +53,9 @@
     <div class="page-sources"><span class="label">Source</span><a href="../file/matformer/loading/huggingface_integration.py.html"><code>matformer/loading/huggingface_integration.py</code></a> <a href="../file/matformer/loading/huggingface_publish.py.html"><code>matformer/loading/huggingface_publish.py</code></a> <a href="../file/matformer/loading/huggingface_holder.py.html"><code>matformer/loading/huggingface_holder.py</code></a></div>
     
 <a id="top"></a><h1 id="use-a-matformer-model-with-huggingface">Use a Matformer model with HuggingFace<a class="headerlink" href="#use-a-matformer-model-with-huggingface" title="Permanent link"></a></h1>
-<p>Matformer speaks HuggingFace in both directions: you can pull any supported HuggingFace checkpoint into Matformer for fine-tuning or interpretability, and you can publish any Matformer checkpoint back to the Hub so <code>transformers</code> users can load it with <code>AutoModel*.from_pretrained(..., trust_remote_code=True)</code>.</p>
+<p>Matformer provides a bidirectional compatibility with the HuggingFace ecosystem: it is possible to load models from HugginFace directly into Matformer, thanks to an automatic detection of the mapping required to load supported architectures, and at the same time it is possible to publish a checkpoint created with Matformer into the hub, so that users can load it with the usual HuggingFace syntax, such as AutoModel*.from_pretrained(..., trust_remote_code=True)`.</p>
 <h2 id="1-load-a-huggingface-model-into-matformer"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>1. Load a HuggingFace model into Matformer<a class="headerlink" href="#1-load-a-huggingface-model-into-matformer" title="Permanent link"></a></h2>
-<p>Prefix the repository ID with <code>hf://</code> (a local HF folder works the same way):</p>
+<p>Matformer expects the <code>hf://</code> prefix into the model path (either an HuggingFace remote repository or a local HF folder). <code>hf://</code>-like prefixes are indeed stripped and used by the <a href="../loading/checkpoint-holder.html">CheckpointHolder</a> to understand how a model should be loaded:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matformer.matformer_wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_model</span>
 
@@ -69,7 +69,7 @@
 <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;missing:&quot;</span><span class="p">,</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;missing&quot;</span><span class="p">],</span> <span class="s2">&quot;unexpected:&quot;</span><span class="p">,</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;unexpected&quot;</span><span class="p">])</span>
 </code></pre></div>
 
-<p>The <a href="../loading/checkpoint-holder.html">HuggingFaceCheckpointHolder</a> converts <code>config.json</code> into a standard <code>MatformerConfigs</code> tree via its YAML adapter, streams the weights into Matformer's stable names, and attaches the tokenizer and chat template. From that moment on, it behaves identically to a native Matformer model, sockets, plugins, <code>VirtualModel</code>, and <code>ParameterEditor</code> all work out of the box.</p>
+<p>The <a href="../loading/checkpoint-holder.html">HuggingFaceCheckpointHolder</a> converts <code>config.json</code> into a standard <code>MatformerConfigs</code> tree via its YAML adapter, loads the weights and attaches the tokenizer and chat template. Since this moment, it will behaves identically to a native Matformer model.</p>
 <h2 id="2-fine-tune-from-a-huggingface-checkpoint"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>2. Fine-tune from a HuggingFace checkpoint<a class="headerlink" href="#2-fine-tune-from-a-huggingface-checkpoint" title="Permanent link"></a></h2>
 <p>Point <code>model.base_model</code> at the <code>hf://</code> URI in YAML so the trainer inherits the architecture and tokenizer automatically, then swap the model type or mount plugins on top:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">model</span><span class="p">:</span>
@@ -100,9 +100,9 @@
 <span class="w">  </span><span class="nt">unfreeze</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;plugin:classification&quot;</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 
-<p>Drop <code>freeze</code>/<code>unfreeze</code> to fine-tune the full backbone instead of only the classification head.</p>
+<p>Use <code>freeze</code>/<code>unfreeze</code> to fine-tune the full backbone instead of only the classification head.</p>
 <h2 id="3-publish-a-matformer-checkpoint-to-huggingface"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>3. Publish a Matformer checkpoint to HuggingFace<a class="headerlink" href="#3-publish-a-matformer-checkpoint-to-huggingface" title="Permanent link"></a></h2>
-<p>You do not even need to load the model onto a GPU to export a trained checkpoint: <code>huggingface_publish</code> reads the <code>.ckpt</code> directly on CPU, deduplicates tied weights into <code>model.safetensors</code>, strips training sections from <code>matformer.yaml</code>, writes <code>config.json</code> with <code>auto_map</code>, generates <code>modeling_matformer.py</code>, and copies the tokenizer and <code>chat_template.jinja</code>:</p>
+<p><code>huggingface_publish</code> reads the <code>.ckpt</code> directly on CPU, creates the weight file <code>model.safetensors</code>, strips training sections from <code>matformer.yaml</code>, writes <code>config.json</code> with <code>auto_map</code>, generates <code>modeling_matformer.py</code>, and copies the tokenizer and <code>chat_template.jinja</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># Build a local dual-loadable folder first to inspect it</span>
 python3<span class="w"> </span>-m<span class="w"> </span>matformer.loading.huggingface_publish<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--checkpoint<span class="w"> </span>latest://hf_finetune/minerva_cls<span class="w"> </span><span class="se">\</span>
@@ -114,7 +114,7 @@ python3<span class="w"> </span>-m<span class="w"> </span>matformer.loading.huggi
 <span class="w">    </span>--repo_id<span class="w"> </span>my-org/minerva-cls
 </code></pre></div>
 
-<p>If you already have a <code>MatformerPreTrainedModel</code> shell in Python, <code>model.save_pretrained("out/my-model")</code> writes the exact same layout.</p>
+<p>If you already have a <code>MatformerPreTrainedModel</code> loaded in a Python shell it is possible to use `model.save_pretrained("out/my-model") for the same result.</p>
 <h2 id="4-load-a-published-matformer-model-from-transformers"><a class="heading-top" href="#top" title="Back to top" aria-label="Back to top">&#8593;</a>4. Load a published Matformer model from <code>transformers</code><a class="headerlink" href="#4-load-a-published-matformer-model-from-transformers" title="Permanent link"></a></h2>
 <p>Anyone with <code>matformer</code> installed can now load the published repo directly through the <code>transformers</code> API:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForSequenceClassification</span>

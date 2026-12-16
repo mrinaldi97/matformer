@@ -838,15 +838,21 @@ def script_text(alloc: Allocation, mid: str, body: str = "", name: str = "traini
                                          requeue="1" if alloc.requeue else "0")))
 
 
-def submit(alloc: Allocation, spec: dict = None, name: str = "", dry_run: bool = False) -> dict:
-    """Write the wrapper for one training and hand it to sbatch. `spec` is a plain launch spec, the
+def submit(alloc: Allocation, spec: dict = None, name: str = "", dry_run: bool = False,
+           entry: str | None = None) -> dict:
+    """Write the wrapper for one training or task job and hand it to sbatch. `spec` is a plain launch spec, the
     same dict the local queue uses, so the only difference between this box and the cluster is who
     runs it."""
     spec = dict(spec or {})
     spec["name"] = name or spec.get("name") or "training"
+    if entry:
+        spec["_entry"] = entry
     options = dict(spec.get("options") or {})
     options.update({"num_nodes": alloc.nodes_count, "device_count": max(alloc.gpus_per_node, 1)})
     spec["options"] = options
+    if entry and "tasks.launch" in entry:
+        spec["num_nodes"] = alloc.nodes_count
+        spec["device_count"] = max(alloc.gpus_per_node, 1)
     mid = f"{re.sub(r'[^A-Za-z0-9_.-]', '-', spec['name'])}-{datetime.now():%y%m%d%H%M%S}"
     runtime = jobs_dir() / mid
     runtime.mkdir(parents=True, exist_ok=True)
@@ -872,18 +878,18 @@ def submit(alloc: Allocation, spec: dict = None, name: str = "", dry_run: bool =
     return dict(entry, problems=problems)
 
 
-def submit_training(spec: dict, params: dict = None, name: str = "") -> dict:
+def submit_training(spec: dict, params: dict = None, name: str = "", entry: str | None = None) -> dict:
     """The door the server uses: a launch spec plus the flat request a form produced. Allocation knobs
     may sit at the top level or inside the form's `options`. The answer has the same shape as the
     local queue's ({run: id}), so nothing downstream cares where the job actually ran."""
     params = params or {}
     alloc = Allocation.from_flat({**params, **(params.get("options") or {}),
                                   **(params.get("cluster") or {})})
-    entry = submit(alloc, spec, name=name or spec.get("name", "training"))
-    if entry.get("error"):
-        raise ValueError(entry["error"])
-    return {"run": entry["matformer_id"], "slurm_id": entry["slurm_id"], "cluster": True,
-            "problems": entry.get("problems", [])}
+    entry_res = submit(alloc, spec, name=name or spec.get("name", "training"), entry=entry)
+    if entry_res.get("error"):
+        raise ValueError(entry_res["error"])
+    return {"run": entry_res["matformer_id"], "slurm_id": entry_res["slurm_id"], "cluster": True,
+            "problems": entry_res.get("problems", [])}
 
 
 # the registry, on the shared filesystem
@@ -1318,9 +1324,10 @@ def _waiting(row: dict) -> str:
 def run_spec(spec_path: str) -> None:
     """What srun executes on every rank: the framework's own entry point, with a heartbeat and a
     SIGTERM answer, so a job that is taken away still leaves a checkpoint behind."""
-    from matformer.training.launch import execute
-
     spec = read_json(spec_path)
+    entry = spec.get("_entry") or "matformer.training.launch:execute"
+    module_name, _, fn_name = entry.partition(":")
+    execute = getattr(__import__(module_name, fromlist=[fn_name]), fn_name)
     print(f"[matformer] rank={os.environ.get('SLURM_PROCID', '-')} node={socket.gethostname()} "
           f"arch={platform.machine()} python={platform.python_version()}", flush=True)
     execute(spec)

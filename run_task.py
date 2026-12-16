@@ -17,14 +17,16 @@ the same flow runs against a model already loaded on a remote server.
 """
 import argparse
 import os
+import signal
 
 import torch
 
 from matformer.matformer_configs import MatformerConfigs, iter_sweep_models, summarize_sweep
 from matformer.interface.commands.tasks import TaskCommands
-from matformer.interface.server.client import remote_commands
-from matformer.interface.server import announce
+from matformer.interface.server.client import remote_commands, submit_task_remote
+from matformer.interface.server import announce, hosting, is_distributed_worker
 from matformer.tasks.console import TaskConsole, stream_token
+from matformer.tasks.launch import execute as execute_task_job, resolve_runtime_settings
 from matformer.tasks.session import PRESENTATIONS, TaskSession, format_summary
 
 
@@ -41,7 +43,14 @@ def parser():
                       help="override applied after the YAMLs, ex. task.test.topk=false; "
                            "it can address the task selected with --task, even if new")
     argp.add_argument('--device', default=None, help="cuda/cpu/mps (default: cuda if available)")
-    argp.add_argument('--num_devices', type=int, default=1, help="devices for the data loaders")
+    argp.add_argument('--num_devices', '--gpu', dest='num_devices', type=int, default=None,
+                      help="number of devices for task execution (default: from config or 1)")
+    argp.add_argument('--num_nodes', '--nodes', dest='num_nodes', type=int, default=None,
+                      help="number of nodes for distributed task execution")
+    argp.add_argument('--strategy', default=None, help="parallel strategy (default: from config or ddp)")
+    argp.add_argument('--precision', default=None, help="precision string (default: from config or bf16-mixed)")
+    argp.add_argument('--gpus', default=None, help="pin the run to these devices, e.g. '2,3' (CUDA_VISIBLE_DEVICES)")
+    argp.add_argument('--backend', default=None, help="queue backend when submitting to a server (local or cluster)")
     argp.add_argument('--server', default=None, metavar='HOST:PORT',
                       help="drive the model loaded on a running server instead of building one here")
     argp.add_argument('--task', default=None,
@@ -107,15 +116,42 @@ def drive(commands, configs, args):
             print((commands.call("run") or {}).get("text") or "")
 
 
+def _task_job_spec(args, overrides: list, rt_cfg: dict) -> dict:
+    mode = "annotate" if args.input else ("text" if args.text is not None else "run")
+    spec = {
+        "mode": mode,
+        "model": args.model,
+        "tokenizer": args.tokenizer,
+        "cfg": list(args.cfg or []),
+        "overrides": overrides,
+        "task": args.task,
+        "all_tasks": mode == "run" and args.task is None,
+        "presentation": args.present,
+        "attention": args.attention,
+        "sweep": args.sweep,
+        "device": args.device,
+        "gpus": args.gpus,
+        "device_count": rt_cfg["device_count"],
+        "num_nodes": rt_cfg["num_nodes"],
+        "parallel_strategy": rt_cfg["parallel_strategy"],
+        "precision": rt_cfg["precision"],
+    }
+    if rt_cfg.get("seed") is not None:
+        spec["seed"] = rt_cfg["seed"]
+    if args.backend:
+        spec["backend"] = args.backend
+    if args.input:
+        spec.update(input=args.input, output=args.output, column=args.column,
+                    label=args.label, limit=args.limit)
+    if args.text is not None:
+        spec["text"] = args.text
+    return {k: v for k, v in spec.items() if v is not None}
+
+
 def main():
     args = parser().parse_args()
     if args.attention:
         os.environ['MATFORMER_ATTENTION_NORMAL'] = args.attention
-    # One flow, wherever it runs. Importing the framework has already started a server in this
-    # process unless it was disabled, so a reachable one is the normal case: drive the model on the
-    # server (the same `--server` path) and it is visible and steerable from any client. Building the
-    # model here is the fallback, for a box that is serving nothing -- a plain, standalone run.
-    args.server = announce("task", args.server)
     configs = MatformerConfigs.create_configs(args.cfg)
     overrides = list(args.override or [])
     if args.tokenizer:
@@ -127,6 +163,50 @@ def main():
     if args.interactive and len(points) > 1:
         raise SystemExit("the console drives one model at a time: pick a point with --sweep "
                          f"({', '.join(point.name for point in points)})")
+
+    cli_rt = {
+        "device_count": args.num_devices,
+        "num_nodes": args.num_nodes,
+        "parallel_strategy": args.strategy,
+        "precision": args.precision,
+    }
+    rt_cfg = resolve_runtime_settings(cli_rt, configs, task_name=args.task)
+    is_multi = rt_cfg["device_count"] > 1 or rt_cfg["num_nodes"] > 1 or is_distributed_worker()
+
+    if is_multi:
+        if args.interactive:
+            raise SystemExit("interactive console (-i) is not supported under multi-device data-parallel execution")
+        spec = _task_job_spec(args, overrides, rt_cfg)
+        if not is_distributed_worker():
+            address = announce("task", args.server)
+            if address:
+                owns_server = hosting()
+                if owns_server:
+                    def _on_term(signum, _frame):
+                        from matformer.interface.server import jobs
+                        jobs.shutdown_all()
+                        raise SystemExit(128 + signum)
+                    signal.signal(signal.SIGTERM, _on_term)
+                try:
+                    raise SystemExit(submit_task_remote(spec, address))
+                except KeyboardInterrupt:
+                    if owns_server:
+                        from matformer.interface.server import jobs
+                        jobs.shutdown_all()
+                    else:
+                        print("\ndetached from server; job continues running", flush=True)
+                    raise SystemExit(130)
+                except OSError as problem:
+                    raise SystemExit(f"no server answering: {problem}")
+                finally:
+                    if owns_server:
+                        from matformer.interface.server import jobs
+                        jobs.shutdown_all()
+        execute_task_job(spec)
+        return
+
+    # Single-device path: unchanged interactive / live-session flow.
+    args.server = announce("task", args.server)
     if args.server:
         commands = remote_commands("task", args.server)
         common = dict(model=args.model, cfg=args.cfg, overrides=overrides, task=args.task,
@@ -145,7 +225,7 @@ def main():
     ):
         model = loaded['model']
         session = TaskSession(model, run, task=args.task, overrides=overrides,
-                              num_devices=args.num_devices,
+                              num_devices=rt_cfg["device_count"],
                               source=args.model or run.checkpoint_path(),
                               presentation=args.present)
         commands = TaskCommands()

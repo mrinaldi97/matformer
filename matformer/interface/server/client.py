@@ -134,10 +134,12 @@ def format_rpc_result(result: Any, compact: bool = False, raw_json: bool = False
     return json.dumps(result, indent=None if compact else 1, default=str)
 
 
-def submit_training_remote(spec: dict, address: Optional[str] = None, key: Optional[str] = None) -> int:
+def submit_job_remote(method: str, spec: dict, address: Optional[str] = None,
+                      key: Optional[str] = None, id_key: str = "run") -> int:
     url = resolve_url(url=address or None)
     key = key if key is not None else env_variables.api_key()
-    job_id = request("train.start", spec, url=url, key=key)["run"]
+    reply = request(method, spec, url=url, key=key)
+    job_id = reply.get(id_key) or reply.get("job") or reply.get("run")
     print(f"queued as {job_id} on {url}", flush=True)
     offset, job = 0, {}
     while True:
@@ -162,6 +164,14 @@ def submit_training_remote(spec: dict, address: Optional[str] = None, key: Optio
             time.sleep(2)
     print(f"\n{job_id}: {job.get('status')}", flush=True)
     return 0 if job.get("status") == "done" else 1
+
+
+def submit_training_remote(spec: dict, address: Optional[str] = None, key: Optional[str] = None) -> int:
+    return submit_job_remote("train.start", spec, address=address, key=key, id_key="run")
+
+
+def submit_task_remote(spec: dict, address: Optional[str] = None, key: Optional[str] = None) -> int:
+    return submit_job_remote("task.enqueue", spec, address=address, key=key, id_key="job")
 
 
 class Server(threading.Thread):

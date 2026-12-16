@@ -1,8 +1,6 @@
 #matformer/training/matformer_trainer.py
 import math, os, time, torch
 from pathlib import Path
-from lightning.fabric import Fabric
-from lightning.fabric.strategies import DDPStrategy
 from tqdm import tqdm
 
 from matformer.loading.utils import make_holder
@@ -15,6 +13,7 @@ from matformer.training.lr_scheduler import configure_lr_schedulers
 from matformer.training.memory_probe import probe_memory as run_memory_probe, write_memory_report
 from matformer.training.utils import precision_dtype
 from matformer.utils import env_variables
+from matformer.utils.distributed import Runtime, build_fabric
 
 
 class MatformerTrainer:
@@ -48,24 +47,27 @@ class MatformerTrainer:
         self.control.install_signals()
 
     def _setup_fabric(self):
-        """ Setups torch.fabric for distributed training; currently hardcoded to DDP"""
+        """Setups Lightning Fabric for distributed training via the shared strategy/runtime factory."""
         if self.fabric is None:
             self.fabric_loggers = {
                 name: fl for name in self.configs.training.logger
                 if (fl := registry.create("logger", name).build_fabric_logger(self.configs.training)) is not None
             }
-            if self.configs.training.parallel_strategy == 'ddp':
-                parallel_strategy = DDPStrategy(gradient_as_bucket_view=env_variables.ddp_gradient_as_bucket, find_unused_parameters=env_variables.ddp_find_unused_parameters)
-            else:
-                raise NotImplementedError
-            self.fabric = Fabric(
-                accelerator=self.device, devices=self.configs.training.device_count, num_nodes=self.configs.training.num_nodes,
+            self.fabric = build_fabric(
+                accelerator=self.device,
+                devices=self.configs.training.device_count,
+                num_nodes=self.configs.training.num_nodes,
                 precision=self.configs.training.precision,
-                strategy=parallel_strategy,
-                loggers=list(self.fabric_loggers.values())
+                strategy=self.configs.training.parallel_strategy,
+                loggers=list(self.fabric_loggers.values()),
+                seed=self.configs.training.get('seed', 27),
+                inference=False,
             )
-            self.fabric.launch() # From now on, everything belongs to all ranks
-            self.fabric.seed_everything(self.configs.training.get('seed', 27))
+        self.runtime = Runtime.from_fabric(
+            self.fabric,
+            strategy=self.configs.training.parallel_strategy or "ddp",
+            precision=self.configs.training.precision,
+        )
 
     def _setup_checkpoint(self):
         """ Uses the CheckpointDirectoryManager to decide if to resume from a checkpoint or start from scratch
@@ -145,7 +147,7 @@ class MatformerTrainer:
             configs=self.configs,
             inference=False,
             dtype=precision_dtype(self.configs.training.precision),
-            map_location=self.device
+            map_location=self.runtime.device
         )
         self.configs = model_dict['configs'] # Configs are returned by the model and overwrite the original
         self.model = model_dict['model']
@@ -516,7 +518,10 @@ class MatformerTrainer:
 
     def _execute_task_config(self, task_config, rewind_virtual: bool = False):
         try:
-            return task_config.instantiate(model=self.model, logger=self.logger, trainer=self)()
+            task_model = self.runtime.unwrap_for_inference(self.model)
+            return task_config.instantiate(
+                model=task_model, logger=self.logger, trainer=self, runtime=self.runtime, use_cache=False
+            )()
         finally:
             if getattr(self.model, "runtime_mode", None) == "virtual":
                 self.model.activation_store.switch_databank(self.configs.training.data.name, rewind=rewind_virtual)

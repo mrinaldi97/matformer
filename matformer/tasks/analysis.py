@@ -73,11 +73,7 @@ def _summarize(out: dict, prefix: str, groups: dict, slash: bool = True) -> None
         out.update(acc.summary(f"{prefix}/{label}/"))
 
 
-_NON_LIVE_ANALYSIS = frozenset({
-    "ref_data", "batch_preprocessors", "batch_postprocessors",
-    "save_batch", "save_summary", "save_input_ids", "save_attributes",
-    "save_following_attributes", "flatten_dict", "presentation",
-})
+_NON_LIVE_ANALYSIS = TaskConfig._non_live_fields | frozenset({"presentation"})
 
 
 @registry.register_dataclass("task", "static_model_analysis")
@@ -117,6 +113,12 @@ class StaticModelAnalysis(MatformerTask):
         return not self.config.families or family in self.config.families
 
     def compute(self) -> dict:
+        if self.runtime.is_distributed and not self.runtime.is_sharded:
+            out = self._compute_local() if self.runtime.is_global_zero else None
+            return self.runtime.broadcast_object(out, src=0)
+        return self._compute_local()
+
+    def _compute_local(self) -> dict:
         out, counts = {}, defaultdict(lambda: [0, 0])
         weight_groups, grad_groups = defaultdict(RunningStats), defaultdict(RunningStats)
         total_elements = total_bytes = trainable = total_tensors = 0
@@ -344,10 +346,11 @@ class ActivationAnalysis(MatformerTask):
                 for name, values in self._wrapper.collect_module_diagnostics().items():
                     self._module_logs[name].update(_numeric(values), weight=1.0)
             if self._pending_outliers and self.logger is not None and hasattr(self.logger, "log_records"):
-                step, epoch = self._position()
-                self.logger.log_records(self.config.name, self._pending_outliers,
-                                        step=step, epoch=epoch, task_run=self.execution)
-                self._pending_outliers = []
+                if not self.runtime.is_distributed or self.interactive:
+                    step, epoch = self._position()
+                    self.logger.log_records(self.config.name, self._pending_outliers,
+                                            step=step, epoch=epoch, task_run=self.execution)
+                    self._pending_outliers = []
         finally:
             if self.config.evaluate_mode:
                 self.model.train(was_training)
@@ -370,6 +373,42 @@ class ActivationAnalysis(MatformerTask):
             tok = f" '{top['text']}'" if top.get("text") else ""
             parts.append(f"{len(outliers)} outlier(s) (top: {top['module']} tok#{top['token']}{tok} norm={top['norm']:.3g})")
         return " | ".join(parts) + " (see Analysis tab)"
+
+    def reduce(self) -> None:
+        if not self.runtime.is_distributed or self.runtime.dp_world_size <= 1:
+            return
+        if self.logger is not None and hasattr(self.logger, "log_records"):
+            any_outliers = self.runtime.any_active(bool(self._pending_outliers))
+            if any_outliers:
+                step, epoch = self._position()
+                self.logger.log_records(self.config.name, self._pending_outliers,
+                                        step=step, epoch=epoch, task_run=self.execution)
+                self._pending_outliers = []
+        payload = {
+            "batches": self._batches,
+            "tokens": self._tokens,
+            "activations": {k: v.to_state() for k, v in self._activations.items()},
+            "gradients": {k: v.to_state() for k, v in self._gradients.items()},
+            "module_logs": {k: v.to_state() for k, v in self._module_logs.items()},
+            "loss": self._loss.to_state(),
+            "outliers": list(self._outlier_summary),
+        }
+        gathered = self.runtime.all_gather_object(payload)
+        self._batches = sum(int(g["batches"]) for g in gathered)
+        self._tokens = sum(int(g["tokens"]) for g in gathered)
+        for attr in ("activations", "gradients", "module_logs"):
+            merged = defaultdict(RunningStats)
+            for g in gathered:
+                for k, st in g[attr].items():
+                    merged[k].merge(st)
+            setattr(self, f"_{attr}", merged)
+        merged_loss = RunningStats(keep_std=False)
+        for g in gathered:
+            merged_loss.merge(g["loss"])
+        self._loss = merged_loss
+        all_outliers = [rec for g in gathered for rec in g["outliers"]]
+        self._outlier_summary = sorted(all_outliers, key=lambda one: one["norm"],
+                                       reverse=True)[:self.config.outlier_limit]
 
     def compute(self) -> dict:
         out = {"batches": self._batches, "tokens": self._tokens}

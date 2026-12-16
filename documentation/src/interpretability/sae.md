@@ -8,7 +8,7 @@ sources:
 ---
 # Sparse Autoencoders (SAE)
 
-Sparse Autoencoders decompose dense, polysemantic hidden states into a higher-dimensional dictionary of sparsely active latent features. In Matformer, SAEs are first-class [[components/plugins | plugins]]: you can mount one (or several, across different layers) on any [[components/sockets-and-stream | socket]], train them on a live model or a [[components/virtual-models | VirtualModel]], load released community SAEs with a single `sae://` URI, and inspect or clamp individual latents live during generation.
+Sparse Autoencoders are implemented in Matformer as [[components/plugins | plugins]]. It is possible to mount one (or several, across different layers) on any [[components/sockets-and-stream | socket]], train them on a live model or a [[components/virtual-models | VirtualModel]], load released community SAEs with a single `sae://` URI, and inspect or clamp individual latents live during generation.
 
 ## Built-in architectures
 
@@ -19,7 +19,16 @@ All four SAE variants share the base [[file:matformer/interpretability/sae/spars
 * **[[registry:plugin.batchtopk_sae | `batchtopk_sae`]]**: selects the top $k \cdot N$ activations across the whole batch during training while maintaining an exponential moving average threshold used at inference time, so easy tokens can use fewer latents and harder tokens more.
 * **[[registry:plugin.jumprelu_sae | `jumprelu_sae`]]**: learns per-feature thresholds via straight-through estimators (`JumpReLUFunction` and `StepFunction`) paired with a differentiable $L_0$ penalty (`l0_coefficient`, `jumprelu_bandwidth`).
 
-Two design choices are worth knowing up front. First, an SAE always keeps its parameters and runs its forward math in its configured `dtype` (default `float32`, outside mixed-precision autocast), even when the host model runs in `bfloat16`, preventing numerical drift in sparsity thresholds and decoder norms. Second, every SAE exposes its *own* internal sockets (`sae_input`, `hidden_pre`, `activation`, `feature_acts`, `recons`, `output`), which means you can attach an `ActivationCache`, a [[interpretability/probing | probe]], or another plugin directly onto the SAE's sparse feature activations.
+It is possible to specify a specific dtype for SAE (default `float32`) that will train and run the Autoencoder in this precision ignoring the models' configured autocast.
+Each SAE exposes its own sockets:
+* `sae_input`
+* `hidden_pre`
+* `activation`
+* `feature_acts`
+* `recons`
+* `output`
+This means that it is possible to attach `ActivationCache`, a [[interpretability/probing | probe]], or another plugin directly onto the SAE's sparse feature activations.
+
 
 ## Training an SAE
 
@@ -49,7 +58,7 @@ Just like probing, SAE training pairs naturally with an [[components/stores | Ac
 
 ## Loading released SAEs (`sae://`)
 
-You do not have to train an SAE from scratch to use Matformer's tooling. The [[registry:checkpoint_holder.sae | `sae://`]] checkpoint holder reads released SAE formats, including QwenScope (`.pt`), Gemma Scope (`.safetensors`), and SAELens / Neuronpedia folders (`cfg.json` + `sae_weights.safetensors`), either from the HuggingFace Hub or from a local folder, and converts them on the fly into mount-ready Matformer plugins.
+The [[registry:checkpoint_holder.sae | `sae://`]] checkpoint holder reads released SAE formats, including QwenScope (`.pt`), Gemma Scope (`.safetensors`), and SAELens / Neuronpedia folders (`cfg.json` + `sae_weights.safetensors`), either from the HuggingFace Hub or from a local folder, and converts them on the fly into Matformer plugins ready to be mounted.
 
 ```yaml
 plugin:
@@ -59,7 +68,7 @@ plugin:
     targets: ["encoder.blocks.layers.20.post_add_mlp"]
 ```
 
-It fetches only the requested file (never downloading an entire repository), infers the architecture, width, `k`, and target socket from `cfg.json` and the path (`resid_post` → `post_add_mlp`, `resid_mid` → `post_add_attn`, `mlp_out` → `post_mlp`, `attn_out` → `post_attn`), and handles transposed weights or `log_threshold` conversions automatically. Passing a bare repository path never mounts every SAE wholesale; instead, `list_plugins()` (or the `plugin.available` command) lists what the repository contains without downloading any weights.
+It fetches only the requested file, infers the architecture, width, `k`, and target socket from `cfg.json` and the path, and handles transposed weights or `log_threshold` conversions automatically. Passing a bare repository path doesn't mount all plugins automatically, but `list_plugins()` (or the `plugin.available` command) lists what the repository contains without downloading any weights.
 
 ## Live feature inspection and clamping
 

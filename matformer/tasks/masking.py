@@ -26,10 +26,7 @@ class MaskingTaskConfig(EvaluationTaskConfig):
     _basic_fields: ClassVar[tuple] = (
         "mode", "masking_ratio", "all_token_probs", "topk_present", "presentation",
     )
-    _non_live_fields: ClassVar[frozenset] = frozenset({
-        "ref_data", "batch_preprocessors", "batch_postprocessors",
-        "save_batch", "save_summary", "save_input_ids", "save_attributes",
-        "save_following_attributes", "flatten_dict",
+    _non_live_fields: ClassVar[frozenset] = TaskConfig._non_live_fields | frozenset({
         "num_classes", "compute_confusion_matrix", "compute_perplexity_by_token",
         "topk", "save_logits", "save_logprobs", "save_argmax", "save_probs",
         "limit_to_classes", "logit_diff_classes", "use_tokenizer",
@@ -56,6 +53,10 @@ class MaskingTask(EvaluationTask):
                 cloze_prob = max(0.0, 1.0 - float(random_prob or 0.0) - float(same_prob or 0.0))
         else:
             cloze_prob = 1.0 if cloze_prob is None else float(cloze_prob)
+        eff_seed = (
+            None if self.config.random_seed is None
+            else int(self.config.random_seed) + self.runtime.dp_rank
+        )
         self.maskerator = Maskerator(mask_token=tokenizer.mask_token_id,
                                      substitution_rate=self.config.masking_ratio,
                                      pad_token_id=tokenizer.pad_token_id or 0,
@@ -63,7 +64,7 @@ class MaskingTask(EvaluationTask):
                                      random_prob=random_prob,
                                      same_prob=same_prob,
                                      vocab_size=self.model.config.vocab_size,
-                                     random_seed=self.config.random_seed)
+                                     random_seed=eff_seed)
         self.model_kwargs = {'is_causal': False} if self.config.bidirectional else {}
         super().begin_task()
 

@@ -19,12 +19,15 @@ from typing import Optional, List, Dict, Any
 from matformer.matformer_registry import registry
 
 class MatformerDataModule:
-    def __init__(self, config: DataConfig, num_devices: None, *args, **kwargs) -> None:
+    def __init__(self, config: DataConfig, num_devices: None = None, runtime: Any = None, *args, **kwargs) -> None:
         super().__init__()
         self.config:             DataConfig = config
         if getattr(self.config, "metadata_columns", None):
             self.config.keep_metadata = True
-        self.num_devices = num_devices
+        self.runtime = runtime
+        self.num_devices = (
+            runtime.dp_world_size if (runtime is not None and runtime.is_distributed) else num_devices
+        )
         if getattr(config, "max_seq_len", None) is None \
                 and getattr(config,"model",None) is not None \
                 and getattr(config.model,"max_position_embeddings",None):
@@ -46,8 +49,16 @@ class MatformerDataModule:
                 f"Data module '{module_name}' needs the field(s) {', '.join(missing)} in its data section"
             )
 
+    def _dp_rank_world(self) -> tuple[int, int]:
+        if self.runtime is not None:
+            return self.runtime.dp_rank, self.runtime.dp_world_size
+        if dist.is_available() and dist.is_initialized():
+            return dist.get_rank(), dist.get_world_size()
+        return 0, 1
+
     def setup(self) -> None:
-        if dist.is_initialized():
+        _, world = self._dp_rank_world()
+        if world > 1 or (dist.is_available() and dist.is_initialized()):
             self.distributed_initialized = True
 
     def _gather_state(self, this_rank_state: Dict[str, Any]) -> Dict[str, Any]:
@@ -282,9 +293,10 @@ class StreamingDataModule(MatformerDataModule):
         self,
         config: DataConfig,
         num_devices: int = 1,
-        tokenizer: Optional[MatformerTokenizer] = None, *args, **kwargs
+        tokenizer: Optional[MatformerTokenizer] = None,
+        runtime: Any = None, *args, **kwargs
     ) -> None:
-        super().__init__(config, num_devices)
+        super().__init__(config, num_devices, runtime=runtime)
         self.tokenizer: Optional[MatformerTokenizer] = tokenizer
         self.dataset: Optional[StreamingIterableDataset] = None
         self._detached_dataset: Optional[StreamingIterableDataset] = None
@@ -292,8 +304,7 @@ class StreamingDataModule(MatformerDataModule):
 
     def setup(self) -> None:
         super().setup()
-        rank = dist.get_rank() if dist.is_initialized() else 0
-        world_size = dist.get_world_size() if dist.is_initialized() else 1
+        rank, world_size = self._dp_rank_world()
 
         self.dataset = self._dataset_cls(
             config=self.config,
@@ -435,8 +446,8 @@ class MDATDataModule(MatformerDataModule):
                           (created with a one-shot writable open, then reused)
     """
 
-    def __init__(self, config, num_devices=1, *args, **kwargs):
-        super().__init__(config, num_devices)
+    def __init__(self, config, num_devices=1, runtime=None, *args, **kwargs):
+        super().__init__(config, num_devices, runtime=runtime)
         self.mdat = None
         self.label_resolver = LabelResolver(config)
 
@@ -527,6 +538,7 @@ class MDATDataModule(MatformerDataModule):
                              f"Available views: {probe.list_views()}. "
                              "Create one with the mdat shell (`view-add ...`) or register_new_view().")
         view = self._ensure_partition_view(path, probe, base_view)
+        rank, world = self._dp_rank_world()
         self.mdat = MDatContainer.load_dataset(
             path=path,
             readonly=True,
@@ -535,6 +547,9 @@ class MDATDataModule(MatformerDataModule):
             ds_view=None,
             batch_size=self.config.batch_size,
         )
+        if self.distributed_initialized and world > 1:
+            self.mdat.world_size = world
+            self.mdat.rank_size = rank
         self.mdat.set_view(view)
         if not getattr(self.mdat, '_active_view_shuffled', False):
             self.mdat.close()

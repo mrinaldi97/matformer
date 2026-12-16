@@ -23,6 +23,7 @@ def default_jobs_root() -> Path:
 
 ROOT = default_jobs_root()
 TRAINING = "matformer.training.launch:execute"
+TASK = "matformer.tasks.launch:execute"
 
 QUEUED, STARTING, RUNNING, CANCELLING = "queued", "starting", "running", "cancelling"
 DONE, FAILED, CANCELLED, INTERRUPTED = "done", "failed", "cancelled", "interrupted"
@@ -73,12 +74,12 @@ class Resources:
         if device in ("cpu", "mps"):
             pin, gpus = (), 0
         else:
-            gpus = int(flat.get("device_count") or flat.get("gpus_per_node") or 0) or len(pin) or default_gpus
+            gpus = int(flat.get("device_count") or flat.get("num_devices") or flat.get("gpus_per_node") or 0) or len(pin) or default_gpus
         if pin and gpus != len(pin):
             raise ValueError(f"'gpus={flat.get('gpus')}' pins {len(pin)} devices, which cannot be reconciled with device_count={gpus}")
         share = str(flat.get("share") or flat.get("force")).strip().lower() in ("1", "true", "yes", "on", "force", "share")
         return cls(gpus=gpus, nodes=int(flat.get("num_nodes") or flat.get("nodes") or 1), devices=pin,
-                   share=share, flexible=not pin and not (flat.get("device_count") or flat.get("gpus_per_node")))
+                   share=share, flexible=not pin and not (flat.get("device_count") or flat.get("num_devices") or flat.get("gpus_per_node")))
 
     @property
     def is_cpu(self) -> bool:
@@ -571,7 +572,8 @@ def submit_task(spec: dict, name: str = None, project: str = None, **request) ->
     if not spec.get("cfg") and not spec.get("model") and not spec.get("checkpoint"):
         raise ValueError("a task job needs a model, checkpoint, or config files")
     label = name or spec.get("name") or Path(str(spec.get("input") or "task")).stem or "task"
-    return enqueue("task", label, project or mode, spec, entry="matformer.tasks.launch:execute", request=request)
+    req = {**{k: spec[k] for k in ("backend", "partition", "time", "account", "qos", "nodes", "gpus") if k in spec}, **request}
+    return enqueue("task", label, project or mode, spec, entry=TASK, request=req)
 
 
 def rows(folder: str = None) -> list:

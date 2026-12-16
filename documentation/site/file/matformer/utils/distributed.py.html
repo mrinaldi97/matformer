@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>matformer/utils/distributed.py · Source · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../../../assets/themes.css">
+<link rel="stylesheet" href="../../../assets/pygments.css">
+</head>
+<body class="file-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../../index.html">Docs</a><a class="nav-tab" href="../../../registry/index.html">Registry</a><a class="nav-tab" href="../../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../../tools/commands.html">Commands</a><a class="nav-tab" href="../../../wizards/index.html">Wizards</a><a class="nav-tab current" href="../../index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../index.html">Matformer</a></li><li><a class="nav-link" href="../../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../../../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../../../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../../../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../../../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../../../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../../index.html">Source</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">matformer/utils/distributed.py</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../index.html">repo</a> <span class="sep">/</span> <a href="../index.html">matformer</a> <span class="sep">/</span> <a href="index.html">utils</a></div><h1>distributed.py</h1><p class="page-subtitle">matformer/utils/distributed.py · 361 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/utils/distributed.py" class="action-btn">View on GitHub</a></div></header><details class="symbol-index collapsible" open data-collapse="true"><summary>Classes and functions (38)</summary><ul><li class="depth-0"><a href="#L19"><code>is_distributed_env</code></a><span class="line">L19</span></li><li class="depth-0"><a href="#L32"><code>build_strategy</code></a><span class="line">L32</span></li><li class="depth-0"><a href="#L43"><code>build_fabric</code></a><span class="line">L43</span></li><li class="depth-0"><a href="#L75"><code>_resolve_device</code></a><span class="line">L75</span></li><li class="depth-0"><a href="#L83"><code>_dist_active</code></a><span class="line">L83</span></li><li class="depth-0"><a href="#L87"><code>_reduce_op</code></a><span class="line">L87</span></li><li class="depth-0"><a href="#L102"><code>Runtime</code></a><span class="line">L102</span></li><li class="depth-1"><a href="#L110"><code>Runtime.__init__</code></a><span class="line">L110</span></li><li class="depth-1"><a href="#L140"><code>Runtime.local</code></a><span class="line">L140</span></li><li class="depth-1"><a href="#L144"><code>Runtime.from_fabric</code></a><span class="line">L144</span></li><li class="depth-1"><a href="#L148"><code>Runtime.current</code></a><span class="line">L148</span></li><li class="depth-1"><a href="#L152"><code>Runtime.launch</code></a><span class="line">L152</span></li><li class="depth-1"><a href="#L183"><code>Runtime.device</code></a><span class="line">L183</span></li><li class="depth-1"><a href="#L187"><code>Runtime.dtype</code></a><span class="line">L187</span></li><li class="depth-1"><a href="#L191"><code>Runtime.rank</code></a><span class="line">L191</span></li><li class="depth-1"><a href="#L197"><code>Runtime.local_rank</code></a><span class="line">L197</span></li><li class="depth-1"><a href="#L203"><code>Runtime.world_size</code></a><span class="line">L203</span></li><li class="depth-1"><a href="#L209"><code>Runtime.is_global_zero</code></a><span class="line">L209</span></li><li class="depth-1"><a href="#L215"><code>Runtime.is_distributed</code></a><span class="line">L215</span></li><li class="depth-1"><a href="#L219"><code>Runtime.dp_rank</code></a><span class="line">L219</span></li><li class="depth-1"><a href="#L223"><code>Runtime.dp_world_size</code></a><span class="line">L223</span></li><li class="depth-1"><a href="#L227"><code>Runtime.dp_group</code></a><span class="line">L227</span></li><li class="depth-1"><a href="#L231"><code>Runtime.is_dp_leader</code></a><span class="line">L231</span></li><li class="depth-1"><a href="#L235"><code>Runtime.is_sharded</code></a><span class="line">L235</span></li><li class="depth-1"><a href="#L239"><code>Runtime.requires_lockstep_forward</code></a><span class="line">L239</span></li><li class="depth-1"><a href="#L242"><code>Runtime.print</code></a><span class="line">L242</span></li><li class="depth-1"><a href="#L246"><code>Runtime.autocast</code></a><span class="line">L246</span></li><li class="depth-1"><a href="#L251"><code>Runtime.barrier</code></a><span class="line">L251</span></li><li class="depth-1"><a href="#L259"><code>Runtime._collective_device</code></a><span class="line">L259</span></li><li class="depth-1"><a href="#L267"><code>Runtime.all_reduce</code></a><span class="line">L267</span></li><li class="depth-1"><a href="#L280"><code>Runtime.all_reduce_scalars</code></a><span class="line">L280</span></li><li class="depth-1"><a href="#L287"><code>Runtime.gather_object</code></a><span class="line">L287</span></li><li class="depth-1"><a href="#L297"><code>Runtime.all_gather_object</code></a><span class="line">L297</span></li><li class="depth-1"><a href="#L306"><code>Runtime.broadcast_object</code></a><span class="line">L306</span></li><li class="depth-1"><a href="#L314"><code>Runtime.any_active</code></a><span class="line">L314</span></li><li class="depth-1"><a href="#L320"><code>Runtime.prepare_model</code></a><span class="line">L320</span></li><li class="depth-1"><a href="#L327"><code>Runtime.unwrap_for_inference</code></a><span class="line">L327</span></li><li class="depth-1"><a href="#L340"><code>Runtime.run_drain_loop</code></a><span class="line">L340</span></li></ul></details><details class="symbol-index collapsible" open data-collapse="true"><summary>Internal imports (3)</summary><ul class="imports"><li><a href="../training/utils.py.html"><code>matformer.training.utils</code></a> <span class="muted">detect_device, precision_dtype</span></li><li><a href="__init__.py.html"><code>matformer.utils</code></a> <span class="muted">env_variables</span></li><li><a href="../training/control.py.html"><code>matformer.training.control</code></a> <span class="muted">arm_pdeathsig</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
+<span class="normal">  2</span>
+<span class="normal">  3</span>
+<span class="normal">  4</span>
+<span class="normal">  5</span>
+<span class="normal">  6</span>
+<span class="normal">  7</span>
+<span class="normal">  8</span>
+<span class="normal">  9</span>
+<span class="normal"> 10</span>
+<span class="normal"> 11</span>
+<span class="normal"> 12</span>
+<span class="normal"> 13</span>
+<span class="normal"> 14</span>
+<span class="normal"> 15</span>
+<span class="normal"> 16</span>
+<span class="normal"> 17</span>
+<span class="normal"> 18</span>
+<span class="normal"> 19</span>
+<span class="normal"> 20</span>
+<span class="normal"> 21</span>
+<span class="normal"> 22</span>
+<span class="normal"> 23</span>
+<span class="normal"> 24</span>
+<span class="normal"> 25</span>
+<span class="normal"> 26</span>
+<span class="normal"> 27</span>
+<span class="normal"> 28</span>
+<span class="normal"> 29</span>
+<span class="normal"> 30</span>
+<span class="normal"> 31</span>
+<span class="normal"> 32</span>
+<span class="normal"> 33</span>
+<span class="normal"> 34</span>
+<span class="normal"> 35</span>
+<span class="normal"> 36</span>
+<span class="normal"> 37</span>
+<span class="normal"> 38</span>
+<span class="normal"> 39</span>
+<span class="normal"> 40</span>
+<span class="normal"> 41</span>
+<span class="normal"> 42</span>
+<span class="normal"> 43</span>
+<span class="normal"> 44</span>
+<span class="normal"> 45</span>
+<span class="normal"> 46</span>
+<span class="normal"> 47</span>
+<span class="normal"> 48</span>
+<span class="normal"> 49</span>
+<span class="normal"> 50</span>
+<span class="normal"> 51</span>
+<span class="normal"> 52</span>
+<span class="normal"> 53</span>
+<span class="normal"> 54</span>
+<span class="normal"> 55</span>
+<span class="normal"> 56</span>
+<span class="normal"> 57</span>
+<span class="normal"> 58</span>
+<span class="normal"> 59</span>
+<span class="normal"> 60</span>
+<span class="normal"> 61</span>
+<span class="normal"> 62</span>
+<span class="normal"> 63</span>
+<span class="normal"> 64</span>
+<span class="normal"> 65</span>
+<span class="normal"> 66</span>
+<span class="normal"> 67</span>
+<span class="normal"> 68</span>
+<span class="normal"> 69</span>
+<span class="normal"> 70</span>
+<span class="normal"> 71</span>
+<span class="normal"> 72</span>
+<span class="normal"> 73</span>
+<span class="normal"> 74</span>
+<span class="normal"> 75</span>
+<span class="normal"> 76</span>
+<span class="normal"> 77</span>
+<span class="normal"> 78</span>
+<span class="normal"> 79</span>
+<span class="normal"> 80</span>
+<span class="normal"> 81</span>
+<span class="normal"> 82</span>
+<span class="normal"> 83</span>
+<span class="normal"> 84</span>
+<span class="normal"> 85</span>
+<span class="normal"> 86</span>
+<span class="normal"> 87</span>
+<span class="normal"> 88</span>
+<span class="normal"> 89</span>
+<span class="normal"> 90</span>
+<span class="normal"> 91</span>
+<span class="normal"> 92</span>
+<span class="normal"> 93</span>
+<span class="normal"> 94</span>
+<span class="normal"> 95</span>
+<span class="normal"> 96</span>
+<span class="normal"> 97</span>
+<span class="normal"> 98</span>
+<span class="normal"> 99</span>
+<span class="normal">100</span>
+<span class="normal">101</span>
+<span class="normal">102</span>
+<span class="normal">103</span>
+<span class="normal">104</span>
+<span class="normal">105</span>
+<span class="normal">106</span>
+<span class="normal">107</span>
+<span class="normal">108</span>
+<span class="normal">109</span>
+<span class="normal">110</span>
+<span class="normal">111</span>
+<span class="normal">112</span>
+<span class="normal">113</span>
+<span class="normal">114</span>
+<span class="normal">115</span>
+<span class="normal">116</span>
+<span class="normal">117</span>
+<span class="normal">118</span>
+<span class="normal">119</span>
+<span class="normal">120</span>
+<span class="normal">121</span>
+<span class="normal">122</span>
+<span class="normal">123</span>
+<span class="normal">124</span>
+<span class="normal">125</span>
+<span class="normal">126</span>
+<span class="normal">127</span>
+<span class="normal">128</span>
+<span class="normal">129</span>
+<span class="normal">130</span>
+<span class="normal">131</span>
+<span class="normal">132</span>
+<span class="normal">133</span>
+<span class="normal">134</span>
+<span class="normal">135</span>
+<span class="normal">136</span>
+<span class="normal">137</span>
+<span class="normal">138</span>
+<span class="normal">139</span>
+<span class="normal">140</span>
+<span class="normal">141</span>
+<span class="normal">142</span>
+<span class="normal">143</span>
+<span class="normal">144</span>
+<span class="normal">145</span>
+<span class="normal">146</span>
+<span class="normal">147</span>
+<span class="normal">148</span>
+<span class="normal">149</span>
+<span class="normal">150</span>
+<span class="normal">151</span>
+<span class="normal">152</span>
+<span class="normal">153</span>
+<span class="normal">154</span>
+<span class="normal">155</span>
+<span class="normal">156</span>
+<span class="normal">157</span>
+<span class="normal">158</span>
+<span class="normal">159</span>
+<span class="normal">160</span>
+<span class="normal">161</span>
+<span class="normal">162</span>
+<span class="normal">163</span>
+<span class="normal">164</span>
+<span class="normal">165</span>
+<span class="normal">166</span>
+<span class="normal">167</span>
+<span class="normal">168</span>
+<span class="normal">169</span>
+<span class="normal">170</span>
+<span class="normal">171</span>
+<span class="normal">172</span>
+<span class="normal">173</span>
+<span class="normal">174</span>
+<span class="normal">175</span>
+<span class="normal">176</span>
+<span class="normal">177</span>
+<span class="normal">178</span>
+<span class="normal">179</span>
+<span class="normal">180</span>
+<span class="normal">181</span>
+<span class="normal">182</span>
+<span class="normal">183</span>
+<span class="normal">184</span>
+<span class="normal">185</span>
+<span class="normal">186</span>
+<span class="normal">187</span>
+<span class="normal">188</span>
+<span class="normal">189</span>
+<span class="normal">190</span>
+<span class="normal">191</span>
+<span class="normal">192</span>
+<span class="normal">193</span>
+<span class="normal">194</span>
+<span class="normal">195</span>
+<span class="normal">196</span>
+<span class="normal">197</span>
+<span class="normal">198</span>
+<span class="normal">199</span>
+<span class="normal">200</span>
+<span class="normal">201</span>
+<span class="normal">202</span>
+<span class="normal">203</span>
+<span class="normal">204</span>
+<span class="normal">205</span>
+<span class="normal">206</span>
+<span class="normal">207</span>
+<span class="normal">208</span>
+<span class="normal">209</span>
+<span class="normal">210</span>
+<span class="normal">211</span>
+<span class="normal">212</span>
+<span class="normal">213</span>
+<span class="normal">214</span>
+<span class="normal">215</span>
+<span class="normal">216</span>
+<span class="normal">217</span>
+<span class="normal">218</span>
+<span class="normal">219</span>
+<span class="normal">220</span>
+<span class="normal">221</span>
+<span class="normal">222</span>
+<span class="normal">223</span>
+<span class="normal">224</span>
+<span class="normal">225</span>
+<span class="normal">226</span>
+<span class="normal">227</span>
+<span class="normal">228</span>
+<span class="normal">229</span>
+<span class="normal">230</span>
+<span class="normal">231</span>
+<span class="normal">232</span>
+<span class="normal">233</span>
+<span class="normal">234</span>
+<span class="normal">235</span>
+<span class="normal">236</span>
+<span class="normal">237</span>
+<span class="normal">238</span>
+<span class="normal">239</span>
+<span class="normal">240</span>
+<span class="normal">241</span>
+<span class="normal">242</span>
+<span class="normal">243</span>
+<span class="normal">244</span>
+<span class="normal">245</span>
+<span class="normal">246</span>
+<span class="normal">247</span>
+<span class="normal">248</span>
+<span class="normal">249</span>
+<span class="normal">250</span>
+<span class="normal">251</span>
+<span class="normal">252</span>
+<span class="normal">253</span>
+<span class="normal">254</span>
+<span class="normal">255</span>
+<span class="normal">256</span>
+<span class="normal">257</span>
+<span class="normal">258</span>
+<span class="normal">259</span>
+<span class="normal">260</span>
+<span class="normal">261</span>
+<span class="normal">262</span>
+<span class="normal">263</span>
+<span class="normal">264</span>
+<span class="normal">265</span>
+<span class="normal">266</span>
+<span class="normal">267</span>
+<span class="normal">268</span>
+<span class="normal">269</span>
+<span class="normal">270</span>
+<span class="normal">271</span>
+<span class="normal">272</span>
+<span class="normal">273</span>
+<span class="normal">274</span>
+<span class="normal">275</span>
+<span class="normal">276</span>
+<span class="normal">277</span>
+<span class="normal">278</span>
+<span class="normal">279</span>
+<span class="normal">280</span>
+<span class="normal">281</span>
+<span class="normal">282</span>
+<span class="normal">283</span>
+<span class="normal">284</span>
+<span class="normal">285</span>
+<span class="normal">286</span>
+<span class="normal">287</span>
+<span class="normal">288</span>
+<span class="normal">289</span>
+<span class="normal">290</span>
+<span class="normal">291</span>
+<span class="normal">292</span>
+<span class="normal">293</span>
+<span class="normal">294</span>
+<span class="normal">295</span>
+<span class="normal">296</span>
+<span class="normal">297</span>
+<span class="normal">298</span>
+<span class="normal">299</span>
+<span class="normal">300</span>
+<span class="normal">301</span>
+<span class="normal">302</span>
+<span class="normal">303</span>
+<span class="normal">304</span>
+<span class="normal">305</span>
+<span class="normal">306</span>
+<span class="normal">307</span>
+<span class="normal">308</span>
+<span class="normal">309</span>
+<span class="normal">310</span>
+<span class="normal">311</span>
+<span class="normal">312</span>
+<span class="normal">313</span>
+<span class="normal">314</span>
+<span class="normal">315</span>
+<span class="normal">316</span>
+<span class="normal">317</span>
+<span class="normal">318</span>
+<span class="normal">319</span>
+<span class="normal">320</span>
+<span class="normal">321</span>
+<span class="normal">322</span>
+<span class="normal">323</span>
+<span class="normal">324</span>
+<span class="normal">325</span>
+<span class="normal">326</span>
+<span class="normal">327</span>
+<span class="normal">328</span>
+<span class="normal">329</span>
+<span class="normal">330</span>
+<span class="normal">331</span>
+<span class="normal">332</span>
+<span class="normal">333</span>
+<span class="normal">334</span>
+<span class="normal">335</span>
+<span class="normal">336</span>
+<span class="normal">337</span>
+<span class="normal">338</span>
+<span class="normal">339</span>
+<span class="normal">340</span>
+<span class="normal">341</span>
+<span class="normal">342</span>
+<span class="normal">343</span>
+<span class="normal">344</span>
+<span class="normal">345</span>
+<span class="normal">346</span>
+<span class="normal">347</span>
+<span class="normal">348</span>
+<span class="normal">349</span>
+<span class="normal">350</span>
+<span class="normal">351</span>
+<span class="normal">352</span>
+<span class="normal">353</span>
+<span class="normal">354</span>
+<span class="normal">355</span>
+<span class="normal">356</span>
+<span class="normal">357</span>
+<span class="normal">358</span>
+<span class="normal">359</span>
+<span class="normal">360</span>
+<span class="normal">361</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="c1"># matformer/utils/distributed.py</span>
+<a id="L2" name="L2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<a id="L3" name="L3"></a>
+<a id="L4" name="L4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">nullcontext</span>
+<a id="L5" name="L5"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="L6" name="L6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">signal</span>
+<a id="L7" name="L7"></a><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span>
+<a id="L8" name="L8"></a>
+<a id="L9" name="L9"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<a id="L10" name="L10"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch.distributed</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dist</span>
+<a id="L11" name="L11"></a>
+<a id="L12" name="L12"></a><span class="kn">from</span><span class="w"> </span><a href="../training/utils.py.html"><span class="nn">matformer.training.utils</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">detect_device</span><span class="p">,</span> <span class="n">precision_dtype</span>
+<a id="L13" name="L13"></a><span class="kn">from</span><span class="w"> </span><a href="__init__.py.html"><span class="nn">matformer.utils</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">env_variables</span>
+<a id="L14" name="L14"></a>
+<a id="L15" name="L15"></a>
+<a id="L16" name="L16"></a><span class="n">_SHARDED_STRATEGIES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">&quot;fsdp&quot;</span><span class="p">,</span> <span class="s2">&quot;model_parallel&quot;</span><span class="p">,</span> <span class="s2">&quot;deepspeed&quot;</span><span class="p">,</span> <span class="s2">&quot;tp&quot;</span><span class="p">,</span> <span class="s2">&quot;pp&quot;</span><span class="p">})</span>
+<a id="L17" name="L17"></a>
+<a id="L18" name="L18"></a>
+<a id="L19" name="L19"></a><span class="k">def</span><span class="w"> </span><span class="nf">is_distributed_env</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L20" name="L20"></a>    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;LOCAL_RANK&quot;</span><span class="p">,</span> <span class="s2">&quot;GLOBAL_RANK&quot;</span><span class="p">,</span> <span class="s2">&quot;RANK&quot;</span><span class="p">)):</span>
+<a id="L21" name="L21"></a>        <span class="k">return</span> <span class="kc">True</span>
+<a id="L22" name="L22"></a>    <span class="k">try</span><span class="p">:</span>
+<a id="L23" name="L23"></a>        <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;WORLD_SIZE&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+<a id="L24" name="L24"></a>            <span class="k">return</span> <span class="kc">True</span>
+<a id="L25" name="L25"></a>        <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;SLURM_NTASKS&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+<a id="L26" name="L26"></a>            <span class="k">return</span> <span class="kc">True</span>
+<a id="L27" name="L27"></a>    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+<a id="L28" name="L28"></a>        <span class="k">pass</span>
+<a id="L29" name="L29"></a>    <span class="k">return</span> <span class="kc">False</span>
+<a id="L30" name="L30"></a>
+<a id="L31" name="L31"></a>
+<a id="L32" name="L32"></a><span class="k">def</span><span class="w"> </span><span class="nf">build_strategy</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;ddp&quot;</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">inference</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">):</span>
+<a id="L33" name="L33"></a>    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">&quot;ddp&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<a id="L34" name="L34"></a>    <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">&quot;ddp&quot;</span><span class="p">:</span>
+<a id="L35" name="L35"></a>        <span class="kn">from</span><span class="w"> </span><span class="nn">lightning.fabric.strategies</span><span class="w"> </span><span class="kn">import</span> <span class="n">DDPStrategy</span>
+<a id="L36" name="L36"></a>        <span class="k">return</span> <span class="n">DDPStrategy</span><span class="p">(</span>
+<a id="L37" name="L37"></a>            <span class="n">gradient_as_bucket_view</span><span class="o">=</span><span class="n">env_variables</span><span class="o">.</span><span class="n">ddp_gradient_as_bucket</span><span class="p">,</span>
+<a id="L38" name="L38"></a>            <span class="n">find_unused_parameters</span><span class="o">=</span><span class="kc">False</span> <span class="k">if</span> <span class="n">inference</span> <span class="k">else</span> <span class="n">env_variables</span><span class="o">.</span><span class="n">ddp_find_unused_parameters</span><span class="p">,</span>
+<a id="L39" name="L39"></a>        <span class="p">)</span>
+<a id="L40" name="L40"></a>    <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Unsupported parallel_strategy &#39;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&#39;.&quot;</span><span class="p">)</span>
+<a id="L41" name="L41"></a>
+<a id="L42" name="L42"></a>
+<a id="L43" name="L43"></a><span class="k">def</span><span class="w"> </span><span class="nf">build_fabric</span><span class="p">(</span>
+<a id="L44" name="L44"></a>    <span class="n">accelerator</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+<a id="L45" name="L45"></a>    <span class="n">devices</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+<a id="L46" name="L46"></a>    <span class="n">num_nodes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+<a id="L47" name="L47"></a>    <span class="n">precision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;bf16-mixed&quot;</span><span class="p">,</span>
+<a id="L48" name="L48"></a>    <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;ddp&quot;</span><span class="p">,</span>
+<a id="L49" name="L49"></a>    <span class="n">loggers</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L50" name="L50"></a>    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L51" name="L51"></a>    <span class="n">inference</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<a id="L52" name="L52"></a><span class="p">):</span>
+<a id="L53" name="L53"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">lightning.fabric</span><span class="w"> </span><span class="kn">import</span> <span class="n">Fabric</span>
+<a id="L54" name="L54"></a>
+<a id="L55" name="L55"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">accelerator</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">accelerator</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;auto&quot;</span><span class="p">:</span>
+<a id="L56" name="L56"></a>        <span class="n">accelerator</span> <span class="o">=</span> <span class="n">detect_device</span><span class="p">()</span>
+<a id="L57" name="L57"></a>    <span class="n">strat</span> <span class="o">=</span> <span class="n">build_strategy</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="n">inference</span><span class="o">=</span><span class="n">inference</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">strategy</span>
+<a id="L58" name="L58"></a>    <span class="n">fabric</span> <span class="o">=</span> <span class="n">Fabric</span><span class="p">(</span>
+<a id="L59" name="L59"></a>        <span class="n">accelerator</span><span class="o">=</span><span class="n">accelerator</span><span class="p">,</span>
+<a id="L60" name="L60"></a>        <span class="n">devices</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">devices</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">),</span>
+<a id="L61" name="L61"></a>        <span class="n">num_nodes</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">num_nodes</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">),</span>
+<a id="L62" name="L62"></a>        <span class="n">precision</span><span class="o">=</span><span class="n">precision</span> <span class="ow">or</span> <span class="s2">&quot;bf16-mixed&quot;</span><span class="p">,</span>
+<a id="L63" name="L63"></a>        <span class="n">strategy</span><span class="o">=</span><span class="n">strat</span><span class="p">,</span>
+<a id="L64" name="L64"></a>        <span class="n">loggers</span><span class="o">=</span><span class="n">loggers</span> <span class="ow">or</span> <span class="p">[],</span>
+<a id="L65" name="L65"></a>    <span class="p">)</span>
+<a id="L66" name="L66"></a>    <span class="n">fabric</span><span class="o">.</span><span class="n">launch</span><span class="p">()</span>
+<a id="L67" name="L67"></a>    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;LOCAL_RANK&quot;</span><span class="p">,</span> <span class="s2">&quot;GLOBAL_RANK&quot;</span><span class="p">,</span> <span class="s2">&quot;RANK&quot;</span><span class="p">)):</span>
+<a id="L68" name="L68"></a>        <span class="kn">from</span><span class="w"> </span><a href="../training/control.py.html"><span class="nn">matformer.training.control</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">arm_pdeathsig</span>
+<a id="L69" name="L69"></a>        <span class="n">arm_pdeathsig</span><span class="p">(</span><span class="n">signal</span><span class="o">.</span><span class="n">SIGKILL</span><span class="p">)</span>
+<a id="L70" name="L70"></a>    <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L71" name="L71"></a>        <span class="n">fabric</span><span class="o">.</span><span class="n">seed_everything</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">))</span>
+<a id="L72" name="L72"></a>    <span class="k">return</span> <span class="n">fabric</span>
+<a id="L73" name="L73"></a>
+<a id="L74" name="L74"></a>
+<a id="L75" name="L75"></a><span class="k">def</span><span class="w"> </span><span class="nf">_resolve_device</span><span class="p">(</span><span class="n">device</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">:</span>
+<a id="L76" name="L76"></a>    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">):</span>
+<a id="L77" name="L77"></a>        <span class="k">return</span> <span class="n">device</span>
+<a id="L78" name="L78"></a>    <span class="k">if</span> <span class="n">device</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">device</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;auto&quot;</span><span class="p">:</span>
+<a id="L79" name="L79"></a>        <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">detect_device</span><span class="p">())</span>
+<a id="L80" name="L80"></a>    <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+<a id="L81" name="L81"></a>
+<a id="L82" name="L82"></a>
+<a id="L83" name="L83"></a><span class="k">def</span><span class="w"> </span><span class="nf">_dist_active</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L84" name="L84"></a>    <span class="k">return</span> <span class="n">dist</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span> <span class="ow">and</span> <span class="n">dist</span><span class="o">.</span><span class="n">is_initialized</span><span class="p">()</span>
+<a id="L85" name="L85"></a>
+<a id="L86" name="L86"></a>
+<a id="L87" name="L87"></a><span class="k">def</span><span class="w"> </span><span class="nf">_reduce_op</span><span class="p">(</span><span class="n">op</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+<a id="L88" name="L88"></a>    <span class="n">key</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">op</span> <span class="ow">or</span> <span class="s2">&quot;sum&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<a id="L89" name="L89"></a>    <span class="n">mapping</span> <span class="o">=</span> <span class="p">{</span>
+<a id="L90" name="L90"></a>        <span class="s2">&quot;sum&quot;</span><span class="p">:</span> <span class="n">dist</span><span class="o">.</span><span class="n">ReduceOp</span><span class="o">.</span><span class="n">SUM</span><span class="p">,</span>
+<a id="L91" name="L91"></a>        <span class="s2">&quot;min&quot;</span><span class="p">:</span> <span class="n">dist</span><span class="o">.</span><span class="n">ReduceOp</span><span class="o">.</span><span class="n">MIN</span><span class="p">,</span>
+<a id="L92" name="L92"></a>        <span class="s2">&quot;max&quot;</span><span class="p">:</span> <span class="n">dist</span><span class="o">.</span><span class="n">ReduceOp</span><span class="o">.</span><span class="n">MAX</span><span class="p">,</span>
+<a id="L93" name="L93"></a>        <span class="s2">&quot;prod&quot;</span><span class="p">:</span> <span class="n">dist</span><span class="o">.</span><span class="n">ReduceOp</span><span class="o">.</span><span class="n">PRODUCT</span><span class="p">,</span>
+<a id="L94" name="L94"></a>    <span class="p">}</span>
+<a id="L95" name="L95"></a>    <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">&quot;mean&quot;</span><span class="p">:</span>
+<a id="L96" name="L96"></a>        <span class="k">return</span> <span class="n">dist</span><span class="o">.</span><span class="n">ReduceOp</span><span class="o">.</span><span class="n">SUM</span><span class="p">,</span> <span class="kc">True</span>
+<a id="L97" name="L97"></a>    <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">mapping</span><span class="p">:</span>
+<a id="L98" name="L98"></a>        <span class="k">return</span> <span class="n">mapping</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="kc">False</span>
+<a id="L99" name="L99"></a>    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Unsupported reduce op &#39;</span><span class="si">{</span><span class="n">op</span><span class="si">}</span><span class="s2">&#39;.&quot;</span><span class="p">)</span>
+<a id="L100" name="L100"></a>
+<a id="L101" name="L101"></a>
+<a id="L102" name="L102"></a><span class="k">class</span><span class="w"> </span><span class="nc">Runtime</span><span class="p">:</span>
+<a id="L103" name="L103"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Unified execution context for training and tasks.</span>
+<a id="L104" name="L104"></a>
+<a id="L105" name="L105"></a><span class="sd">    Single-device runs use a zero-overhead local instance (no Fabric, no process group);</span>
+<a id="L106" name="L106"></a><span class="sd">    multi-device runs wrap a Lightning Fabric instance (or an externally initialized</span>
+<a id="L107" name="L107"></a><span class="sd">    torch.distributed process group, e.g. under torchrun).</span>
+<a id="L108" name="L108"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="L109" name="L109"></a>
+<a id="L110" name="L110"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+<a id="L111" name="L111"></a>        <span class="bp">self</span><span class="p">,</span>
+<a id="L112" name="L112"></a>        <span class="o">*</span><span class="p">,</span>
+<a id="L113" name="L113"></a>        <span class="n">fabric</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L114" name="L114"></a>        <span class="n">device</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L115" name="L115"></a>        <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;ddp&quot;</span><span class="p">,</span>
+<a id="L116" name="L116"></a>        <span class="n">precision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L117" name="L117"></a>        <span class="n">dp_group</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L118" name="L118"></a>        <span class="n">dp_rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L119" name="L119"></a>        <span class="n">dp_world_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L120" name="L120"></a>        <span class="n">is_dp_leader</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<a id="L121" name="L121"></a>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L122" name="L122"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span> <span class="o">=</span> <span class="n">fabric</span>
+<a id="L123" name="L123"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">strategy_name</span> <span class="o">=</span> <span class="p">(</span><span class="n">strategy</span> <span class="ow">or</span> <span class="s2">&quot;ddp&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+<a id="L124" name="L124"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">precision</span> <span class="o">=</span> <span class="n">precision</span>
+<a id="L125" name="L125"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_dp_group</span> <span class="o">=</span> <span class="n">dp_group</span>
+<a id="L126" name="L126"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_dp_rank</span> <span class="o">=</span> <span class="n">dp_rank</span>
+<a id="L127" name="L127"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_dp_world_size</span> <span class="o">=</span> <span class="n">dp_world_size</span>
+<a id="L128" name="L128"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_is_dp_leader</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">is_dp_leader</span><span class="p">)</span>
+<a id="L129" name="L129"></a>        <span class="k">if</span> <span class="n">fabric</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L130" name="L130"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_device</span> <span class="o">=</span> <span class="n">fabric</span><span class="o">.</span><span class="n">device</span>
+<a id="L131" name="L131"></a>        <span class="k">elif</span> <span class="n">device</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L132" name="L132"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_device</span> <span class="o">=</span> <span class="n">_resolve_device</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+<a id="L133" name="L133"></a>        <span class="k">elif</span> <span class="n">_dist_active</span><span class="p">()</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+<a id="L134" name="L134"></a>            <span class="n">local_rank</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;LOCAL_RANK&quot;</span><span class="p">,</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_rank</span><span class="p">()</span> <span class="o">%</span> <span class="nb">max</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">device_count</span><span class="p">(),</span> <span class="mi">1</span><span class="p">)))</span>
+<a id="L135" name="L135"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span> <span class="n">local_rank</span><span class="p">)</span>
+<a id="L136" name="L136"></a>        <span class="k">else</span><span class="p">:</span>
+<a id="L137" name="L137"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_device</span> <span class="o">=</span> <span class="n">_resolve_device</span><span class="p">(</span><span class="s2">&quot;auto&quot;</span><span class="p">)</span>
+<a id="L138" name="L138"></a>
+<a id="L139" name="L139"></a>    <span class="nd">@classmethod</span>
+<a id="L140" name="L140"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">local</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">device</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">precision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;ddp&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;Runtime&quot;</span><span class="p">:</span>
+<a id="L141" name="L141"></a>        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">fabric</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="n">precision</span><span class="o">=</span><span class="n">precision</span><span class="p">)</span>
+<a id="L142" name="L142"></a>
+<a id="L143" name="L143"></a>    <span class="nd">@classmethod</span>
+<a id="L144" name="L144"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">from_fabric</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">fabric</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;ddp&quot;</span><span class="p">,</span> <span class="n">precision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;Runtime&quot;</span><span class="p">:</span>
+<a id="L145" name="L145"></a>        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">fabric</span><span class="o">=</span><span class="n">fabric</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">fabric</span><span class="o">.</span><span class="n">device</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="n">precision</span><span class="o">=</span><span class="n">precision</span><span class="p">)</span>
+<a id="L146" name="L146"></a>
+<a id="L147" name="L147"></a>    <span class="nd">@classmethod</span>
+<a id="L148" name="L148"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">current</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">device</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">precision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;ddp&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;Runtime&quot;</span><span class="p">:</span>
+<a id="L149" name="L149"></a>        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">fabric</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span> <span class="n">precision</span><span class="o">=</span><span class="n">precision</span><span class="p">)</span>
+<a id="L150" name="L150"></a>
+<a id="L151" name="L151"></a>    <span class="nd">@classmethod</span>
+<a id="L152" name="L152"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">launch</span><span class="p">(</span>
+<a id="L153" name="L153"></a>        <span class="bp">cls</span><span class="p">,</span>
+<a id="L154" name="L154"></a>        <span class="o">*</span><span class="p">,</span>
+<a id="L155" name="L155"></a>        <span class="n">accelerator</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+<a id="L156" name="L156"></a>        <span class="n">devices</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+<a id="L157" name="L157"></a>        <span class="n">num_nodes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+<a id="L158" name="L158"></a>        <span class="n">precision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;bf16-mixed&quot;</span><span class="p">,</span>
+<a id="L159" name="L159"></a>        <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;ddp&quot;</span><span class="p">,</span>
+<a id="L160" name="L160"></a>        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L161" name="L161"></a>        <span class="n">inference</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<a id="L162" name="L162"></a>        <span class="n">loggers</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="L163" name="L163"></a>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;Runtime&quot;</span><span class="p">:</span>
+<a id="L164" name="L164"></a>        <span class="n">n_dev</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">devices</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+<a id="L165" name="L165"></a>        <span class="n">n_nodes</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">num_nodes</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+<a id="L166" name="L166"></a>        <span class="k">if</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L167" name="L167"></a>            <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">current</span><span class="p">(</span><span class="n">precision</span><span class="o">=</span><span class="n">precision</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span> <span class="ow">or</span> <span class="s2">&quot;ddp&quot;</span><span class="p">)</span>
+<a id="L168" name="L168"></a>        <span class="k">if</span> <span class="n">n_dev</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">n_nodes</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_distributed_env</span><span class="p">():</span>
+<a id="L169" name="L169"></a>            <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">local</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="n">accelerator</span><span class="p">,</span> <span class="n">precision</span><span class="o">=</span><span class="n">precision</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span> <span class="ow">or</span> <span class="s2">&quot;ddp&quot;</span><span class="p">)</span>
+<a id="L170" name="L170"></a>        <span class="n">fabric</span> <span class="o">=</span> <span class="n">build_fabric</span><span class="p">(</span>
+<a id="L171" name="L171"></a>            <span class="n">accelerator</span><span class="o">=</span><span class="n">accelerator</span><span class="p">,</span>
+<a id="L172" name="L172"></a>            <span class="n">devices</span><span class="o">=</span><span class="n">n_dev</span><span class="p">,</span>
+<a id="L173" name="L173"></a>            <span class="n">num_nodes</span><span class="o">=</span><span class="n">n_nodes</span><span class="p">,</span>
+<a id="L174" name="L174"></a>            <span class="n">precision</span><span class="o">=</span><span class="n">precision</span><span class="p">,</span>
+<a id="L175" name="L175"></a>            <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+<a id="L176" name="L176"></a>            <span class="n">loggers</span><span class="o">=</span><span class="n">loggers</span><span class="p">,</span>
+<a id="L177" name="L177"></a>            <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+<a id="L178" name="L178"></a>            <span class="n">inference</span><span class="o">=</span><span class="n">inference</span><span class="p">,</span>
+<a id="L179" name="L179"></a>        <span class="p">)</span>
+<a id="L180" name="L180"></a>        <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">from_fabric</span><span class="p">(</span><span class="n">fabric</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span> <span class="ow">or</span> <span class="s2">&quot;ddp&quot;</span><span class="p">,</span> <span class="n">precision</span><span class="o">=</span><span class="n">precision</span><span class="p">)</span>
+<a id="L181" name="L181"></a>
+<a id="L182" name="L182"></a>    <span class="nd">@property</span>
+<a id="L183" name="L183"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">device</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">:</span>
+<a id="L184" name="L184"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device</span>
+<a id="L185" name="L185"></a>
+<a id="L186" name="L186"></a>    <span class="nd">@property</span>
+<a id="L187" name="L187"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">dtype</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">dtype</span><span class="p">:</span>
+<a id="L188" name="L188"></a>        <span class="k">return</span> <span class="n">precision_dtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">precision</span> <span class="ow">or</span> <span class="s2">&quot;bf16-mixed&quot;</span><span class="p">)</span>
+<a id="L189" name="L189"></a>
+<a id="L190" name="L190"></a>    <span class="nd">@property</span>
+<a id="L191" name="L191"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">rank</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<a id="L192" name="L192"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L193" name="L193"></a>            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fabric</span><span class="o">.</span><span class="n">global_rank</span><span class="p">)</span>
+<a id="L194" name="L194"></a>        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">dist</span><span class="o">.</span><span class="n">get_rank</span><span class="p">())</span> <span class="k">if</span> <span class="n">_dist_active</span><span class="p">()</span> <span class="k">else</span> <span class="mi">0</span>
+<a id="L195" name="L195"></a>
+<a id="L196" name="L196"></a>    <span class="nd">@property</span>
+<a id="L197" name="L197"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">local_rank</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<a id="L198" name="L198"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L199" name="L199"></a>            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fabric</span><span class="o">.</span><span class="n">local_rank</span><span class="p">)</span>
+<a id="L200" name="L200"></a>        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;LOCAL_RANK&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rank</span><span class="p">))</span> <span class="k">if</span> <span class="n">_dist_active</span><span class="p">()</span> <span class="k">else</span> <span class="mi">0</span>
+<a id="L201" name="L201"></a>
+<a id="L202" name="L202"></a>    <span class="nd">@property</span>
+<a id="L203" name="L203"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">world_size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<a id="L204" name="L204"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L205" name="L205"></a>            <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fabric</span><span class="o">.</span><span class="n">world_size</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+<a id="L206" name="L206"></a>        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">dist</span><span class="o">.</span><span class="n">get_world_size</span><span class="p">()),</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">_dist_active</span><span class="p">()</span> <span class="k">else</span> <span class="mi">1</span>
+<a id="L207" name="L207"></a>
+<a id="L208" name="L208"></a>    <span class="nd">@property</span>
+<a id="L209" name="L209"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">is_global_zero</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L210" name="L210"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L211" name="L211"></a>            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fabric</span><span class="o">.</span><span class="n">is_global_zero</span><span class="p">)</span>
+<a id="L212" name="L212"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span>
+<a id="L213" name="L213"></a>
+<a id="L214" name="L214"></a>    <span class="nd">@property</span>
+<a id="L215" name="L215"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">is_distributed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L216" name="L216"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">world_size</span> <span class="o">&gt;</span> <span class="mi">1</span>
+<a id="L217" name="L217"></a>
+<a id="L218" name="L218"></a>    <span class="nd">@property</span>
+<a id="L219" name="L219"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">dp_rank</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<a id="L220" name="L220"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">rank</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dp_rank</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_dp_rank</span><span class="p">)</span>
+<a id="L221" name="L221"></a>
+<a id="L222" name="L222"></a>    <span class="nd">@property</span>
+<a id="L223" name="L223"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">dp_world_size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<a id="L224" name="L224"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">world_size</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dp_world_size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_dp_world_size</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+<a id="L225" name="L225"></a>
+<a id="L226" name="L226"></a>    <span class="nd">@property</span>
+<a id="L227" name="L227"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">dp_group</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="L228" name="L228"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dp_group</span>
+<a id="L229" name="L229"></a>
+<a id="L230" name="L230"></a>    <span class="nd">@property</span>
+<a id="L231" name="L231"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">is_dp_leader</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L232" name="L232"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_dp_leader</span>
+<a id="L233" name="L233"></a>
+<a id="L234" name="L234"></a>    <span class="nd">@property</span>
+<a id="L235" name="L235"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L236" name="L236"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_distributed</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">strategy_name</span> <span class="ow">in</span> <span class="n">_SHARDED_STRATEGIES</span>
+<a id="L237" name="L237"></a>
+<a id="L238" name="L238"></a>    <span class="nd">@property</span>
+<a id="L239" name="L239"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">requires_lockstep_forward</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L240" name="L240"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_sharded</span>
+<a id="L241" name="L241"></a>
+<a id="L242" name="L242"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">print</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L243" name="L243"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_global_zero</span><span class="p">:</span>
+<a id="L244" name="L244"></a>            <span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+<a id="L245" name="L245"></a>
+<a id="L246" name="L246"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">autocast</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="L247" name="L247"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L248" name="L248"></a>            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span><span class="o">.</span><span class="n">autocast</span><span class="p">()</span>
+<a id="L249" name="L249"></a>        <span class="k">return</span> <span class="n">nullcontext</span><span class="p">()</span>
+<a id="L250" name="L250"></a>
+<a id="L251" name="L251"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">barrier</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L252" name="L252"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_distributed</span><span class="p">:</span>
+<a id="L253" name="L253"></a>            <span class="k">return</span>
+<a id="L254" name="L254"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L255" name="L255"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span><span class="o">.</span><span class="n">barrier</span><span class="p">()</span>
+<a id="L256" name="L256"></a>        <span class="k">elif</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L257" name="L257"></a>            <span class="n">dist</span><span class="o">.</span><span class="n">barrier</span><span class="p">()</span>
+<a id="L258" name="L258"></a>
+<a id="L259" name="L259"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_collective_device</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tensor</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">:</span>
+<a id="L260" name="L260"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L261" name="L261"></a>            <span class="k">return</span> <span class="n">tensor</span><span class="o">.</span><span class="n">device</span>
+<a id="L262" name="L262"></a>        <span class="n">backend</span> <span class="o">=</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_backend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">)</span>
+<a id="L263" name="L263"></a>        <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="s2">&quot;nccl&quot;</span> <span class="ow">and</span> <span class="n">tensor</span><span class="o">.</span><span class="n">device</span><span class="o">.</span><span class="n">type</span> <span class="o">!=</span> <span class="s2">&quot;cuda&quot;</span><span class="p">:</span>
+<a id="L264" name="L264"></a>            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">&quot;cuda&quot;</span> <span class="k">else</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">&quot;cuda&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">local_rank</span><span class="p">)</span>
+<a id="L265" name="L265"></a>        <span class="k">return</span> <span class="n">tensor</span><span class="o">.</span><span class="n">device</span>
+<a id="L266" name="L266"></a>
+<a id="L267" name="L267"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">all_reduce</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tensor</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">op</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;sum&quot;</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+<a id="L268" name="L268"></a>        <span class="n">grp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span> <span class="k">if</span> <span class="n">group</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">group</span>
+<a id="L269" name="L269"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_world_size</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L270" name="L270"></a>            <span class="k">return</span> <span class="n">tensor</span>
+<a id="L271" name="L271"></a>        <span class="n">reduce_op</span><span class="p">,</span> <span class="n">div_mean</span> <span class="o">=</span> <span class="n">_reduce_op</span><span class="p">(</span><span class="n">op</span><span class="p">)</span>
+<a id="L272" name="L272"></a>        <span class="n">orig_device</span> <span class="o">=</span> <span class="n">tensor</span><span class="o">.</span><span class="n">device</span>
+<a id="L273" name="L273"></a>        <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collective_device</span><span class="p">(</span><span class="n">tensor</span><span class="p">)</span>
+<a id="L274" name="L274"></a>        <span class="n">buf</span> <span class="o">=</span> <span class="n">tensor</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="k">if</span> <span class="n">target</span> <span class="o">!=</span> <span class="n">orig_device</span> <span class="k">else</span> <span class="n">tensor</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
+<a id="L275" name="L275"></a>        <span class="n">dist</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">reduce_op</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="n">grp</span><span class="p">)</span>
+<a id="L276" name="L276"></a>        <span class="k">if</span> <span class="n">div_mean</span><span class="p">:</span>
+<a id="L277" name="L277"></a>            <span class="n">buf</span> <span class="o">=</span> <span class="n">buf</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">dist</span><span class="o">.</span><span class="n">get_world_size</span><span class="p">(</span><span class="n">grp</span><span class="p">)</span> <span class="k">if</span> <span class="n">grp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_world_size</span><span class="p">)</span>
+<a id="L278" name="L278"></a>        <span class="k">return</span> <span class="n">buf</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">orig_device</span><span class="p">)</span> <span class="k">if</span> <span class="n">target</span> <span class="o">!=</span> <span class="n">orig_device</span> <span class="k">else</span> <span class="n">buf</span>
+<a id="L279" name="L279"></a>
+<a id="L280" name="L280"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">all_reduce_scalars</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">op</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;sum&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
+<a id="L281" name="L281"></a>        <span class="n">vals</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span><span class="p">]</span>
+<a id="L282" name="L282"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">vals</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_world_size</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L283" name="L283"></a>            <span class="k">return</span> <span class="n">vals</span>
+<a id="L284" name="L284"></a>        <span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="n">vals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">&quot;cuda&quot;</span> <span class="k">else</span> <span class="s2">&quot;cpu&quot;</span><span class="p">)</span>
+<a id="L285" name="L285"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">op</span><span class="p">)</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<a id="L286" name="L286"></a>
+<a id="L287" name="L287"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">gather_object</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">dst</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L288" name="L288"></a>        <span class="n">grp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span> <span class="k">if</span> <span class="n">group</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">group</span>
+<a id="L289" name="L289"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_world_size</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L290" name="L290"></a>            <span class="k">return</span> <span class="p">[</span><span class="n">obj</span><span class="p">]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_rank</span> <span class="o">==</span> <span class="n">dst</span> <span class="k">else</span> <span class="kc">None</span>
+<a id="L291" name="L291"></a>        <span class="n">is_dst</span> <span class="o">=</span> <span class="p">(</span><span class="n">dist</span><span class="o">.</span><span class="n">get_rank</span><span class="p">(</span><span class="n">grp</span><span class="p">)</span> <span class="k">if</span> <span class="n">grp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_rank</span><span class="p">())</span> <span class="o">==</span> <span class="n">dst</span>
+<a id="L292" name="L292"></a>        <span class="n">ws</span> <span class="o">=</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_world_size</span><span class="p">(</span><span class="n">grp</span><span class="p">)</span> <span class="k">if</span> <span class="n">grp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_world_size</span><span class="p">()</span>
+<a id="L293" name="L293"></a>        <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">ws</span> <span class="k">if</span> <span class="n">is_dst</span> <span class="k">else</span> <span class="kc">None</span>
+<a id="L294" name="L294"></a>        <span class="n">dist</span><span class="o">.</span><span class="n">gather_object</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">dst</span><span class="o">=</span><span class="n">dst</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="n">grp</span><span class="p">)</span>
+<a id="L295" name="L295"></a>        <span class="k">return</span> <span class="n">out</span>
+<a id="L296" name="L296"></a>
+<a id="L297" name="L297"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">all_gather_object</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<a id="L298" name="L298"></a>        <span class="n">grp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span> <span class="k">if</span> <span class="n">group</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">group</span>
+<a id="L299" name="L299"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_world_size</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L300" name="L300"></a>            <span class="k">return</span> <span class="p">[</span><span class="n">obj</span><span class="p">]</span>
+<a id="L301" name="L301"></a>        <span class="n">ws</span> <span class="o">=</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_world_size</span><span class="p">(</span><span class="n">grp</span><span class="p">)</span> <span class="k">if</span> <span class="n">grp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_world_size</span><span class="p">()</span>
+<a id="L302" name="L302"></a>        <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">ws</span>
+<a id="L303" name="L303"></a>        <span class="n">dist</span><span class="o">.</span><span class="n">all_gather_object</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="n">grp</span><span class="p">)</span>
+<a id="L304" name="L304"></a>        <span class="k">return</span> <span class="n">out</span>
+<a id="L305" name="L305"></a>
+<a id="L306" name="L306"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">broadcast_object</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">src</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<a id="L307" name="L307"></a>        <span class="n">grp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span> <span class="k">if</span> <span class="n">group</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">group</span>
+<a id="L308" name="L308"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_world_size</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L309" name="L309"></a>            <span class="k">return</span> <span class="n">obj</span>
+<a id="L310" name="L310"></a>        <span class="n">box</span> <span class="o">=</span> <span class="p">[</span><span class="n">obj</span><span class="p">]</span>
+<a id="L311" name="L311"></a>        <span class="n">dist</span><span class="o">.</span><span class="n">broadcast_object_list</span><span class="p">(</span><span class="n">box</span><span class="p">,</span> <span class="n">src</span><span class="o">=</span><span class="n">src</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="n">grp</span><span class="p">)</span>
+<a id="L312" name="L312"></a>        <span class="k">return</span> <span class="n">box</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<a id="L313" name="L313"></a>
+<a id="L314" name="L314"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">any_active</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">active</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L315" name="L315"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_world_size</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_dist_active</span><span class="p">():</span>
+<a id="L316" name="L316"></a>            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">active</span><span class="p">)</span>
+<a id="L317" name="L317"></a>        <span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">active</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">&quot;cuda&quot;</span> <span class="k">else</span> <span class="s2">&quot;cpu&quot;</span><span class="p">)</span>
+<a id="L318" name="L318"></a>        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="s2">&quot;max&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+<a id="L319" name="L319"></a>
+<a id="L320" name="L320"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">prepare_model</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">inference</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<a id="L321" name="L321"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_distributed</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L322" name="L322"></a>            <span class="k">return</span> <span class="n">model</span>
+<a id="L323" name="L323"></a>        <span class="k">if</span> <span class="n">inference</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">:</span>
+<a id="L324" name="L324"></a>            <span class="k">return</span> <span class="n">model</span>
+<a id="L325" name="L325"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fabric</span><span class="o">.</span><span class="n">setup_module</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+<a id="L326" name="L326"></a>
+<a id="L327" name="L327"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">unwrap_for_inference</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<a id="L328" name="L328"></a>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_sharded</span> <span class="ow">or</span> <span class="n">model</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L329" name="L329"></a>            <span class="k">return</span> <span class="n">model</span>
+<a id="L330" name="L330"></a>        <span class="c1"># Unwrap _FabricModule / DDP for pure-DP inference so uneven shards never deadlock</span>
+<a id="L331" name="L331"></a>        <span class="c1"># on DDP&#39;s broadcast_buffers collective.</span>
+<a id="L332" name="L332"></a>        <span class="n">inner</span> <span class="o">=</span> <span class="n">model</span>
+<a id="L333" name="L333"></a>        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">4</span><span class="p">):</span>
+<a id="L334" name="L334"></a>            <span class="n">nxt</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="s2">&quot;_original_module&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="s2">&quot;module&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<a id="L335" name="L335"></a>            <span class="k">if</span> <span class="n">nxt</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">nxt</span> <span class="ow">is</span> <span class="n">inner</span><span class="p">:</span>
+<a id="L336" name="L336"></a>                <span class="k">break</span>
+<a id="L337" name="L337"></a>            <span class="n">inner</span> <span class="o">=</span> <span class="n">nxt</span>
+<a id="L338" name="L338"></a>        <span class="k">return</span> <span class="n">inner</span>
+<a id="L339" name="L339"></a>
+<a id="L340" name="L340"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">run_drain_loop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">on_chunk</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span> <span class="n">flush_every</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L341" name="L341"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Iterate `items` and periodically invoke `on_chunk(buf)` in lockstep across all ranks,</span>
+<a id="L342" name="L342"></a><span class="sd">        continuing to send empty chunks after this rank&#39;s iterator finishes until every rank is done.&quot;&quot;&quot;</span>
+<a id="L343" name="L343"></a>        <span class="n">stride</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">flush_every</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+<a id="L344" name="L344"></a>        <span class="n">buf</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="L345" name="L345"></a>        <span class="n">batches</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="L346" name="L346"></a>        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+<a id="L347" name="L347"></a>            <span class="n">buf</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+<a id="L348" name="L348"></a>            <span class="n">batches</span> <span class="o">+=</span> <span class="mi">1</span>
+<a id="L349" name="L349"></a>            <span class="k">if</span> <span class="n">batches</span> <span class="o">&gt;=</span> <span class="n">stride</span><span class="p">:</span>
+<a id="L350" name="L350"></a>                <span class="n">on_chunk</span><span class="p">(</span><span class="n">buf</span><span class="p">)</span>
+<a id="L351" name="L351"></a>                <span class="n">buf</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="L352" name="L352"></a>                <span class="n">batches</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="L353" name="L353"></a>                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_distributed</span><span class="p">:</span>
+<a id="L354" name="L354"></a>                    <span class="bp">self</span><span class="o">.</span><span class="n">any_active</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+<a id="L355" name="L355"></a>        <span class="c1"># Final local flush + drain while other ranks still have batches</span>
+<a id="L356" name="L356"></a>        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+<a id="L357" name="L357"></a>            <span class="k">if</span> <span class="n">buf</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_distributed</span><span class="p">:</span>
+<a id="L358" name="L358"></a>                <span class="n">on_chunk</span><span class="p">(</span><span class="n">buf</span><span class="p">)</span>
+<a id="L359" name="L359"></a>                <span class="n">buf</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="L360" name="L360"></a>            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_distributed</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">any_active</span><span class="p">(</span><span class="kc">False</span><span class="p">):</span>
+<a id="L361" name="L361"></a>                <span class="k">break</span>
+</code></pre></div></td></tr></table></div>
+</div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>

@@ -29,7 +29,7 @@ Once mounted, the manager attaches the plugin to its socket and exposes four pro
 
 ## How PluginManager works
 
-[[file:matformer/plugins/plugin_manager.py:PluginManager | PluginManager]] is mixed into [[components/wrapper | MatformerModelWrapper]] and owns the entire lifecycle of sockets and plugins. At startup, `init_plugins()` builds a sorted address index of every socket, mounts whatever is declared in the `plugin:` section of the configuration, and then mounts any model-intrinsic plugins returned by `model.default_plugins()` (for example, `TransformerWithClassificationHead` mounts its `ClassificationPlugin` on `*.final_norm`).
+[[file:matformer/plugins/plugin_manager.py:PluginManager | PluginManager]] is mixed into [[components/wrapper | MatformerModelWrapper]] and controls the entire lifecycle of sockets and plugins. At startup, `init_plugins()` builds a sorted address index of every socket, mounts whatever is declared in the `plugin:` section of the configuration, and then mounts any model-intrinsic plugins returned by `model.default_plugins()` (for example, `TransformerWithClassificationHead` mounts its `ClassificationPlugin` on `*.final_norm`).
 
 Everything mounted during `init_plugins()` is tagged as belonging to the `"model"` origin, whereas anything attached later in an interactive session or script has `"runtime"` origin (`plugin_origin` / `temporary_plugins`). That distinction is useful to avoid confounding temporary diagnostic plugins from architectural parts of the model.
 

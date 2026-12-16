@@ -6,17 +6,11 @@ sources:
 ---
 # Activation Steering
 
-Activation steering tests, or exploits, the linear representation hypothesis directly during inference: if a concept corresponds to a direction $v$ in a layer's representation space, adding $\alpha \cdot v$ to the stream at that socket nudges the model toward the concept when $\alpha > 0$, and suppresses or ablates it when $\alpha < 0$.
-
 In Matformer, steering is implemented as a lightweight active [[components/plugins | plugin]], [[registry:plugin.steering | `steering`]] (`Steering`), which you can mount on any residual-stream or component socket (`*post_add_mlp`, `*layer_output`, `*post_attn`, ...), combine across multiple layers simultaneously, and toggle or rescale on the fly.
 
 ## Sourcing a steering direction
 
-A `Steering` plugin needs a 1-D vector matching the model's `hidden_size` (dimension mismatches raise immediately at construction time). You can supply that vector in three ways:
-
-1. **From a [[components/stores#vector-stores | VectorStore]]** (`vector_store`, `vector_name`, plus optional `vector_backend` and `vector_databank`): the cleanest workflow for experiments, since directions produced by contrastive pairs, linear probes, class prototypes, or SAE decoder columns all live in the same store with their provenance metadata.
-2. **From a file** (`direction_file`): a `.json` list (or dict with a `"direction"` / `"vector"` key) or a `.pt` tensor.
-3. **Inline** (`direction`): a plain list of floats directly in the YAML or RPC payload.
+A `Steering` plugin needs a 1-D vector matching the model's `hidden_size`. This vector can be supplied either from a **[[components/stores#vector-stores | VectorStore]]**, from a dictionary/json having, from a .pt tensor or even inline from the RPC.
 
 ```yaml
 plugin:
@@ -29,11 +23,11 @@ plugin:
     positions: all    # all | last | first
 ```
 
-The `positions` field decides which tokens receive the perturbation: `"all"` adds $\alpha \cdot v$ to every position, `"last"` steers only the last token (useful during autoregressive generation so earlier context stays untouched), and `"first"` steers only position 0. When `enabled` is `False` or `alpha == 0`, the plugin returns `None` and becomes a zero-overhead no-op.
+The `positions` field decides which tokens receive the perturbation: `"all"` adds $\alpha \cdot v$ to every position, `"last"` steers only the last token (useful during autoregressive generation so earlier context stays untouched), and `"first"` steers only position 0. When `enabled` is `False` or `alpha == 0`, the plugin returns `None` and becomes a no-op.
 
 ## Building steering vectors and running live interventions
 
-Because Matformer treats vectors as first-class objects across its stores and plugins, directions can come from several places:
+Directions can come from several places:
 
 * **Contrastive activation addition**: collect activations on positive vs. negative prompt pairs and take the difference of means, the `steering_contrastive` [[tools/wizards | wizard]] walks through this end-to-end.
 * **Linear probes**: a binary linear probe trained on an [[components/stores | ActivationStore]] (or via [[interpretability/probing | MultiProbe]]) yields a separating normal vector that can be saved straight to a `VectorStore`.

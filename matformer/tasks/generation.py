@@ -248,6 +248,11 @@ class GenerationTask(MatformerTask):
         return batch, state, False
 
     def process_batch(self, batch):
+        if self.interactive and self.runtime.dp_world_size > 1:
+            raise RuntimeError(
+                "Interactive generation is not supported under data-parallel multi-GPU execution "
+                "(use device_count=1 for interactive mode, or dataset/annotate mode for multi-GPU)."
+            )
         if getattr(self, "gen_state", None) is not None and not self.gen_state.ended:
             self.model.model.finish_generation(self.gen_state)
             self.gen_state = None

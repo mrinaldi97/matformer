@@ -12,7 +12,7 @@ from matformer.interface.server import jobs as jobs_mod
 from matformer.interface.server.core import broadcast, rpc
 from matformer.interface.server.jobs import (
     CANCELLED, CANCELLING, DONE, FAILED, FINISHED, INTERRUPTED,
-    LIVE, QUEUED, RUNNING, STARTING, TRAINING, Grant, Job, Resources, Slots, nvidia_gpus,
+    LIVE, QUEUED, RUNNING, STARTING, TASK, TRAINING, Grant, Job, Resources, Slots, nvidia_gpus,
 )
 from matformer.training.control import (
     CONTROL_FILE, STATUS_FILE, arm_pdeathsig, datetime_now, read_json, write_atomic_json,
@@ -409,7 +409,7 @@ class SlurmCluster(Machine):
 
     def start(self, job: Job):
         from matformer.utils import slurm
-        answer = slurm.submit_training(job.spec, self.request_for(job), name=job.name)
+        answer = slurm.submit_training(job.spec, self.request_for(job), name=job.name, entry=job.entry or TRAINING)
         if answer.get("error"):
             raise RuntimeError(answer["error"])
         job.slurm_id = str(answer.get("slurm_id") or "")
@@ -511,6 +511,8 @@ def _child(spec: dict, entry: str, log_path: str, runtime: str, devices: str, re
         os.environ.pop("MATFORMER_JOB_SPEC", None)
         if entry == TRAINING:
             os.execv(sys.executable, [sys.executable, "-m", "matformer.training.launch"])
+        if entry == TASK:
+            os.execv(sys.executable, [sys.executable, "-m", "matformer.tasks.launch"])
         module, _, function = entry.partition(":")
         getattr(__import__(module, fromlist=[function]), function)(spec)
 

@@ -454,7 +454,7 @@ def _in_context_kwargs(metas, vector_spec, tokenizer=None) -> dict:
     }
 
 
-def _save_pooled_batch(target, address, pooled, metas, start_id, vector_spec, label_key, model_source):
+def _save_pooled_batch(target, address, pooled, metas, start_id, vector_spec, label_key, model_source, *, id_stride: int = 1):
     from matformer import vectors as V
     kind = vector_spec.get("kind") or "embedding"
     pool = vector_spec.get("pool") or "mean"
@@ -467,7 +467,7 @@ def _save_pooled_batch(target, address, pooled, metas, start_id, vector_spec, la
     pool_col = vector_spec.get("pooling_column")
     saved = 0
     for index in range(pooled.shape[0]):
-        sid = start_id + index
+        sid = start_id + index * id_stride
         meta = metas[index] if metas and index < len(metas) else None
         lemma = _extract_meta_field(meta, group_col, "lemma", "group")
         label = _label_of(meta, label_key)
@@ -565,6 +565,7 @@ class BatchVectorCollector:
     """Batch postprocessor that pools cached socket activations directly into a vector store."""
 
     def __init__(self, model, vector_spec: dict, label_key: str = "label", model_source=None):
+        import torch.distributed as dist
         from matformer import vectors as V
         self.model = model
         self.vector_spec = dict(vector_spec or {})
@@ -572,7 +573,11 @@ class BatchVectorCollector:
         self.model_source = model_source
         self.pool = self.vector_spec.get("pool") or "mean"
         self.positions = self.vector_spec.get("positions") or None
-        self.limit = int(self.vector_spec.get("limit") or 0)
+        is_dist = dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1
+        self._rank = int(dist.get_rank()) if is_dist else 0
+        self._world_size = int(dist.get_world_size()) if is_dist else 1
+        raw_limit = int(self.vector_spec.get("limit") or 0)
+        self.limit = ((raw_limit + self._world_size - 1 - self._rank) // self._world_size) if (raw_limit > 0 and is_dist) else raw_limit
         self.target = V.store({
             "filename": self.vector_spec["filename"],
             "backend": self.vector_spec.get("backend") or "lmdb",
@@ -625,14 +630,27 @@ class BatchVectorCollector:
             self.saved += _save_pooled_batch(
                 self.target, address, pooled[:take],
                 metas[:take] if isinstance(metas, list) else metas,
-                self.seen, self.vector_spec, self.label_key, self.model_source,
+                self._rank + self.seen * self._world_size, self.vector_spec, self.label_key, self.model_source,
+                id_stride=self._world_size,
             )
         self.seen += batch_count
         acts.clear()
         return batch, result
 
     def close(self):
-        self.target.flush()
+        import torch.distributed as dist
+        if hasattr(self.target, "sync"):
+            self.target.sync()
+        else:
+            self.target.flush()
+        if self._world_size > 1 and dist.is_available() and dist.is_initialized():
+            dev = next((p.device for p in self.model.parameters()), torch.device("cpu")) if hasattr(self.model, "parameters") else torch.device("cpu")
+            if dist.get_backend() != "nccl":
+                dev = torch.device("cpu")
+            t = torch.tensor(self.saved, dtype=torch.int64, device=dev)
+            dist.all_reduce(t, op=dist.ReduceOp.SUM)
+            self.saved = int(t.item())
+            self.target.close()
 
 
 # ── Contextual word embeddings shortcut ────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 # matformer/tasks/evaluation.py
 from contextlib import nullcontext
 from dataclasses import dataclass, field
-from typing import ClassVar, Optional, Union
+from typing import Any, ClassVar, Optional, Union
 import torch
 import torch.nn.functional as F
 from matformer.matformer_registry import registry
@@ -296,6 +296,71 @@ class EvaluationTask(MatformerTask):
             runner_up = f"   ({candidates[1]} {ps[1]:.0%})" if len(candidates) > 1 and ps[1] >= 0.05 else ''
             lines.append(f"  {token:<{width}}  {candidates[0]:<{label_width}}  {ps[0]:6.1%}{runner_up}")
         return '\n'.join(lines)
+
+    def reduce(self) -> None:
+        if not self.runtime.is_distributed or self.runtime.dp_world_size <= 1:
+            return
+        scalar_keys = (
+            "nll_sum", "token_count", "correct_count",
+            "confidence_sum", "entropy_sum", "pred_count", "brier_sum",
+        )
+        local_meta = {
+            name: {
+                "topk": sorted(s["topk_correct"].keys()),
+                "token_nll_shape": tuple(s["token_nll_sum"].shape) if s["token_nll_sum"] is not None else None,
+                "confusion_shape": tuple(s["confusion"].shape) if s["confusion"] is not None else None,
+            }
+            for name, s in self._state.items()
+        }
+        all_meta = self.runtime.all_gather_object(local_meta)
+        merged: dict = {}
+        for meta in all_meta:
+            for name, info in meta.items():
+                slot = merged.setdefault(name, {"topk": set(), "token_nll_shape": None, "confusion_shape": None})
+                slot["topk"].update(info["topk"])
+                if info["token_nll_shape"] is not None:
+                    slot["token_nll_shape"] = info["token_nll_shape"]
+                if info["confusion_shape"] is not None:
+                    slot["confusion_shape"] = info["confusion_shape"]
+
+        ordered_names = sorted(merged.keys(), key=lambda x: ("" if x is None else "1", "" if x is None else str(x)))
+        flat_vals: list[float] = []
+        layout: list[tuple[Any, list[int]]] = []
+        for name in ordered_names:
+            s = self._state_for(name)
+            ks = sorted(merged[name]["topk"])
+            layout.append((name, ks))
+            for k in scalar_keys:
+                flat_vals.append(float(s[k]))
+            for k in ks:
+                flat_vals.append(float(s["topk_correct"].get(k, 0.0)))
+
+        if flat_vals:
+            reduced = self.runtime.all_reduce_scalars(flat_vals, op="sum")
+            idx = 0
+            for name, ks in layout:
+                s = self._state_for(name)
+                for k in scalar_keys:
+                    s[k] = reduced[idx]
+                    idx += 1
+                for k in ks:
+                    s["topk_correct"][k] = reduced[idx]
+                    idx += 1
+
+        dev = self.runtime.device
+        for name in ordered_names:
+            s = self._state_for(name)
+            info = merged[name]
+            if info["token_nll_shape"] is not None:
+                if s["token_nll_sum"] is None:
+                    s["token_nll_sum"] = torch.zeros(info["token_nll_shape"], device=dev, dtype=torch.float32)
+                    s["token_count_by_id"] = torch.zeros(info["token_nll_shape"], device=dev, dtype=torch.float32)
+                s["token_nll_sum"] = self.runtime.all_reduce(s["token_nll_sum"], op="sum")
+                s["token_count_by_id"] = self.runtime.all_reduce(s["token_count_by_id"], op="sum")
+            if info["confusion_shape"] is not None:
+                if s["confusion"] is None:
+                    s["confusion"] = torch.zeros(info["confusion_shape"], device=dev, dtype=torch.float32)
+                s["confusion"] = self.runtime.all_reduce(s["confusion"], op="sum")
 
     def compute(self) -> dict:
         names = list(self._state.keys())

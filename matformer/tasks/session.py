@@ -24,6 +24,7 @@ from matformer.tasks.task import (
     prediction_cells,
     top_k,
 )
+from matformer.utils.distributed import Runtime
 from matformer.utils.schema import field_docs, fields_schema as build_fields_schema
 
 
@@ -183,8 +184,10 @@ class TaskSession:
     _SCHEMA_SKIP = frozenset({"name", "type", "data", "batch_preprocessors", "batch_postprocessors"})
 
     def __init__(self, model, configs, task=None, overrides=None, num_devices=1, source=None,
-                 presentation=None):
-        self.model, self.configs, self.num_devices = model, configs, num_devices
+                 presentation=None, runtime: Runtime | None = None):
+        self.model, self.configs = model, configs
+        self.runtime = runtime if runtime is not None else Runtime.current(device=getattr(model, "device", None))
+        self.num_devices = self.runtime.dp_world_size if self.runtime.is_distributed else num_devices
         self._base_configs = configs
         self.source = source
         self.stats = Stats()
@@ -618,7 +621,9 @@ class TaskSession:
     @property
     def task(self):
         if self._task is None:
-            self._task = self.task_config.instantiate(model=self.model, num_devices=self.num_devices)
+            self._task = self.task_config.instantiate(
+                model=self.model, num_devices=self.num_devices, runtime=self.runtime
+            )
         return self._task
 
     @property
@@ -874,7 +879,7 @@ class TaskSession:
                     updates['num_classes'] = int(n_cls)
         run_cfg = dataclasses.replace(self.task_config, **updates)
         run_cfg.data = data_obj
-        task = run_cfg.instantiate(model=self.model, num_devices=self.num_devices)
+        task = run_cfg.instantiate(model=self.model, num_devices=self.num_devices, runtime=self.runtime)
         task.stream_callback = None
         task.interactive = False
         task.save_results = False
@@ -903,10 +908,15 @@ class TaskSession:
                         done_items += len(batch)
                     except TypeError:
                         done_items += 1
-                    if progress_cb is not None:
+                    if progress_cb is not None and self.runtime.is_global_zero:
                         progress_cb(done_batches, total_batches, done_items)
+            task.reduce()
             summary = _json_safe_summary(task.compute_summary(), getattr(self.model, 'tokenizer', None))
             task.end_task()
+            self.runtime.barrier()
+            if self.runtime.is_distributed:
+                totals = self.runtime.all_reduce_scalars([done_items, done_batches], op="sum")
+                done_items, done_batches = int(totals[0]), int(totals[1])
         finally:
             self._task = None
         return {'rows': done_items, 'batches': done_batches, 'cancelled': cancelled, 'summary': summary}
@@ -948,16 +958,17 @@ class TaskSession:
         for path, value in task_settings.items():
             self.configure(f"task.{self.task_name}.{path}", value)
         from matformer.logging import JsonlLogger, MatformerLogger, MdatLogger
-        backend = (MdatLogger(output_path, data_column=column, keys_only=keys_only)
-                   if output_format == 'mdat' else JsonlLogger(path=output_path))
+        backend = (MdatLogger(output_path, data_column=column, keys_only=keys_only, runtime=self.runtime)
+                   if output_format == 'mdat' else JsonlLogger(path=output_path, runtime=self.runtime))
         task = self.task
         task.logger = MatformerLogger(backend)
         try:
             with task.logger:
                 summary = task.run()
+            total_rows = int(self.runtime.all_reduce_scalars([task.single_item_id], op="sum")[0])
         finally:
             self._task = None
-        return {'output': output_path, 'rows': task.single_item_id, **summary}
+        return {'output': output_path, 'rows': total_rows, **summary}
 
 
 def _json_safe_summary(summary: dict, tokenizer=None) -> dict:

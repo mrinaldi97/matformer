@@ -1,7 +1,7 @@
 # matformer/dataclasses/matformer_config.py
 from dataclasses import fields, dataclass, field, asdict, replace
 
-from typing import Optional, ClassVar, Any, get_type_hints, get_origin, get_args, Union
+from typing import Optional, ClassVar, Any, Literal, get_type_hints, get_origin, get_args, Union
 
 from matformer.matformer_registry import registry
 @dataclass
@@ -168,6 +168,23 @@ class MatformerConfig:
             return self.instance
         else:
             return instance   
+@dataclass
+class RuntimeConfig:
+    """Shared execution-topology mixin inherited by TrainingConfig and TaskConfig."""
+    device_count: Optional[int] = 1
+    num_nodes: Optional[int] = 1
+    precision: Literal[
+        '16-mixed', 'bf16-mixed', '32', '16', 'bf16',
+        '32-true', 'bf16-true', '16-true', '64-true', 'transformer-engine',
+    ] = "bf16-mixed"
+    parallel_strategy: Optional[str] = "ddp"
+    seed: int = 27
+
+    @classmethod
+    def runtime_field_names(cls) -> tuple[str, ...]:
+        return tuple(f.name for f in fields(cls))
+
+
 @dataclass
 class MatformerMultiConfig(MatformerConfig):
     """Marker base for multi-entry categories (data, task, validation, ...)."""

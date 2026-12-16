@@ -52,7 +52,7 @@
     
     
     
-<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../index.html">repo</a> <span class="sep">/</span> <a href="../index.html">matformer</a> <span class="sep">/</span> <a href="index.html">utils</a></div><h1>tensor_stats.py</h1><p class="page-subtitle">matformer/utils/tensor_stats.py · 255 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/utils/tensor_stats.py" class="action-btn">View on GitHub</a></div></header><details class="symbol-index collapsible" open><summary>Classes and functions (10)</summary><ul><li class="depth-0"><a href="#L14"><code>_scalar</code></a><span class="line">L14</span></li><li class="depth-0"><a href="#L26"><code>safe_quantile</code></a><span class="line">L26</span></li><li class="depth-0"><a href="#L52"><code>_quantiles</code></a><span class="line">L52</span></li><li class="depth-0"><a href="#L62"><code>_energy_shares</code></a><span class="line">L62</span></li><li class="depth-0"><a href="#L75"><code>compute_tensor_stats</code></a><span class="line">L75</span></li><li class="depth-0"><a href="#L202"><code>RunningStats</code></a><span class="line">L202</span></li><li class="depth-1"><a href="#L210"><code>RunningStats.__init__</code></a><span class="line">L210</span></li><li class="depth-1"><a href="#L219"><code>RunningStats.update</code></a><span class="line">L219</span></li><li class="depth-1"><a href="#L239"><code>RunningStats.summary</code></a><span class="line">L239</span></li><li class="depth-1"><a href="#L254"><code>RunningStats.empty</code></a><span class="line">L254</span></li></ul></details><details class="symbol-index collapsible" open data-collapse="true"><summary>Internal imports (1)</summary><ul class="imports"><li><a href="env_variables.py.html"><code>matformer.utils.env_variables</code></a> <span class="muted">QUANTILE_SAMPLE_SIZE, SPECTRAL_MAX_ELEMENTS</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../index.html">repo</a> <span class="sep">/</span> <a href="../index.html">matformer</a> <span class="sep">/</span> <a href="index.html">utils</a></div><h1>tensor_stats.py</h1><p class="page-subtitle">matformer/utils/tensor_stats.py · 296 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/matformer/utils/tensor_stats.py" class="action-btn">View on GitHub</a></div></header><details class="symbol-index collapsible" open><summary>Classes and functions (12)</summary><ul><li class="depth-0"><a href="#L14"><code>_scalar</code></a><span class="line">L14</span></li><li class="depth-0"><a href="#L26"><code>safe_quantile</code></a><span class="line">L26</span></li><li class="depth-0"><a href="#L52"><code>_quantiles</code></a><span class="line">L52</span></li><li class="depth-0"><a href="#L62"><code>_energy_shares</code></a><span class="line">L62</span></li><li class="depth-0"><a href="#L75"><code>compute_tensor_stats</code></a><span class="line">L75</span></li><li class="depth-0"><a href="#L202"><code>RunningStats</code></a><span class="line">L202</span></li><li class="depth-1"><a href="#L210"><code>RunningStats.__init__</code></a><span class="line">L210</span></li><li class="depth-1"><a href="#L219"><code>RunningStats.update</code></a><span class="line">L219</span></li><li class="depth-1"><a href="#L239"><code>RunningStats.summary</code></a><span class="line">L239</span></li><li class="depth-1"><a href="#L253"><code>RunningStats.merge</code></a><span class="line">L253</span></li><li class="depth-1"><a href="#L284"><code>RunningStats.to_state</code></a><span class="line">L284</span></li><li class="depth-1"><a href="#L295"><code>RunningStats.empty</code></a><span class="line">L295</span></li></ul></details><details class="symbol-index collapsible" open data-collapse="true"><summary>Internal imports (1)</summary><ul class="imports"><li><a href="env_variables.py.html"><code>matformer.utils.env_variables</code></a> <span class="muted">QUANTILE_SAMPLE_SIZE, SPECTRAL_MAX_ELEMENTS</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
 <span class="normal">  2</span>
 <span class="normal">  3</span>
 <span class="normal">  4</span>
@@ -306,7 +306,48 @@
 <span class="normal">252</span>
 <span class="normal">253</span>
 <span class="normal">254</span>
-<span class="normal">255</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="normal">255</span>
+<span class="normal">256</span>
+<span class="normal">257</span>
+<span class="normal">258</span>
+<span class="normal">259</span>
+<span class="normal">260</span>
+<span class="normal">261</span>
+<span class="normal">262</span>
+<span class="normal">263</span>
+<span class="normal">264</span>
+<span class="normal">265</span>
+<span class="normal">266</span>
+<span class="normal">267</span>
+<span class="normal">268</span>
+<span class="normal">269</span>
+<span class="normal">270</span>
+<span class="normal">271</span>
+<span class="normal">272</span>
+<span class="normal">273</span>
+<span class="normal">274</span>
+<span class="normal">275</span>
+<span class="normal">276</span>
+<span class="normal">277</span>
+<span class="normal">278</span>
+<span class="normal">279</span>
+<span class="normal">280</span>
+<span class="normal">281</span>
+<span class="normal">282</span>
+<span class="normal">283</span>
+<span class="normal">284</span>
+<span class="normal">285</span>
+<span class="normal">286</span>
+<span class="normal">287</span>
+<span class="normal">288</span>
+<span class="normal">289</span>
+<span class="normal">290</span>
+<span class="normal">291</span>
+<span class="normal">292</span>
+<span class="normal">293</span>
+<span class="normal">294</span>
+<span class="normal">295</span>
+<span class="normal">296</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 <a id="L2" name="L2"></a>
 <a id="L3" name="L3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <a id="L4" name="L4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrderedDict</span>
@@ -558,9 +599,50 @@
 <a id="L250" name="L250"></a>            <span class="n">out</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">prefix</span><span class="si">}{</span><span class="n">key</span><span class="si">}</span><span class="s2">_max&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
 <a id="L251" name="L251"></a>        <span class="k">return</span> <span class="n">out</span>
 <a id="L252" name="L252"></a>
-<a id="L253" name="L253"></a>    <span class="nd">@property</span>
-<a id="L254" name="L254"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">empty</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<a id="L255" name="L255"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">samples</span> <span class="o">==</span> <span class="mi">0</span>
+<a id="L253" name="L253"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">merge</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="s2">&quot;RunningStats | dict | None&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L254" name="L254"></a>        <span class="k">if</span> <span class="n">other</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L255" name="L255"></a>            <span class="k">return</span>
+<a id="L256" name="L256"></a>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+<a id="L257" name="L257"></a>            <span class="n">weight</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;weight&quot;</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">)</span>
+<a id="L258" name="L258"></a>            <span class="k">if</span> <span class="n">weight</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+<a id="L259" name="L259"></a>                <span class="k">return</span>
+<a id="L260" name="L260"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">+=</span> <span class="n">weight</span>
+<a id="L261" name="L261"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">samples</span> <span class="o">+=</span> <span class="nb">int</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;samples&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+<a id="L262" name="L262"></a>            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;sum&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L263" name="L263"></a>                <span class="bp">self</span><span class="o">.</span><span class="n">_sum</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sum</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+<a id="L264" name="L264"></a>            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;sum_sq&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L265" name="L265"></a>                <span class="bp">self</span><span class="o">.</span><span class="n">_sum_sq</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sum_sq</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+<a id="L266" name="L266"></a>            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;min&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L267" name="L267"></a>                <span class="bp">self</span><span class="o">.</span><span class="n">_min</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_min</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_min</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+<a id="L268" name="L268"></a>            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;max&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L269" name="L269"></a>                <span class="bp">self</span><span class="o">.</span><span class="n">_max</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_max</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+<a id="L270" name="L270"></a>            <span class="k">return</span>
+<a id="L271" name="L271"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">other</span><span class="o">.</span><span class="n">weight</span><span class="p">:</span>
+<a id="L272" name="L272"></a>            <span class="k">return</span>
+<a id="L273" name="L273"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">+=</span> <span class="n">other</span><span class="o">.</span><span class="n">weight</span>
+<a id="L274" name="L274"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">samples</span> <span class="o">+=</span> <span class="n">other</span><span class="o">.</span><span class="n">samples</span>
+<a id="L275" name="L275"></a>        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">other</span><span class="o">.</span><span class="n">_sum</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L276" name="L276"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_sum</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sum</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="n">v</span>
+<a id="L277" name="L277"></a>        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">other</span><span class="o">.</span><span class="n">_sum_sq</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L278" name="L278"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_sum_sq</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sum_sq</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">+</span> <span class="n">v</span>
+<a id="L279" name="L279"></a>        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">other</span><span class="o">.</span><span class="n">_min</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L280" name="L280"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_min</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_min</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_min</span> <span class="k">else</span> <span class="n">v</span>
+<a id="L281" name="L281"></a>        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">other</span><span class="o">.</span><span class="n">_max</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+<a id="L282" name="L282"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_max</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_max</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max</span> <span class="k">else</span> <span class="n">v</span>
+<a id="L283" name="L283"></a>
+<a id="L284" name="L284"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">to_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<a id="L285" name="L285"></a>        <span class="k">return</span> <span class="p">{</span>
+<a id="L286" name="L286"></a>            <span class="s2">&quot;weight&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span>
+<a id="L287" name="L287"></a>            <span class="s2">&quot;samples&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="p">,</span>
+<a id="L288" name="L288"></a>            <span class="s2">&quot;sum&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_sum</span><span class="p">),</span>
+<a id="L289" name="L289"></a>            <span class="s2">&quot;sum_sq&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_sum_sq</span><span class="p">),</span>
+<a id="L290" name="L290"></a>            <span class="s2">&quot;min&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_min</span><span class="p">),</span>
+<a id="L291" name="L291"></a>            <span class="s2">&quot;max&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_max</span><span class="p">),</span>
+<a id="L292" name="L292"></a>        <span class="p">}</span>
+<a id="L293" name="L293"></a>
+<a id="L294" name="L294"></a>    <span class="nd">@property</span>
+<a id="L295" name="L295"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">empty</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<a id="L296" name="L296"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">samples</span> <span class="o">==</span> <span class="mi">0</span>
 </code></pre></div></td></tr></table></div>
 </div>  </main>
   <aside class="toc-rail" aria-label="On this page"></aside>

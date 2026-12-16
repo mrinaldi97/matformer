@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from typing import Optional, Union, List, Tuple, ClassVar, Literal, Any
-from matformer.dataclasses.matformer_config import MatformerConfig
+from matformer.dataclasses.matformer_config import MatformerConfig, RuntimeConfig
 from matformer.matformer_registry import registry
 
 
@@ -19,7 +19,7 @@ class FreezeConfig(MatformerConfig):
 
 @registry.register_dataclass("training", "default", default=True)
 @dataclass
-class TrainingConfig(MatformerConfig):
+class TrainingConfig(MatformerConfig, RuntimeConfig):
     ref_data: str = field(default="train", kw_only=True) # Default train the 'train' dataset
     _ref_fields: ClassVar[dict] = {"ref_data": "data"}
     # Everything a run writes hangs off these two names: the log folder and the wandb run off
@@ -71,17 +71,13 @@ class TrainingConfig(MatformerConfig):
     run_name: str = "default_run"
     sweep_group: Optional[str] = None
 
-    # Runtime
-    seed: int = 27
+    # Runtime (device_count, num_nodes, precision, parallel_strategy, seed inherited from RuntimeConfig)
     varlen_strategy: str = "unpadding"
     batch_size: Optional[Union[int, str]] = None   # a number, or "auto": the probe finds the largest that fits
     token_per_batch: Optional[int] = None # Automatically populated: max_seq_len * batch_size * accumulate_grad_batches
     log_speed_every_n_steps: int = 50 # Throughput is reported every n optimizer steps: 0 switches it off
     total_steps: Optional[int] = 0 # Will be automatically populated
     total_batches: Optional[int] = 0 # Will be automatically populated
-    precision: Literal['16-mixed', 'bf16-mixed', '32','16','bf16','32-true','bf16-true','16-true','64-true','transformer-engine'] = "bf16-mixed"
-    num_nodes: Optional[int] = 1
-    device_count: Optional[int] = 1
     checkpoint: Optional[str] = None
     start_from_scratch: Optional[bool] = False
     start_from_step: Optional[int] = None
@@ -89,7 +85,6 @@ class TrainingConfig(MatformerConfig):
     max_steps: Optional[int] = None
     version: Optional[int] = 1
     compile: Optional[bool] = False
-    parallel_strategy: Optional[str] = 'ddp'
     virtual_only: Optional[bool] = False #Use only the virtual model without loading weights
     # Freezing (either flat freeze/unfreeze lists or structured FreezeConfig)
     freeze: Optional[Union[List[Any], str]] = None

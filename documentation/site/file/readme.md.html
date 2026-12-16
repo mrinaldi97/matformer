@@ -52,7 +52,7 @@
     
     
     
-<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="index.html">repo</a></div><h1>readme.md</h1><p class="page-subtitle">readme.md · 57 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/readme.md" class="action-btn">View on GitHub</a></div></header><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal"> 1</span>
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="index.html">repo</a></div><h1>readme.md</h1><p class="page-subtitle">readme.md · 61 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/readme.md" class="action-btn">View on GitHub</a></div></header><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal"> 1</span>
 <span class="normal"> 2</span>
 <span class="normal"> 3</span>
 <span class="normal"> 4</span>
@@ -108,63 +108,67 @@
 <span class="normal">54</span>
 <span class="normal">55</span>
 <span class="normal">56</span>
-<span class="normal">57</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="gh"># Matformer</span>
+<span class="normal">57</span>
+<span class="normal">58</span>
+<span class="normal">59</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="gh"># Matformer</span>
 <a id="L2" name="L2"></a>
-<a id="L3" name="L3"></a>Matformer is a library designed to train, finetune and execute state-of-the-art transformer models. Its modular design allows for an easy modification or expansion of components and its structure is designed also to facilitate interpretability experiments.
-<a id="L4" name="L4"></a>To learn more about the design principles of Matformer, check the [[intro/matformer | &quot;About&quot;]] page.
-<a id="L5" name="L5"></a>
-<a id="L6" name="L6"></a><span class="gh"># How to install</span>
-<a id="L7" name="L7"></a>You can use pip:
-<a id="L8" name="L8"></a><span class="sb">```bash</span>
-<a id="L9" name="L9"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;matformer[full] @ git+https://github.com/mrinaldi97/matformer&quot;</span>
-<a id="L10" name="L10"></a><span class="sb">```</span>
-<a id="L11" name="L11"></a>Or, even better uv:
-<a id="L12" name="L12"></a><span class="sb">```bash</span>
-<a id="L13" name="L13"></a>uv<span class="w"> </span>venv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">source</span><span class="w"> </span>.venv/bin/activate
-<a id="L14" name="L14"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;matformer[full] @ git+https://github.com/mrinaldi97/matformer&quot;</span>
-<a id="L15" name="L15"></a><span class="sb">```</span>
-<a id="L16" name="L16"></a>It is always possible also to just clone the repo
-<a id="L17" name="L17"></a><span class="sb">```bash</span>
-<a id="L18" name="L18"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/mrinaldi97/matformer
-<a id="L19" name="L19"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;./matformer[full]&quot;</span>
-<a id="L20" name="L20"></a><span class="sb">```</span>
-<a id="L21" name="L21"></a>and, provided that your environment contains all the required packages, just start to use Matformer
-<a id="L22" name="L22"></a>The above commands will install the full set of dependencies. Given the amount of different features of the library, designed for diverse use cases, we also kept the dependencies grouped: you can replace <span class="sb">`full`</span> with one of the groups below, or combine them (for example <span class="sb">`pip install &quot;matformer[core,interpretability]&quot;`</span>). Installing without any group gives a working, tiny client. The library, in most cases, will fail gracefully if some package is missing, disabling that functionality.
-<a id="L23" name="L23"></a>The table below shows the different groups (present in both uv and pip configuration) that you can choose to install or not depending by your needs.
-<a id="L24" name="L24"></a>
-<a id="L25" name="L25"></a>| Group | What you get |
-<a id="L26" name="L26"></a>|---|---|
-<a id="L27" name="L27"></a>| <span class="sb">`full`</span> | Everything below. The recommended default |
-<a id="L28" name="L28"></a>| <span class="sb">`client`</span> | GUI and CLI driving a remote Matformer server; no torch required |
-<a id="L29" name="L29"></a>| <span class="sb">`core`</span> | Training, model loading, tokenizers, MDAT data pipeline |
-<a id="L30" name="L30"></a>| <span class="sb">`kernels`</span> | Fused CUDA kernels (flash-attention, Liger, TransformerEngine). Highly recommended |
-<a id="L31" name="L31"></a>| <span class="sb">`extra-kernels`</span> | Alternative sequence mixers and fast inference attention (FLA, xLSTM, FlashInfer) |
-<a id="L32" name="L32"></a>| <span class="sb">`interpretability`</span> | Plots, projections, clustering, activation stores |
-<a id="L33" name="L33"></a>| <span class="sb">`huggingface`</span> | Load, convert and publish Hugging Face (and ModelScope) models |
-<a id="L34" name="L34"></a>| <span class="sb">`prolog`</span> | Logic-based generative datasets (needs SWI-Prolog on the machine) |
-<a id="L35" name="L35"></a>| <span class="sb">`tracking`</span> | Weights &amp; Biases logging |
-<a id="L36" name="L36"></a>
-<a id="L37" name="L37"></a><span class="gu">## Flash attention</span>
-<a id="L38" name="L38"></a>To guarantee the best possible performances, it is highly suggested to install flash-attention as, if your GPU is supported, it can greatly improve speed and memory usage, for both training and inference. Because installing flash attention can be annoying or slow on some system, we didn&#39;t put it in the required packages, but as an optional group. Be sure to install it before using Matformer. When no prebuilt wheel matches your torch/CUDA/Python combination, pip compiles it from source, which can take hours: in that case, grab a matching wheel from the [<span class="nt">flash-attention releases</span>](<span class="na">https://github.com/Dao-AILab/flash-attention/releases</span>) and install it directly, or just drop the <span class="sb">`kernels`</span> group, as Matformer falls back to PyTorch SDPA. Matformer was also tested with the &quot;unofficial&quot; V100-compatible FlashAttention: it works!
-<a id="L39" name="L39"></a>
-<a id="L40" name="L40"></a><span class="gh"># Configuring Matformer</span>
-<a id="L41" name="L41"></a><span class="gu">## The matformer_assets folder</span>
-<a id="L42" name="L42"></a>As soon as you have installed matformer, you can set your [[matformer_assets | matformer_assets]] folder by editing the configuration.ini file. If not, the program will create by default the matformer_assets folder in the user&#39;s home directory. Even though many parts of the framework can work even without this folder, the matformer_assets folder is structured to allow for a good organization of all the work that will be done with Matformer, avoding the risk of scattering files all around.
-<a id="L43" name="L43"></a><span class="gu">## Other configuration</span>
-<a id="L44" name="L44"></a>See the [[configuration]] page for advanced configurations settings (such as choising the preferred implementations)
-<a id="L45" name="L45"></a><span class="gh"># Quick start</span>
-<a id="L46" name="L46"></a>[[intro/quick-start | Click here]] to start getting into the Matformer world.
-<a id="L47" name="L47"></a>Or just start the [[GUI | gui]], as it is the best way to visually understand what Matformer can do:
-<a id="L48" name="L48"></a><span class="sb">```bash</span>
-<a id="L49" name="L49"></a>./matformer_gui
-<a id="L50" name="L50"></a><span class="sb">```</span>
-<a id="L51" name="L51"></a><span class="gu">## The server</span>
-<a id="L52" name="L52"></a>By default, Matformer launches a [[tools/server | server]] process. This allow for advanced logging and control of all aspect of a training or a tasks, and it is necessary to use the GUI or for agentic interaction. If for security or debuggin reasons (ex. you are on an untrusted network) you prefer not to use the server,
-<a id="L53" name="L53"></a>launch the commands with MATFORMER_SERVER=0 variable.
-<a id="L54" name="L54"></a>If instead you plan a long session with Matformer and you want to use all its functionalities, we suggest you to launch a standalone server before using the other commands, or launch it from the [[GUI]]. You can do it simply with the command
-<a id="L55" name="L55"></a><span class="sb">```bash</span>
-<a id="L56" name="L56"></a>./launch_server
-<a id="L57" name="L57"></a><span class="sb">```</span>
+<a id="L3" name="L3"></a>Be sure to read the [<span class="nt">Documentation</span>](<span class="na">https://mrinaldi97.github.io/matformer/</span>)!
+<a id="L4" name="L4"></a>
+<a id="L5" name="L5"></a>Matformer is a library designed to train, finetune and execute state-of-the-art transformer models. Its modular design allows for an easy modification or expansion of components and its structure is designed also to facilitate interpretability experiments.
+<a id="L6" name="L6"></a>To learn more about the design principles of Matformer, check the [[intro/matformer | &quot;About&quot;]] page.
+<a id="L7" name="L7"></a>
+<a id="L8" name="L8"></a><span class="gh"># How to install</span>
+<a id="L9" name="L9"></a>You can use pip:
+<a id="L10" name="L10"></a><span class="sb">```bash</span>
+<a id="L11" name="L11"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;matformer[full] @ git+https://github.com/mrinaldi97/matformer&quot;</span>
+<a id="L12" name="L12"></a><span class="sb">```</span>
+<a id="L13" name="L13"></a>Or, even better uv:
+<a id="L14" name="L14"></a><span class="sb">```bash</span>
+<a id="L15" name="L15"></a>uv<span class="w"> </span>venv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">source</span><span class="w"> </span>.venv/bin/activate
+<a id="L16" name="L16"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;matformer[full] @ git+https://github.com/mrinaldi97/matformer&quot;</span>
+<a id="L17" name="L17"></a><span class="sb">```</span>
+<a id="L18" name="L18"></a>It is always possible also to just clone the repo
+<a id="L19" name="L19"></a><span class="sb">```bash</span>
+<a id="L20" name="L20"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/mrinaldi97/matformer
+<a id="L21" name="L21"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;./matformer[full]&quot;</span>
+<a id="L22" name="L22"></a><span class="sb">```</span>
+<a id="L23" name="L23"></a>and, provided that your environment contains all the required packages, just start to use Matformer
+<a id="L24" name="L24"></a>The above commands will install the full set of dependencies. Given the amount of different features of the library, designed for diverse use cases, we also kept the dependencies grouped: you can replace <span class="sb">`full`</span> with one of the groups below, or combine them (for example <span class="sb">`pip install &quot;matformer[core,interpretability]&quot;`</span>). Installing without any group gives a working, tiny client. The library, in most cases, will fail gracefully if some package is missing, disabling that functionality.
+<a id="L25" name="L25"></a>The table below shows the different groups (present in both uv and pip configuration) that you can choose to install or not depending by your needs.
+<a id="L26" name="L26"></a>
+<a id="L27" name="L27"></a>| Group | What you get |
+<a id="L28" name="L28"></a>|---|---|
+<a id="L29" name="L29"></a>| <span class="sb">`full`</span> | Everything below. The recommended default |
+<a id="L30" name="L30"></a>| <span class="sb">`client`</span> | GUI and CLI driving a remote Matformer server; no torch required |
+<a id="L31" name="L31"></a>| <span class="sb">`core`</span> | Training, model loading, tokenizers, MDAT data pipeline |
+<a id="L32" name="L32"></a>| <span class="sb">`kernels`</span> | Fused CUDA kernels (flash-attention, Liger, TransformerEngine). Highly recommended |
+<a id="L33" name="L33"></a>| <span class="sb">`extra-kernels`</span> | Alternative sequence mixers and fast inference attention (FLA, xLSTM, FlashInfer) |
+<a id="L34" name="L34"></a>| <span class="sb">`interpretability`</span> | Plots, projections, clustering, activation stores |
+<a id="L35" name="L35"></a>| <span class="sb">`huggingface`</span> | Load, convert and publish Hugging Face (and ModelScope) models |
+<a id="L36" name="L36"></a>| <span class="sb">`prolog`</span> | Logic-based generative datasets (needs SWI-Prolog on the machine) |
+<a id="L37" name="L37"></a>| <span class="sb">`tracking`</span> | Weights &amp; Biases logging |
+<a id="L38" name="L38"></a>
+<a id="L39" name="L39"></a><span class="gu">## Flash attention</span>
+<a id="L40" name="L40"></a>To guarantee the best possible performances, it is highly suggested to install flash-attention as, if your GPU is supported, it can greatly improve speed and memory usage, for both training and inference. Because installing flash attention can be annoying or slow on some system, we didn&#39;t put it in the required packages, but as an optional group. Be sure to install it before using Matformer. When no prebuilt wheel matches your torch/CUDA/Python combination, pip compiles it from source, which can take hours: in that case, grab a matching wheel from the [<span class="nt">flash-attention releases</span>](<span class="na">https://github.com/Dao-AILab/flash-attention/releases</span>) and install it directly, or just drop the <span class="sb">`kernels`</span> group, as Matformer falls back to PyTorch SDPA. Matformer was also tested with the &quot;unofficial&quot; V100-compatible FlashAttention: it works!
+<a id="L41" name="L41"></a>
+<a id="L42" name="L42"></a><span class="gh"># Configuring Matformer</span>
+<a id="L43" name="L43"></a><span class="gu">## The matformer_assets folder</span>
+<a id="L44" name="L44"></a>As soon as you have installed matformer, you can set your [[matformer_assets | matformer_assets]] folder by editing the configuration.ini file. If not, the program will create by default the matformer_assets folder in the user&#39;s home directory. Even though many parts of the framework can work even without this folder, the matformer_assets folder is structured to allow for a good organization of all the work that will be done with Matformer, avoding the risk of scattering files all around.
+<a id="L45" name="L45"></a><span class="gu">## Other configuration</span>
+<a id="L46" name="L46"></a>See the [[configuration]] page for advanced configurations settings (such as choising the preferred implementations)
+<a id="L47" name="L47"></a><span class="gh"># Quick start</span>
+<a id="L48" name="L48"></a>[[intro/quick-start | Click here]] to start getting into the Matformer world.
+<a id="L49" name="L49"></a>Or just start the [[GUI | gui]], as it is the best way to visually understand what Matformer can do:
+<a id="L50" name="L50"></a><span class="sb">```bash</span>
+<a id="L51" name="L51"></a>./matformer_gui
+<a id="L52" name="L52"></a><span class="sb">```</span>
+<a id="L53" name="L53"></a><span class="gu">## The server</span>
+<a id="L54" name="L54"></a>By default, Matformer launches a [[tools/server | server]] process. This allow for advanced logging and control of all aspect of a training or a tasks, and it is necessary to use the GUI or for agentic interaction. If for security or debuggin reasons (ex. you are on an untrusted network) you prefer not to use the server,
+<a id="L55" name="L55"></a>launch the commands with MATFORMER_SERVER=0 variable.
+<a id="L56" name="L56"></a>If instead you plan a long session with Matformer and you want to use all its functionalities, we suggest you to launch a standalone server before using the other commands, or launch it from the [[GUI]]. You can do it simply with the command
+<a id="L57" name="L57"></a><span class="sb">```bash</span>
+<a id="L58" name="L58"></a>./launch_server
+<a id="L59" name="L59"></a><span class="sb">```</span>
 </code></pre></div></td></tr></table></div>
 </div>  </main>
   <aside class="toc-rail" aria-label="On this page"></aside>

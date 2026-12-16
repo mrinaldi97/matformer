@@ -520,6 +520,17 @@ class MatformerConfigs(GroupConfig):
                 if strict and not hasattr(self, field_name):
                     raise ValueError(f"'{instance} {instance.name}' requires section {field_name}, but it is absent from the config. Available sections: {self.list_configs()}")
                 setattr(instance, field_name, getattr(self, field_name, None))
+        training_cfg = getattr(self, "training", None)
+        if training_cfg is not None:
+            from matformer.dataclasses.matformer_config import RuntimeConfig
+            runtime_fields = RuntimeConfig.runtime_field_names()
+            for instance in self.instances():
+                if instance is training_cfg or not isinstance(instance, RuntimeConfig):
+                    continue
+                explicit = getattr(instance, "_explicit_fields", set())
+                for fname in runtime_fields:
+                    if fname not in explicit:
+                        setattr(instance, fname, getattr(training_cfg, fname))
 
     def instantiate(self, section_name: str, object_name: str | None = None, *args, **kwargs) -> Any:
         """Build the implementation class for a section entry."""
