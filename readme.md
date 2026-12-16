@@ -2,7 +2,7 @@
 
 # Matformer
 
-Be sure to read the [Documentation](https://pages.github.com/)!
+Be sure to read the [Documentation](https://mrinaldi97.github.io/matformer/)!
 
 Matformer is a library designed to train, finetune and execute state-of-the-art transformer models. Its modular design allows for an easy modification or expansion of components and its structure is designed also to facilitate interpretability experiments.
 To learn more about the design principles of Matformer, check the [[intro/matformer | "About"]] page.

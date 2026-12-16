@@ -1,0 +1,148 @@
+# Checkpoint Manager: inspect checkpoint folders, versions, sweeps, resume logs, and run batch analyses.
+
+[page]
+id = "checkpoints"
+title = "Checkpoints"
+subtitle = "inspect versions & sweeps, resume training, export standalone models, and run step-indexed analyses"
+actions = [
+  { type = "button", text = "Run Sweep Analysis…", variant = "primary", do = [ { dialog = "sweep_run" } ] },
+  { type = "menubutton", text = "Actions", variant = "ghost", items = [
+    { label = "Load selected in Tasks", do = [ { handler = "ckpt_load" } ] },
+    { label = "Inspect embedded config…", do = [ { handler = "ckpt_inspect_config" } ] },
+    { sep = true },
+    { label = "Continue training from selected…", do = [ { dialog = "resume_train" } ] },
+    { label = "Send selected to Training page", do = [ { handler = "ckpt_open_in_training" } ] },
+    { label = "Export standalone model…", do = [ { dialog = "export_ckpt" } ] },
+    { sep = true },
+    { label = "Preview sweep points", do = [ { handler = "ckpt_sweep_preview" } ] },
+    { label = "Compare linked runs in Plots", do = [ { handler = "ckpt_open_runs" } ] },
+    { label = "Open Jobs queue", do = [ { nav = "jobs" } ] },
+    { sep = true },
+    { label = "Refresh folder", do = [ { handler = "ckpt_inspect" } ] },
+  ] },
+]
+
+# ── Folder Picker Bar ────────────────────────────────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 4]] }
+children = [
+  { type = "label", text = "Folder:" },
+  { type = "pathentry", id = "ckpt_path", title = "Choose a checkpoint folder", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] } },
+  { type = "button", text = "Open", variant = "primary", layout = { pad = [4, 0] }, do = [ { handler = "ckpt_inspect" } ] },
+  { type = "button", text = "Refresh", variant = "ghost", layout = { pad = [2, 0] }, do = [ { handler = "ckpt_inspect" } ] },
+]
+
+# ── Filter Strip ─────────────────────────────────────────────────────────────────────────
+[[view]]
+type = "row"
+layout = { stretch = "x", pad = [0, [0, 6]] }
+children = [
+  { type = "label", text = "Project:" },
+  { type = "combo", id = "ckpt_project_filter", values = ["all"], default = "all", width = 14, layout = { pad = [4, 0] }, do = [ { handler = "ckpt_apply_filters" } ] },
+  { type = "label", text = "Run:", layout = { pad = [[6, 2], 0] } },
+  { type = "combo", id = "ckpt_run_filter", values = ["all"], default = "all", width = 14, layout = { pad = [4, 0] }, do = [ { handler = "ckpt_apply_filters" } ] },
+  { type = "label", text = "Model:", layout = { pad = [[6, 2], 0] } },
+  { type = "combo", id = "ckpt_model_filter", values = ["all"], default = "all", width = 14, layout = { pad = [4, 0] }, do = [ { handler = "ckpt_apply_filters" } ] },
+  { type = "label", text = "Sweep:", layout = { pad = [[6, 2], 0] } },
+  { type = "combo", id = "ckpt_sweep_filter", values = ["all"], default = "all", width = 14, layout = { pad = [4, 0] }, do = [ { handler = "ckpt_apply_filters" } ] },
+  { type = "label", text = "Ver:", layout = { pad = [[6, 2], 0] } },
+  { type = "combo", id = "ckpt_version_filter", values = ["all"], default = "all", width = 6, layout = { pad = [4, 0] }, do = [ { handler = "ckpt_apply_filters" } ] },
+  { type = "label", text = "Every N:", layout = { pad = [[6, 2], 0] } },
+  { type = "entry", id = "ckpt_every_n", width = 6, layout = { pad = [4, 0] }, keys = "return", do = [ { handler = "ckpt_apply_filters" } ] },
+  { type = "button", text = "Filter", variant = "ghost", layout = { pad = [2, 0] }, do = [ { handler = "ckpt_apply_filters" } ] },
+  { type = "label", id = "ckpt_summary", text = "Choose a checkpoint folder above.", tone = "muted", right = true, layout = { pad = [[8, 0], 0] } },
+]
+
+# ── Main Split: Top Checkpoints Table · Bottom Overview / Resume Log / Linked Runs ──────
+[[view]]
+type = "paned"
+orient = "vertical"
+layout = { stretch = "both", grow = true }
+children = [
+  { type = "box", weight = 3, children = [
+    { type = "table", id = "ckpt_table", columns = ["project", "run_name", "model_name", "sweep", "version", "step", "size_human", "mtime", "has_plugins", "filename"], height = 11, empty = "Choose a checkpoint folder above and click Open (or right-click a folder in File Manager).", layout = { stretch = "both", grow = true }, tracks = true, on_double = [ { handler = "ckpt_inspect_config" } ], menu = [
+      { label = "Load in Tasks", do = [ { handler = "ckpt_load" } ] },
+      { label = "Inspect embedded config…", do = [ { handler = "ckpt_inspect_config" } ] },
+      { sep = true },
+      { label = "Continue training from here…", do = [ { dialog = "resume_train" } ] },
+      { label = "Send to Training page", do = [ { handler = "ckpt_open_in_training" } ] },
+      { label = "Export standalone model…", do = [ { dialog = "export_ckpt" } ] },
+      { sep = true },
+      { label = "Run sweep analysis on this folder…", do = [ { dialog = "sweep_run" } ] },
+      { sep = true },
+      { label = "Copy checkpoint path", do = [ { copy = "{row.path}" } ] },
+    ] },
+  ] },
+  { type = "tabs", id = "ckpt_tabs", weight = 2, children = [
+    { tab = "Folder Overview", type = "box", children = [
+      { type = "table", id = "ckpt_info_table", columns = ["property", "value"], height = 8, empty = "No checkpoint folder inspected yet.", layout = { stretch = "both", grow = true } },
+    ] },
+    { tab = "Resume Log", type = "box", children = [
+      { type = "table", id = "ckpt_resume_table", columns = ["timestamp", "project", "run_name", "model_name", "sweep", "version", "step", "filename", "sweep_description"], height = 8, empty = "No matformer_resume.csv entries recorded yet.", layout = { stretch = "both", grow = true }, menu = [
+        { label = "Copy filename", do = [ { copy = "{row.filename}" } ] },
+        { label = "Copy row", do = [ { copy_row = true } ] },
+      ] },
+    ] },
+    { tab = "Linked Runs", type = "box", children = [
+      { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
+        { type = "head", text = "RunDB Training & Evaluation Runs" },
+        { type = "button", text = "Compare all in Runs & Plots", variant = "primary", right = true, do = [ { handler = "ckpt_open_runs" } ] },
+      ] },
+      { type = "table", id = "ckpt_runs_table", columns = ["id", "project", "run", "sweep", "status", "steps", "started"], status_col = "status", height = 7, empty = "No RunDB runs linked to this checkpoint folder yet.", layout = { stretch = "both", grow = true }, tracks = true, on_double = [ { handler = "ckpt_inspect_run" } ], menu = [
+        { label = "Open in Run Inspector", do = [ { handler = "ckpt_inspect_run" } ] },
+        { label = "Focus in Runs & Plots", do = [ { handler = "ckpt_focus_run" } ] },
+        { label = "Focus this sweep in Runs & Plots", do = [ { handler = "ckpt_focus_run_sweep" } ] },
+        { sep = true },
+        { label = "Copy run id", do = [ { copy = "{row.id}" } ] },
+      ] },
+    ] },
+  ] },
+]
+
+# ── Declarative Dialogs ──────────────────────────────────────────────────────────────────
+[dialog.export_ckpt]
+title = "Export Standalone Model"
+accept = "Export"
+min_width = 560
+fields = [
+  { name = "output", label = "Output path (.ckpt, .safetensors, or .pt)", kind = "path", exts = [".ckpt", ".safetensors", ".pt"], doc = "Writes a clean model file without optimizer/scheduler bloat." },
+  { name = "weights_only", label = "Save raw weights tensor dict only (.pt)", kind = "bool", default = false },
+  { name = "strip_training_state", label = "Strip optimizer, scheduler, and datamodule state (.ckpt)", kind = "bool", default = true },
+]
+require = ["output"]
+do = [ { handler = "ckpt_export_submit" } ]
+
+[dialog.resume_train]
+title = "Continue Training from Checkpoint"
+accept = "Queue training"
+min_width = 580
+fields = [
+  { name = "config", label = "Training YAML config(s) (optional)", kind = "path", exts = [".yaml", ".yml"], doc = "Leave blank to rely on overrides or pick your training config." },
+  { name = "reset", label = "Reset state", kind = "choice", default = "", options = ["", "optimizer,lr_scheduler,datamodule,steps", "optimizer,lr_scheduler", "steps", "optimizer", "datamodule"] },
+  { name = "overrides", label = "Overrides (one per line; supports | sweeps)", kind = "text", doc = "e.g. training.lr=1e-4|3e-4" },
+  { name = "name", label = "Run name (optional)", kind = "text" },
+  { name = "project", label = "Project", kind = "text", default = "gui" },
+  { name = "gpus", label = "GPU IDs (optional, e.g. 0,1)", kind = "text" },
+]
+do = [ { handler = "ckpt_resume_submit" } ]
+
+[dialog.sweep_run]
+title = "Run Checkpoint Sweep (Benchmarks & Weight Drift)"
+accept = "Queue sweep job"
+min_width = 620
+fields = [
+  { name = "task_type", label = "Task", kind = "choice", default = "static_model_analysis", options = ["static_model_analysis", "evaluation", "masking", "activation_analysis", "forward", "generation"] },
+  { name = "every_n_steps", label = "Every N steps (0 = all)", kind = "int", default = 0 },
+  { name = "versions", label = "Versions (comma-separated, blank = latest)", kind = "text" },
+  { name = "last", label = "Only last K checkpoints (0 = all)", kind = "int", default = 0 },
+  { name = "sweep", label = "Training sweep subfolder (blank = current filter)", kind = "text" },
+  { name = "cfg", label = "Task / data YAML config (optional)", kind = "path", exts = [".yaml", ".yml"] },
+  { name = "input", label = "Dataset file to evaluate (optional)", kind = "path", exts = [".jsonl", ".json", ".csv", ".tsv", ".conll", ".conllu"] },
+  { name = "column", label = "Text column (if dataset file set)", kind = "text", default = "text" },
+  { name = "label", label = "Gold label column (optional)", kind = "text" },
+  { name = "overrides", label = "Overrides (optional)", kind = "text", doc = "e.g. task.static_model_analysis.families=['mlp']" },
+  { name = "project", label = "RunDB project", kind = "text", default = "checkpoint_eval" },
+  { name = "run_name", label = "Run name in Runs & Plots (optional)", kind = "text" },
+]
+do = [ { handler = "ckpt_sweep_submit" } ]

@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tests/unit/test_loading_and_plugins.py · Source · Matformer</title>
+<script>
+(function(){
+  var r=document.documentElement,t="",s="";
+  try{
+    var q=new URLSearchParams(location.search);
+    t=q.get("theme")||"";
+    s=q.get("style")||"";
+  }catch(e){}
+  if(!t||!s){
+    try{
+      if(!t)t=localStorage.getItem("matformer-theme")||"";
+      if(!s)s=localStorage.getItem("matformer-style")||"";
+    }catch(e){}
+  }
+  if(!t||!s){
+    try{
+      if(window.name&&window.name.indexOf("__mfdoc:")===0){
+        var wn=JSON.parse(window.name.slice(8))||{};
+        if(!t&&wn.theme)t=wn.theme;
+        if(!s&&wn.style)s=wn.style;
+      }
+    }catch(e){}
+  }
+  if(t==="dark")r.setAttribute("data-theme","dark");
+  if(s&&s!=="default")r.setAttribute("data-style",s);
+  r.classList.add("js");
+})();
+</script>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../../../assets/themes.css">
+<link rel="stylesheet" href="../../../assets/pygments.css">
+</head>
+<body class="file-page no-toc">
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../../index.html">matformer</a>
+    <nav class="top-nav" aria-label="Primary"><a class="nav-tab" href="../../../index.html">Docs</a><a class="nav-tab" href="../../../registry/index.html">Registry</a><a class="nav-tab" href="../../../configuration/index.html">Configuration</a><a class="nav-tab" href="../../../tools/commands.html">Commands</a><a class="nav-tab" href="../../../wizards/index.html">Wizards</a><a class="nav-tab current" href="../../index.html">Source</a></nav>
+    <div class="header-utils"><a class="util-link" href="https://github.com/mrinaldi97/matformer" target="_blank" rel="noopener">GitHub</a><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" title="Switch light / dark theme"><span class="theme-label">Dark</span></button></div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"><nav class="sidebar-nav" aria-label="Documentation"><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../index.html" title="Open Introduction index">Introduction</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../index.html">Matformer</a></li><li><a class="nav-link" href="../../../intro/matformer.html">About Matformer</a></li><li><a class="nav-link" href="../../../intro/quick-start.html">Quick start</a></li><li><a class="nav-link" href="../../../intro/agents_mcp.html">MCP &amp; Agents</a></li><li><a class="nav-link" href="../../../intro/preferences.html">Preferences</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../components/index.html" title="Open Core index">Core</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../components/wrapper.html">MatformerWrapper</a></li><li><a class="nav-link" href="../../../components/registry.html">The Matformer Registry</a></li><li><a class="nav-link" href="../../../components/configuration.html">Configuration</a></li><li><a class="nav-link" href="../../../components/transformer.html">Transformer architecture</a></li><li><a class="nav-link" href="../../../components/sockets-and-stream.html">Sockets, plugins and the stream</a></li><li><a class="nav-link" href="../../../components/plugins.html">Plugins</a></li><li><a class="nav-link" href="../../../components/parametrizations.html">Parametrizations (LoRA)</a></li><li><a class="nav-link" href="../../../components/virtual-models.html">Virtual models</a></li><li><a class="nav-link" href="../../../components/stores.html">Activation and vector stores</a></li><li><a class="nav-link" href="../../../components/matformer-module.html">MatformerModule</a></li><li><a class="nav-link" href="../../../components/tensors.html">TensorsDC</a></li><li><a class="nav-link" href="../../../components/cache.html">The cache</a></li><li><a class="nav-link" href="../../../components/maskerator.html">The Maskerator</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../training/index.html" title="Open Training index">Training</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../training/trainer.html">MatformerTrainer</a></li><li><a class="nav-link" href="../../../training/learning-signals.html">Learning signals</a></li><li><a class="nav-link" href="../../../training/checkpointing.html">CheckpointManager</a></li><li><a class="nav-link" href="../../../training/logger.html">Logging</a></li><li><a class="nav-link" href="../../../training/control.html">Live training control</a></li><li><a class="nav-link" href="../../../training/analysis.html">Model and activation analysis</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../data/index.html" title="Open Data index">Data</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../data/data-module.html">Data modules</a></li><li><a class="nav-link" href="../../../data/mdat.html">MDAT</a></li><li><a class="nav-link" href="../../../data/mdat-tutorial-text-corpus.html">MDAT Tutorial: Text Corpus, Views &amp; Distributed Resume</a></li><li><a class="nav-link" href="../../../data/mdat-tutorial-labels-multimodal.html">MDAT Tutorial: Labels, Contrastive Metadata &amp; Multimodal Tensors</a></li><li><a class="nav-link" href="../../../data/lazy-dataset.html">Lazy dataset</a></li><li><a class="nav-link" href="../../../data/generative-dataset.html">Generative dataset</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tasks/index.html" title="Open Tasks index">Tasks</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../tasks/index.html">MatformerTask</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../interpretability/index.html" title="Open Interpretability index">Interpretability</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../interpretability/interpretability.html">Interpretability</a></li><li><a class="nav-link" href="../../../interpretability/probing.html">Probing</a></li><li><a class="nav-link" href="../../../interpretability/sae.html">Sparse Autoencoders (SAE)</a></li><li><a class="nav-link" href="../../../interpretability/steering.html">Activation Steering</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../loading/index.html" title="Open Models index">Models</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../loading/pretrained-models.html">Loading pre-trained models</a></li><li><a class="nav-link" href="../../../loading/checkpoint-holder.html">CheckpointHolder and adapters</a></li><li><a class="nav-link" href="../../../loading/huggingface.html">HuggingFace integration</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tools/index.html" title="Open Tools index">Tools</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../tools/server.html">Server</a></li><li><a class="nav-link" href="../../../tools/cluster.html">Cluster</a></li><li><a class="nav-link" href="../../../tools/commands.html">Commands</a></li><li><a class="nav-link" href="../../../tools/cli-entry-points.html">CLI entry points</a></li><li><a class="nav-link" href="../../../tools/wizards.html">Wizards</a></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../tutorials/index.html" title="Open Tutorials index">Tutorials</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/training-models/index.html">Training &amp; Models</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/train-and-run.html">Build and train a model from YAML</a></li><li><a class="nav-link" href="../../../tutorials/sweeps-and-live-control.html">Sweeps and live training supervision</a></li><li><a class="nav-link" href="../../../tutorials/use-matformer-model.html">Use a Matformer model with HuggingFace</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/extending-matformer/index.html">Extending Matformer</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/registry.html">Register a custom kernel or component</a></li><li><a class="nav-link" href="../../../tutorials/write-a-plugin.html">Write a plugin</a></li><li><a class="nav-link" href="../../../tutorials/add-a-task.html">Add a task</a></li><li><a class="nav-link" href="../../../tutorials/custom-learning-signal.html">Custom learning signals and curriculum training</a></li></ul></li><li class="nav-group"><a class="nav-group-link" href="../../../tutorials/interpretability/index.html">Interpretability</a><ul class="nav-sublist"><li><a class="nav-link" href="../../../tutorials/virtual-model-and-weight-editing.html">VirtualModel training, live switching, and weight-space editing</a></li><li><a class="nav-link" href="../../../tutorials/developmental-probing-and-early-exit.html">Tracking emergent capabilities during pretraining</a></li></ul></li></ul></details><details class="nav-section"><summary class="nav-section-summary"><a class="nav-section-link" href="../../../about/index.html" title="Open About index">About</a><span class="nav-toggle" aria-hidden="true"></span></summary><ul class="nav-list"><li><a class="nav-link" href="../../../about/documentation-system.html">Documentation system</a></li></ul></details></nav></aside>
+  <main class="content" id="content">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../../../index.html">Docs</a> <span class="sep" aria-hidden="true">/</span> <a href="../../index.html">Source</a> <span class="sep" aria-hidden="true">/</span> <span class="crumb-current">tests/unit/test_loading_and_plugins.py</span></nav>
+    
+    
+    
+<a id="top"></a><header class="page-header"><div class="page-eyebrow"><a href="../../index.html">repo</a> <span class="sep">/</span> <a href="../index.html">tests</a> <span class="sep">/</span> <a href="index.html">unit</a></div><h1>test_loading_and_plugins.py</h1><p class="page-subtitle">tests/unit/test_loading_and_plugins.py · 240 lines</p><div class="page-actions"><a href="https://github.com/mrinaldi97/matformer/blob/main/tests/unit/test_loading_and_plugins.py" class="action-btn">View on GitHub</a></div></header><details class="symbol-index collapsible" open><summary>Classes and functions (14)</summary><ul><li class="depth-0"><a href="#L28"><code>_tiny_wrapper</code></a><span class="line">L28</span></li><li class="depth-0"><a href="#L57"><code>_FakeHolder</code></a><span class="line">L57</span> <span class="bases">(<a href="../../matformer/loading/checkpoint_holder.py.html#L18"><code>CheckpointHolder</code></a>)</span><div class="mro">MRO: <code>_FakeHolder</code> &rarr; <a href="../../matformer/loading/checkpoint_holder.py.html#L18"><code>CheckpointHolder</code></a></div></li><li class="depth-1"><a href="#L58"><code>_FakeHolder.__init__</code></a><span class="line">L58</span></li><li class="depth-1"><a href="#L64"><code>_FakeHolder.get_configs</code></a><span class="line">L64</span></li><li class="depth-1"><a href="#L65"><code>_FakeHolder._raw_weights</code></a><span class="line">L65</span></li><li class="depth-1"><a href="#L67"><code>_FakeHolder._apply_weight_transform</code></a><span class="line">L67</span></li><li class="depth-0"><a href="#L72"><code>_make_fake_holder</code></a><span class="line">L72</span></li><li class="depth-0"><a href="#L90"><code>test_checkpoint_holder_get_weights_wanted_and_discard</code></a><span class="line">L90</span></li><li class="depth-0"><a href="#L126"><code>test_stable_weights_mixin_buffers_and_memory_report</code></a><span class="line">L126</span></li><li class="depth-0"><a href="#L146"><code>test_plugin_save_and_load_via_holder_and_additional_weights</code></a><span class="line">L146</span></li><li class="depth-0"><a href="#L176"><code>test_wrapper_capture_context_manager_mounts_captures_and_cleans_up</code></a><span class="line">L176</span></li><li class="depth-0"><a href="#L192"><code>test_activation_store_forward_supports_padded_normal_and_unpadded</code></a><span class="line">L192</span></li><li class="depth-0"><a href="#L218"><code>test_func_local_scan_computes_per_class_welch_t</code></a><span class="line">L218</span></li><li class="depth-0"><a href="#L236"><code>test_detect_model_type_with_language_model_class</code></a><span class="line">L236</span></li></ul></details><details class="symbol-index collapsible" open data-collapse="true"><summary>Internal imports (13)</summary><ul class="imports"><li><a href="../../matformer/dataclasses/tensors_dataclasses.py.html"><code>matformer.dataclasses.tensors_dataclasses</code></a> <span class="muted">NormalTensor, PaddedTensor</span></li><li><a href="../../matformer/loading/checkpoint_holder.py.html"><code>matformer.loading.checkpoint_holder</code></a> <span class="muted">CheckpointHolder</span></li><li><a href="../../matformer/loading/huggingface_publish.py.html"><code>matformer.loading.huggingface_publish</code></a> <span class="muted">detect_model_type</span></li><li><a href="../../matformer/loading/matformer_holder.py.html"><code>matformer.loading.matformer_holder</code></a> <span class="muted">MatformerCheckpointHolder</span></li><li><a href="../../matformer/loading/utils.py.html"><code>matformer.loading.utils</code></a> <span class="muted">StableWeights, make_holder</span></li><li><a href="../../matformer/matformer_configs.py.html"><code>matformer.matformer_configs</code></a> <span class="muted">MatformerConfigs</span></li><li><a href="../../matformer/matformer_module.py.html"><code>matformer.matformer_module</code></a> <span class="muted">MatformerModule, StableWeightsMixin</span></li><li><a href="../../matformer/matformer_registry.py.html"><code>matformer.matformer_registry</code></a> <span class="muted">registry</span></li><li><a href="../../matformer/matformer_wrapper.py.html"><code>matformer.matformer_wrapper</code></a> <span class="muted">MatformerModelWrapper</span></li><li><a href="../../matformer/plugins/plugin_modules/functional_localizer.py.html"><code>matformer.plugins.plugin_modules.functional_localizer</code></a> <span class="muted">FuncLocalScan, FuncLocalScanConfig</span></li><li><a href="../../matformer/plugins/plugin_modules/save_activations.py.html"><code>matformer.plugins.plugin_modules.save_activations</code></a> <span class="muted">ActivationCache, ActivationCacheConfig, ActivationLMDBStore, ActivationLMDBStoreConfig</span></li><li><a href="../../matformer/utils/matformer_cache.py.html"><code>matformer.utils.matformer_cache</code></a> <span class="muted">CachedStuff</span></li><li><a href="../../matformer/matformer_wrapper.py.html"><code>matformer.matformer_wrapper</code></a> <span class="muted">memory_report</span></li></ul></details><div class="source-view"><div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span class="normal">  1</span>
+<span class="normal">  2</span>
+<span class="normal">  3</span>
+<span class="normal">  4</span>
+<span class="normal">  5</span>
+<span class="normal">  6</span>
+<span class="normal">  7</span>
+<span class="normal">  8</span>
+<span class="normal">  9</span>
+<span class="normal"> 10</span>
+<span class="normal"> 11</span>
+<span class="normal"> 12</span>
+<span class="normal"> 13</span>
+<span class="normal"> 14</span>
+<span class="normal"> 15</span>
+<span class="normal"> 16</span>
+<span class="normal"> 17</span>
+<span class="normal"> 18</span>
+<span class="normal"> 19</span>
+<span class="normal"> 20</span>
+<span class="normal"> 21</span>
+<span class="normal"> 22</span>
+<span class="normal"> 23</span>
+<span class="normal"> 24</span>
+<span class="normal"> 25</span>
+<span class="normal"> 26</span>
+<span class="normal"> 27</span>
+<span class="normal"> 28</span>
+<span class="normal"> 29</span>
+<span class="normal"> 30</span>
+<span class="normal"> 31</span>
+<span class="normal"> 32</span>
+<span class="normal"> 33</span>
+<span class="normal"> 34</span>
+<span class="normal"> 35</span>
+<span class="normal"> 36</span>
+<span class="normal"> 37</span>
+<span class="normal"> 38</span>
+<span class="normal"> 39</span>
+<span class="normal"> 40</span>
+<span class="normal"> 41</span>
+<span class="normal"> 42</span>
+<span class="normal"> 43</span>
+<span class="normal"> 44</span>
+<span class="normal"> 45</span>
+<span class="normal"> 46</span>
+<span class="normal"> 47</span>
+<span class="normal"> 48</span>
+<span class="normal"> 49</span>
+<span class="normal"> 50</span>
+<span class="normal"> 51</span>
+<span class="normal"> 52</span>
+<span class="normal"> 53</span>
+<span class="normal"> 54</span>
+<span class="normal"> 55</span>
+<span class="normal"> 56</span>
+<span class="normal"> 57</span>
+<span class="normal"> 58</span>
+<span class="normal"> 59</span>
+<span class="normal"> 60</span>
+<span class="normal"> 61</span>
+<span class="normal"> 62</span>
+<span class="normal"> 63</span>
+<span class="normal"> 64</span>
+<span class="normal"> 65</span>
+<span class="normal"> 66</span>
+<span class="normal"> 67</span>
+<span class="normal"> 68</span>
+<span class="normal"> 69</span>
+<span class="normal"> 70</span>
+<span class="normal"> 71</span>
+<span class="normal"> 72</span>
+<span class="normal"> 73</span>
+<span class="normal"> 74</span>
+<span class="normal"> 75</span>
+<span class="normal"> 76</span>
+<span class="normal"> 77</span>
+<span class="normal"> 78</span>
+<span class="normal"> 79</span>
+<span class="normal"> 80</span>
+<span class="normal"> 81</span>
+<span class="normal"> 82</span>
+<span class="normal"> 83</span>
+<span class="normal"> 84</span>
+<span class="normal"> 85</span>
+<span class="normal"> 86</span>
+<span class="normal"> 87</span>
+<span class="normal"> 88</span>
+<span class="normal"> 89</span>
+<span class="normal"> 90</span>
+<span class="normal"> 91</span>
+<span class="normal"> 92</span>
+<span class="normal"> 93</span>
+<span class="normal"> 94</span>
+<span class="normal"> 95</span>
+<span class="normal"> 96</span>
+<span class="normal"> 97</span>
+<span class="normal"> 98</span>
+<span class="normal"> 99</span>
+<span class="normal">100</span>
+<span class="normal">101</span>
+<span class="normal">102</span>
+<span class="normal">103</span>
+<span class="normal">104</span>
+<span class="normal">105</span>
+<span class="normal">106</span>
+<span class="normal">107</span>
+<span class="normal">108</span>
+<span class="normal">109</span>
+<span class="normal">110</span>
+<span class="normal">111</span>
+<span class="normal">112</span>
+<span class="normal">113</span>
+<span class="normal">114</span>
+<span class="normal">115</span>
+<span class="normal">116</span>
+<span class="normal">117</span>
+<span class="normal">118</span>
+<span class="normal">119</span>
+<span class="normal">120</span>
+<span class="normal">121</span>
+<span class="normal">122</span>
+<span class="normal">123</span>
+<span class="normal">124</span>
+<span class="normal">125</span>
+<span class="normal">126</span>
+<span class="normal">127</span>
+<span class="normal">128</span>
+<span class="normal">129</span>
+<span class="normal">130</span>
+<span class="normal">131</span>
+<span class="normal">132</span>
+<span class="normal">133</span>
+<span class="normal">134</span>
+<span class="normal">135</span>
+<span class="normal">136</span>
+<span class="normal">137</span>
+<span class="normal">138</span>
+<span class="normal">139</span>
+<span class="normal">140</span>
+<span class="normal">141</span>
+<span class="normal">142</span>
+<span class="normal">143</span>
+<span class="normal">144</span>
+<span class="normal">145</span>
+<span class="normal">146</span>
+<span class="normal">147</span>
+<span class="normal">148</span>
+<span class="normal">149</span>
+<span class="normal">150</span>
+<span class="normal">151</span>
+<span class="normal">152</span>
+<span class="normal">153</span>
+<span class="normal">154</span>
+<span class="normal">155</span>
+<span class="normal">156</span>
+<span class="normal">157</span>
+<span class="normal">158</span>
+<span class="normal">159</span>
+<span class="normal">160</span>
+<span class="normal">161</span>
+<span class="normal">162</span>
+<span class="normal">163</span>
+<span class="normal">164</span>
+<span class="normal">165</span>
+<span class="normal">166</span>
+<span class="normal">167</span>
+<span class="normal">168</span>
+<span class="normal">169</span>
+<span class="normal">170</span>
+<span class="normal">171</span>
+<span class="normal">172</span>
+<span class="normal">173</span>
+<span class="normal">174</span>
+<span class="normal">175</span>
+<span class="normal">176</span>
+<span class="normal">177</span>
+<span class="normal">178</span>
+<span class="normal">179</span>
+<span class="normal">180</span>
+<span class="normal">181</span>
+<span class="normal">182</span>
+<span class="normal">183</span>
+<span class="normal">184</span>
+<span class="normal">185</span>
+<span class="normal">186</span>
+<span class="normal">187</span>
+<span class="normal">188</span>
+<span class="normal">189</span>
+<span class="normal">190</span>
+<span class="normal">191</span>
+<span class="normal">192</span>
+<span class="normal">193</span>
+<span class="normal">194</span>
+<span class="normal">195</span>
+<span class="normal">196</span>
+<span class="normal">197</span>
+<span class="normal">198</span>
+<span class="normal">199</span>
+<span class="normal">200</span>
+<span class="normal">201</span>
+<span class="normal">202</span>
+<span class="normal">203</span>
+<span class="normal">204</span>
+<span class="normal">205</span>
+<span class="normal">206</span>
+<span class="normal">207</span>
+<span class="normal">208</span>
+<span class="normal">209</span>
+<span class="normal">210</span>
+<span class="normal">211</span>
+<span class="normal">212</span>
+<span class="normal">213</span>
+<span class="normal">214</span>
+<span class="normal">215</span>
+<span class="normal">216</span>
+<span class="normal">217</span>
+<span class="normal">218</span>
+<span class="normal">219</span>
+<span class="normal">220</span>
+<span class="normal">221</span>
+<span class="normal">222</span>
+<span class="normal">223</span>
+<span class="normal">224</span>
+<span class="normal">225</span>
+<span class="normal">226</span>
+<span class="normal">227</span>
+<span class="normal">228</span>
+<span class="normal">229</span>
+<span class="normal">230</span>
+<span class="normal">231</span>
+<span class="normal">232</span>
+<span class="normal">233</span>
+<span class="normal">234</span>
+<span class="normal">235</span>
+<span class="normal">236</span>
+<span class="normal">237</span>
+<span class="normal">238</span>
+<span class="normal">239</span>
+<span class="normal">240</span></pre></div></td><td class="code"><div><pre><span></span><code><a id="L1" name="L1"></a><span class="sd">&quot;&quot;&quot;CPU unit tests for weight filtering, StableWeightsMixin, FreezeConfig, plugin mount/save/load, wrapper.capture(), and ActivationStore.&quot;&quot;&quot;</span>
+<a id="L2" name="L2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimpleNamespace</span>
+<a id="L3" name="L3"></a>
+<a id="L4" name="L4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
+<a id="L5" name="L5"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<a id="L6" name="L6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch.nn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nn</span>
+<a id="L7" name="L7"></a>
+<a id="L8" name="L8"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/dataclasses/tensors_dataclasses.py.html"><span class="nn">matformer.dataclasses.tensors_dataclasses</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">NormalTensor</span><span class="p">,</span> <span class="n">PaddedTensor</span>
+<a id="L9" name="L9"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/loading/checkpoint_holder.py.html"><span class="nn">matformer.loading.checkpoint_holder</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointHolder</span>
+<a id="L10" name="L10"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/loading/huggingface_publish.py.html"><span class="nn">matformer.loading.huggingface_publish</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">detect_model_type</span>
+<a id="L11" name="L11"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/loading/matformer_holder.py.html"><span class="nn">matformer.loading.matformer_holder</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">MatformerCheckpointHolder</span>
+<a id="L12" name="L12"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/loading/utils.py.html"><span class="nn">matformer.loading.utils</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">StableWeights</span><span class="p">,</span> <span class="n">make_holder</span>
+<a id="L13" name="L13"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/matformer_configs.py.html"><span class="nn">matformer.matformer_configs</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">MatformerConfigs</span>
+<a id="L14" name="L14"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/matformer_module.py.html"><span class="nn">matformer.matformer_module</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">MatformerModule</span><span class="p">,</span> <span class="n">StableWeightsMixin</span>
+<a id="L15" name="L15"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/matformer_registry.py.html"><span class="nn">matformer.matformer_registry</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">registry</span>
+<a id="L16" name="L16"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/matformer_wrapper.py.html"><span class="nn">matformer.matformer_wrapper</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">MatformerModelWrapper</span>
+<a id="L17" name="L17"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/plugins/plugin_modules/functional_localizer.py.html"><span class="nn">matformer.plugins.plugin_modules.functional_localizer</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">FuncLocalScan</span><span class="p">,</span> <span class="n">FuncLocalScanConfig</span>
+<a id="L18" name="L18"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/plugins/plugin_modules/save_activations.py.html"><span class="nn">matformer.plugins.plugin_modules.save_activations</span></a><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<a id="L19" name="L19"></a>    <span class="n">ActivationCache</span><span class="p">,</span> <span class="n">ActivationCacheConfig</span><span class="p">,</span> <span class="n">ActivationLMDBStore</span><span class="p">,</span> <span class="n">ActivationLMDBStoreConfig</span><span class="p">,</span>
+<a id="L20" name="L20"></a><span class="p">)</span>
+<a id="L21" name="L21"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/utils/matformer_cache.py.html"><span class="nn">matformer.utils.matformer_cache</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">CachedStuff</span>
+<a id="L22" name="L22"></a><span class="kn">from</span><span class="w"> </span><a href="../../matformer/matformer_wrapper.py.html"><span class="nn">matformer.matformer_wrapper</span></a><span class="w"> </span><span class="kn">import</span> <span class="n">memory_report</span>
+<a id="L23" name="L23"></a>
+<a id="L24" name="L24"></a>
+<a id="L25" name="L25"></a><span class="n">HIDDEN</span> <span class="o">=</span> <span class="mi">16</span>
+<a id="L26" name="L26"></a>
+<a id="L27" name="L27"></a>
+<a id="L28" name="L28"></a><span class="k">def</span><span class="w"> </span><span class="nf">_tiny_wrapper</span><span class="p">(</span><span class="n">plugins</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<a id="L29" name="L29"></a>    <span class="n">sections</span> <span class="o">=</span> <span class="p">{</span>
+<a id="L30" name="L30"></a>        <span class="s2">&quot;model&quot;</span><span class="p">:</span> <span class="p">{</span>
+<a id="L31" name="L31"></a>            <span class="s2">&quot;hidden_size&quot;</span><span class="p">:</span> <span class="n">HIDDEN</span><span class="p">,</span>
+<a id="L32" name="L32"></a>            <span class="s2">&quot;num_hidden_layers&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+<a id="L33" name="L33"></a>            <span class="s2">&quot;vocab_size&quot;</span><span class="p">:</span> <span class="mi">32</span><span class="p">,</span>
+<a id="L34" name="L34"></a>            <span class="s2">&quot;ffn_factor&quot;</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span>
+<a id="L35" name="L35"></a>            <span class="s2">&quot;max_position_embeddings&quot;</span><span class="p">:</span> <span class="mi">32</span><span class="p">,</span>
+<a id="L36" name="L36"></a>            <span class="s2">&quot;is_causal&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+<a id="L37" name="L37"></a>            <span class="s2">&quot;default_layer&quot;</span><span class="p">:</span> <span class="p">{</span>
+<a id="L38" name="L38"></a>                <span class="s2">&quot;sequence_mixer&quot;</span><span class="p">:</span> <span class="s2">&quot;attention&quot;</span><span class="p">,</span>
+<a id="L39" name="L39"></a>                <span class="s2">&quot;sequence_mixer_config&quot;</span><span class="p">:</span> <span class="p">{</span>
+<a id="L40" name="L40"></a>                    <span class="s2">&quot;num_attention_heads&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+<a id="L41" name="L41"></a>                    <span class="s2">&quot;head_dim&quot;</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
+<a id="L42" name="L42"></a>                    <span class="s2">&quot;positional_encoding&quot;</span><span class="p">:</span> <span class="s2">&quot;rope&quot;</span><span class="p">,</span>
+<a id="L43" name="L43"></a>                <span class="p">},</span>
+<a id="L44" name="L44"></a>            <span class="p">},</span>
+<a id="L45" name="L45"></a>        <span class="p">},</span>
+<a id="L46" name="L46"></a>        <span class="s2">&quot;plugin&quot;</span><span class="p">:</span> <span class="n">plugins</span> <span class="ow">or</span> <span class="p">[],</span>
+<a id="L47" name="L47"></a>    <span class="p">}</span>
+<a id="L48" name="L48"></a>    <span class="k">if</span> <span class="n">weights</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="L49" name="L49"></a>        <span class="n">sections</span><span class="p">[</span><span class="s2">&quot;weights&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">weights</span>
+<a id="L50" name="L50"></a>    <span class="n">configs</span> <span class="o">=</span> <span class="n">MatformerConfigs</span><span class="o">.</span><span class="n">create_configs</span><span class="p">(</span><span class="n">stdin</span><span class="o">=</span><span class="n">sections</span><span class="p">)</span>
+<a id="L51" name="L51"></a>    <span class="n">configs</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">tokenizer</span> <span class="o">=</span> <span class="n">SimpleNamespace</span><span class="p">(</span><span class="n">pad_token_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>
+<a id="L52" name="L52"></a>    <span class="k">return</span> <span class="n">MatformerModelWrapper</span><span class="p">(</span><span class="n">configs</span><span class="o">=</span><span class="n">configs</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">&quot;cpu&quot;</span><span class="p">)</span>
+<a id="L53" name="L53"></a>
+<a id="L54" name="L54"></a>
+<a id="L55" name="L55"></a><span class="c1"># ── 1. get_weights filtering ────────────────────────────────────────────────────────────────────</span>
+<a id="L56" name="L56"></a>
+<a id="L57" name="L57"></a><span class="k">class</span><span class="w"> </span><span class="nc">_FakeHolder</span><span class="p">(</span><a href="../../matformer/loading/checkpoint_holder.py.html#L18"><span class="n">CheckpointHolder</span></a><span class="p">):</span>
+<a id="L58" name="L58"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">raw</span><span class="p">,</span> <span class="n">definition</span><span class="p">):</span>
+<a id="L59" name="L59"></a>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="s2">&quot;fake://nowhere&quot;</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="s2">&quot;cpu&quot;</span><span class="p">)</span>
+<a id="L60" name="L60"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">raw</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">definition</span> <span class="o">=</span> <span class="n">raw</span><span class="p">,</span> <span class="n">definition</span>
+<a id="L61" name="L61"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">num_layers</span> <span class="o">=</span> <span class="n">definition</span><span class="p">[</span><span class="s2">&quot;num_layers&quot;</span><span class="p">]</span>
+<a id="L62" name="L62"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">applied_rules</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="L63" name="L63"></a>
+<a id="L64" name="L64"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_configs</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="k">return</span> <span class="kc">None</span>
+<a id="L65" name="L65"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_raw_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rename</span><span class="p">,</span> <span class="n">rules</span><span class="p">,</span> <span class="n">aliases</span><span class="p">):</span> <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw</span>
+<a id="L66" name="L66"></a>
+<a id="L67" name="L67"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_apply_weight_transform</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">raw</span><span class="p">,</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">resolved</span><span class="p">):</span>
+<a id="L68" name="L68"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">applied_rules</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rule</span><span class="p">[</span><span class="s2">&quot;outputs&quot;</span><span class="p">])</span>
+<a id="L69" name="L69"></a>        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_apply_weight_transform</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">raw</span><span class="p">,</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
+<a id="L70" name="L70"></a>
+<a id="L71" name="L71"></a>
+<a id="L72" name="L72"></a><span class="k">def</span><span class="w"> </span><span class="nf">_make_fake_holder</span><span class="p">():</span>
+<a id="L73" name="L73"></a>    <span class="n">raw</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;embed_tokens.weight&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">6.0</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)}</span>
+<a id="L74" name="L74"></a>    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
+<a id="L75" name="L75"></a>        <span class="n">raw</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;layers.</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.q_proj&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="o">*</span> <span class="n">i</span>
+<a id="L76" name="L76"></a>        <span class="n">raw</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;layers.</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.k_proj&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">10</span><span class="p">)</span>
+<a id="L77" name="L77"></a>        <span class="n">raw</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;layers.</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.v_proj&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">20</span><span class="p">)</span>
+<a id="L78" name="L78"></a>    <span class="n">definition</span> <span class="o">=</span> <span class="p">{</span>
+<a id="L79" name="L79"></a>        <span class="s2">&quot;num_layers&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+<a id="L80" name="L80"></a>        <span class="s2">&quot;weight_mapping&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;embeddings.weight&quot;</span><span class="p">:</span> <span class="s2">&quot;embed_tokens.weight&quot;</span><span class="p">},</span>
+<a id="L81" name="L81"></a>        <span class="s2">&quot;weight_transforms&quot;</span><span class="p">:</span> <span class="p">[{</span>
+<a id="L82" name="L82"></a>            <span class="s2">&quot;sources&quot;</span><span class="p">:</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;layers.N.</span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">_proj&quot;</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="s2">&quot;qkv&quot;</span><span class="p">],</span>
+<a id="L83" name="L83"></a>            <span class="s2">&quot;outputs&quot;</span><span class="p">:</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;transformer.h.N.attn.qkv_proj.</span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="s2">&quot;qkv&quot;</span><span class="p">],</span>
+<a id="L84" name="L84"></a>            <span class="s2">&quot;op&quot;</span><span class="p">:</span> <span class="s2">&quot;rearrange&quot;</span><span class="p">,</span> <span class="s2">&quot;pattern&quot;</span><span class="p">:</span> <span class="s2">&quot;s c -&gt; s c&quot;</span><span class="p">,</span> <span class="s2">&quot;stack&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+<a id="L85" name="L85"></a>        <span class="p">}],</span>
+<a id="L86" name="L86"></a>    <span class="p">}</span>
+<a id="L87" name="L87"></a>    <span class="k">return</span> <span class="n">_FakeHolder</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">definition</span><span class="p">)</span>
+<a id="L88" name="L88"></a>
+<a id="L89" name="L89"></a>
+<a id="L90" name="L90"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_checkpoint_holder_get_weights_wanted_and_discard</span><span class="p">():</span>
+<a id="L91" name="L91"></a>    <span class="n">holder</span> <span class="o">=</span> <span class="n">_make_fake_holder</span><span class="p">()</span>
+<a id="L92" name="L92"></a>    <span class="n">weights</span> <span class="o">=</span> <span class="n">holder</span><span class="o">.</span><span class="n">get_weights</span><span class="p">()</span>
+<a id="L93" name="L93"></a>    <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">StableWeights</span><span class="p">)</span>
+<a id="L94" name="L94"></a>    <span class="n">all_keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">weights</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+<a id="L95" name="L95"></a>    <span class="k">assert</span> <span class="n">all_keys</span> <span class="o">==</span> <span class="p">{</span><span class="s2">&quot;embeddings.weight&quot;</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;transformer.h.</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.attn.qkv_proj.</span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="s2">&quot;qkv&quot;</span><span class="p">)}</span>
+<a id="L96" name="L96"></a>
+<a id="L97" name="L97"></a>    <span class="c1"># Wanted skips unused transforms &amp; re-iterates cleanly</span>
+<a id="L98" name="L98"></a>    <span class="n">holder</span> <span class="o">=</span> <span class="n">_make_fake_holder</span><span class="p">()</span>
+<a id="L99" name="L99"></a>    <span class="n">w_emb</span> <span class="o">=</span> <span class="n">holder</span><span class="o">.</span><span class="n">get_weights</span><span class="p">(</span><span class="n">wanted</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;embeddings.weight&quot;</span><span class="p">])</span>
+<a id="L100" name="L100"></a>    <span class="k">assert</span> <span class="p">{</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">w_emb</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span> <span class="o">==</span> <span class="p">{</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">w_emb</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span> <span class="o">==</span> <span class="p">{</span><span class="s2">&quot;embeddings.weight&quot;</span><span class="p">}</span>
+<a id="L101" name="L101"></a>    <span class="k">assert</span> <span class="n">holder</span><span class="o">.</span><span class="n">applied_rules</span> <span class="o">==</span> <span class="p">[]</span> <span class="ow">and</span> <span class="n">holder</span><span class="o">.</span><span class="n">unresolved</span> <span class="o">==</span> <span class="p">[]</span>
+<a id="L102" name="L102"></a>
+<a id="L103" name="L103"></a>    <span class="n">holder</span> <span class="o">=</span> <span class="n">_make_fake_holder</span><span class="p">()</span>
+<a id="L104" name="L104"></a>    <span class="k">assert</span> <span class="p">{</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">holder</span><span class="o">.</span><span class="n">get_weights</span><span class="p">(</span><span class="n">wanted</span><span class="o">=</span><span class="s2">&quot;*.attn.qkv_proj.k&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span> <span class="o">==</span> <span class="p">{</span>
+<a id="L105" name="L105"></a>        <span class="sa">f</span><span class="s2">&quot;transformer.h.</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.attn.qkv_proj.k&quot;</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<a id="L106" name="L106"></a>    <span class="p">}</span>
+<a id="L107" name="L107"></a>
+<a id="L108" name="L108"></a>    <span class="n">holder</span> <span class="o">=</span> <span class="n">_make_fake_holder</span><span class="p">()</span>
+<a id="L109" name="L109"></a>    <span class="k">assert</span> <span class="p">{</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">holder</span><span class="o">.</span><span class="n">get_weights</span><span class="p">(</span><span class="n">discard</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;embeddings.weight&quot;</span><span class="p">])</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span> <span class="o">==</span> <span class="n">all_keys</span> <span class="o">-</span> <span class="p">{</span><span class="s2">&quot;embeddings.weight&quot;</span><span class="p">}</span>
+<a id="L110" name="L110"></a>
+<a id="L111" name="L111"></a>    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">):</span>
+<a id="L112" name="L112"></a>        <span class="n">holder</span><span class="o">.</span><span class="n">get_weights</span><span class="p">(</span><span class="n">wanted</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;embeddings.weight&quot;</span><span class="p">],</span> <span class="n">discard</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;x&quot;</span><span class="p">])</span>
+<a id="L113" name="L113"></a>
+<a id="L114" name="L114"></a>    <span class="c1"># Native MatformerCheckpointHolder filtering</span>
+<a id="L115" name="L115"></a>    <span class="n">native</span> <span class="o">=</span> <span class="n">MatformerCheckpointHolder</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="n">MatformerCheckpointHolder</span><span class="p">)</span>
+<a id="L116" name="L116"></a>    <span class="n">native</span><span class="o">.</span><span class="n">definition</span><span class="p">,</span> <span class="n">native</span><span class="o">.</span><span class="n">source_config</span><span class="p">,</span> <span class="n">native</span><span class="o">.</span><span class="n">num_layers</span><span class="p">,</span> <span class="n">native</span><span class="o">.</span><span class="n">unresolved</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{},</span> <span class="kc">None</span><span class="p">,</span> <span class="p">[]</span>
+<a id="L117" name="L117"></a>    <span class="n">native</span><span class="o">.</span><span class="n">state_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;a.weight&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="s2">&quot;probes.0.weight&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">)}</span>
+<a id="L118" name="L118"></a>    <span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">native</span><span class="o">.</span><span class="n">get_weights</span><span class="p">(</span><span class="n">wanted</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;probes.*&quot;</span><span class="p">])</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">==</span> <span class="p">{</span><span class="s2">&quot;probes.0.weight&quot;</span><span class="p">}</span>
+<a id="L119" name="L119"></a>    <span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">native</span><span class="o">.</span><span class="n">get_weights</span><span class="p">(</span><span class="n">discard</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;probes.*&quot;</span><span class="p">])</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">==</span> <span class="p">{</span><span class="s2">&quot;a.weight&quot;</span><span class="p">}</span>
+<a id="L120" name="L120"></a>    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">):</span>
+<a id="L121" name="L121"></a>        <span class="n">native</span><span class="o">.</span><span class="n">get_weights</span><span class="p">(</span><span class="n">wanted</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;a.weight&quot;</span><span class="p">],</span> <span class="n">discard</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;probes.0.weight&quot;</span><span class="p">])</span>
+<a id="L122" name="L122"></a>
+<a id="L123" name="L123"></a>
+<a id="L124" name="L124"></a><span class="c1"># ── 2. StableWeightsMixin, FreezeConfig &amp; Plugin save/load ──────────────────────────────────────</span>
+<a id="L125" name="L125"></a>
+<a id="L126" name="L126"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_stable_weights_mixin_buffers_and_memory_report</span><span class="p">():</span>
+<a id="L127" name="L127"></a>    <span class="k">class</span><span class="w"> </span><span class="nc">TinyMod</span><span class="p">(</span><span class="n">MatformerModule</span><span class="p">):</span>
+<a id="L128" name="L128"></a>        <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="L129" name="L129"></a>            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<a id="L130" name="L130"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">w</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<a id="L131" name="L131"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">register_buffer</span><span class="p">(</span><span class="s2">&quot;buf&quot;</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">))</span>
+<a id="L132" name="L132"></a>
+<a id="L133" name="L133"></a>    <span class="k">assert</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">MatformerModelWrapper</span><span class="p">,</span> <span class="n">StableWeightsMixin</span><span class="p">)</span>
+<a id="L134" name="L134"></a>    <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">TinyMod</span><span class="p">(),</span> <span class="n">TinyMod</span><span class="p">()</span>
+<a id="L135" name="L135"></a>    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+<a id="L136" name="L136"></a>        <span class="n">a</span><span class="o">.</span><span class="n">w</span><span class="o">.</span><span class="n">fill_</span><span class="p">(</span><span class="mf">7.0</span><span class="p">)</span>
+<a id="L137" name="L137"></a>        <span class="n">a</span><span class="o">.</span><span class="n">buf</span><span class="o">.</span><span class="n">fill_</span><span class="p">(</span><span class="mf">9.0</span><span class="p">)</span>
+<a id="L138" name="L138"></a>    <span class="n">missing</span><span class="p">,</span> <span class="n">unexpected</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">load_stable_state_dict</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">stable_state_dict</span><span class="p">())</span>
+<a id="L139" name="L139"></a>    <span class="k">assert</span> <span class="ow">not</span> <span class="n">missing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">unexpected</span>
+<a id="L140" name="L140"></a>    <span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">w</span><span class="p">,</span> <span class="n">a</span><span class="o">.</span><span class="n">w</span><span class="p">)</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">buf</span><span class="p">,</span> <span class="n">a</span><span class="o">.</span><span class="n">buf</span><span class="p">)</span>
+<a id="L141" name="L141"></a>
+<a id="L142" name="L142"></a>    <span class="n">rep</span> <span class="o">=</span> <span class="n">memory_report</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="n">tag</span><span class="o">=</span><span class="s2">&quot;tiny&quot;</span><span class="p">,</span> <span class="n">print_report</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="L143" name="L143"></a>    <span class="k">assert</span> <span class="n">rep</span><span class="p">[</span><span class="s2">&quot;total_bytes&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="p">(</span><span class="mi">16</span> <span class="o">+</span> <span class="mi">4</span><span class="p">)</span> <span class="o">*</span> <span class="mi">4</span>
+<a id="L144" name="L144"></a>
+<a id="L145" name="L145"></a>
+<a id="L146" name="L146"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_plugin_save_and_load_via_holder_and_additional_weights</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+<a id="L147" name="L147"></a>    <span class="n">source</span> <span class="o">=</span> <span class="n">_tiny_wrapper</span><span class="p">(</span><span class="n">plugins</span><span class="o">=</span><span class="p">[{</span>
+<a id="L148" name="L148"></a>        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;classification&quot;</span><span class="p">,</span> <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;probe0&quot;</span><span class="p">,</span>
+<a id="L149" name="L149"></a>        <span class="s2">&quot;targets&quot;</span><span class="p">:</span> <span class="s2">&quot;*.layers.0.layer_output&quot;</span><span class="p">,</span> <span class="s2">&quot;num_classes&quot;</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s2">&quot;as_probe&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+<a id="L150" name="L150"></a>    <span class="p">}])</span>
+<a id="L151" name="L151"></a>    <span class="n">probe</span> <span class="o">=</span> <span class="n">source</span><span class="o">.</span><span class="n">find_plugin</span><span class="p">(</span><span class="s2">&quot;*probe0*&quot;</span><span class="p">)</span>
+<a id="L152" name="L152"></a>    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+<a id="L153" name="L153"></a>        <span class="n">probe</span><span class="o">.</span><span class="n">classification_head</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">weight</span><span class="o">.</span><span class="n">fill_</span><span class="p">(</span><span class="mf">2.5</span><span class="p">)</span>
+<a id="L154" name="L154"></a>    <span class="n">file</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">&quot;probe0.pt&quot;</span>
+<a id="L155" name="L155"></a>    <span class="n">probe</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">file</span><span class="p">)</span>
+<a id="L156" name="L156"></a>
+<a id="L157" name="L157"></a>    <span class="n">holder</span> <span class="o">=</span> <span class="n">make_holder</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">file</span><span class="p">))</span>
+<a id="L158" name="L158"></a>    <span class="n">entries</span> <span class="o">=</span> <span class="n">holder</span><span class="o">.</span><span class="n">get_plugins</span><span class="p">()</span>
+<a id="L159" name="L159"></a>    <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">entries</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;classification&quot;</span> <span class="ow">and</span> <span class="n">entries</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;probe0&quot;</span>
+<a id="L160" name="L160"></a>    <span class="k">assert</span> <span class="ow">not</span> <span class="n">holder</span><span class="o">.</span><span class="n">has_model_weights</span><span class="p">()</span>
+<a id="L161" name="L161"></a>
+<a id="L162" name="L162"></a>    <span class="n">target</span> <span class="o">=</span> <span class="n">_tiny_wrapper</span><span class="p">(</span><span class="n">weights</span><span class="o">=</span><span class="p">[{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;saved_probe&quot;</span><span class="p">,</span> <span class="s2">&quot;path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">file</span><span class="p">)}])</span>
+<a id="L163" name="L163"></a>    <span class="n">report</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">load_additional_weights</span><span class="p">()</span>
+<a id="L164" name="L164"></a>    <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;plugins&quot;</span><span class="p">])</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">report</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;missing&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="nb">set</span><span class="p">()</span>
+<a id="L165" name="L165"></a>    <span class="n">mounted</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">find_plugin</span><span class="p">(</span><span class="s2">&quot;*probe0*&quot;</span><span class="p">)</span>
+<a id="L166" name="L166"></a>    <span class="k">assert</span> <span class="n">torch</span><span class="o">.</span><span class="n">equal</span><span class="p">(</span><span class="n">mounted</span><span class="o">.</span><span class="n">classification_head</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">probe</span><span class="o">.</span><span class="n">classification_head</span><span class="o">.</span><span class="n">inner</span><span class="o">.</span><span class="n">weight</span><span class="p">)</span>
+<a id="L167" name="L167"></a>
+<a id="L168" name="L168"></a>    <span class="c1"># Regular model state dict is NOT misidentified as a plugin</span>
+<a id="L169" name="L169"></a>    <span class="n">raw_pt</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">&quot;model.pt&quot;</span>
+<a id="L170" name="L170"></a>    <span class="n">torch</span><span class="o">.</span><span class="n">save</span><span class="p">({</span><span class="s2">&quot;encoder.blocks.layers.0.attn.qkv_proj.weight&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">)},</span> <span class="n">raw_pt</span><span class="p">)</span>
+<a id="L171" name="L171"></a>    <span class="k">assert</span> <span class="n">MatformerCheckpointHolder</span><span class="o">.</span><span class="n">_plugin_entry</span><span class="p">(</span><span class="n">raw_pt</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+<a id="L172" name="L172"></a>
+<a id="L173" name="L173"></a>
+<a id="L174" name="L174"></a><span class="c1"># ── 3. wrapper.capture(), ActivationStore PaddedTensor, FuncLocalScan &amp; detect_model_type ───────</span>
+<a id="L175" name="L175"></a>
+<a id="L176" name="L176"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_wrapper_capture_context_manager_mounts_captures_and_cleans_up</span><span class="p">():</span>
+<a id="L177" name="L177"></a>    <span class="n">wrapper</span> <span class="o">=</span> <span class="n">_tiny_wrapper</span><span class="p">()</span>
+<a id="L178" name="L178"></a>    <span class="n">before_plugins</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">plugins</span><span class="p">)</span>
+<a id="L179" name="L179"></a>    <span class="n">ids</span> <span class="o">=</span> <span class="n">NormalTensor</span><span class="p">(</span><span class="n">tensor</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">32</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">)))</span>
+<a id="L180" name="L180"></a>
+<a id="L181" name="L181"></a>    <span class="k">with</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">capture</span><span class="p">(</span><span class="s2">&quot;*layer_output&quot;</span><span class="p">,</span> <span class="n">move_to_cpu</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">acts</span><span class="p">:</span>
+<a id="L182" name="L182"></a>        <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">plugins</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">before_plugins</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span>
+<a id="L183" name="L183"></a>        <span class="n">wrapper</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span>
+<a id="L184" name="L184"></a>    <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">acts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span>
+<a id="L185" name="L185"></a>    <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="n">addr</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">&quot;layer_output&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">addr</span> <span class="ow">in</span> <span class="n">acts</span><span class="p">)</span>
+<a id="L186" name="L186"></a>    <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="n">val</span><span class="o">.</span><span class="n">tensor</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">HIDDEN</span><span class="p">)</span> <span class="k">for</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">acts</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+<a id="L187" name="L187"></a>    <span class="c1"># Clean unmount &amp; cache restore</span>
+<a id="L188" name="L188"></a>    <span class="k">assert</span> <span class="nb">dict</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">plugins</span><span class="p">)</span> <span class="o">==</span> <span class="n">before_plugins</span>
+<a id="L189" name="L189"></a>    <span class="k">assert</span> <span class="s2">&quot;activation_cache&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">cache</span><span class="o">.</span><span class="n">storage</span>
+<a id="L190" name="L190"></a>
+<a id="L191" name="L191"></a>
+<a id="L192" name="L192"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_activation_store_forward_supports_padded_normal_and_unpadded</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+<a id="L193" name="L193"></a>    <span class="n">cache</span> <span class="o">=</span> <span class="n">CachedStuff</span><span class="p">()</span>
+<a id="L194" name="L194"></a>    <span class="n">store</span> <span class="o">=</span> <span class="n">ActivationLMDBStore</span><span class="p">(</span>
+<a id="L195" name="L195"></a>        <span class="n">ActivationLMDBStoreConfig</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">&quot;acts.lmdb&quot;</span><span class="p">),</span> <span class="n">flush_every</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+<a id="L196" name="L196"></a>        <span class="n">model_config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="n">cache</span><span class="p">,</span>
+<a id="L197" name="L197"></a>    <span class="p">)</span>
+<a id="L198" name="L198"></a>    <span class="k">try</span><span class="p">:</span>
+<a id="L199" name="L199"></a>        <span class="n">t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+<a id="L200" name="L200"></a>        <span class="n">mask</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([[</span><span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">True</span><span class="p">],</span> <span class="p">[</span><span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">]])</span>
+<a id="L201" name="L201"></a>        <span class="n">pt</span> <span class="o">=</span> <span class="n">PaddedTensor</span><span class="p">(</span><span class="n">tensor</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="n">padding_mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span> <span class="n">attributes</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;metadata&quot;</span><span class="p">:</span> <span class="p">[{</span><span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span> <span class="p">{</span><span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}]})</span>
+<a id="L202" name="L202"></a>        <span class="n">cache</span><span class="o">.</span><span class="n">storage</span><span class="p">[</span><span class="s2">&quot;activation_cache&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;layer.0&quot;</span><span class="p">:</span> <span class="n">pt</span><span class="p">}</span>
+<a id="L203" name="L203"></a>        <span class="n">cache</span><span class="o">.</span><span class="n">storage</span><span class="p">[</span><span class="s2">&quot;metadata_cache&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span> <span class="p">{</span><span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}]</span>
+<a id="L204" name="L204"></a>
+<a id="L205" name="L205"></a>        <span class="n">store</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">pt</span><span class="p">)</span>
+<a id="L206" name="L206"></a>        <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span>
+<a id="L207" name="L207"></a>        <span class="n">fetched</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="s2">&quot;layer.0&quot;</span><span class="p">,</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+<a id="L208" name="L208"></a>        <span class="k">assert</span> <span class="n">fetched</span><span class="o">.</span><span class="n">tensor</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+<a id="L209" name="L209"></a>        <span class="k">assert</span> <span class="n">store</span><span class="o">.</span><span class="n">metadata</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span> <span class="o">==</span> <span class="p">[{</span><span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span> <span class="p">{</span><span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}]</span>
+<a id="L210" name="L210"></a>
+<a id="L211" name="L211"></a>        <span class="c1"># 0-d / 1-d tensor without batch dim is safely skipped</span>
+<a id="L212" name="L212"></a>        <span class="n">store</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mf">1.0</span><span class="p">))</span>
+<a id="L213" name="L213"></a>        <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span>
+<a id="L214" name="L214"></a>    <span class="k">finally</span><span class="p">:</span>
+<a id="L215" name="L215"></a>        <span class="n">store</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<a id="L216" name="L216"></a>
+<a id="L217" name="L217"></a>
+<a id="L218" name="L218"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_func_local_scan_computes_per_class_welch_t</span><span class="p">():</span>
+<a id="L219" name="L219"></a>    <span class="n">cache</span> <span class="o">=</span> <span class="n">CachedStuff</span><span class="p">()</span>
+<a id="L220" name="L220"></a>    <span class="n">scan</span> <span class="o">=</span> <span class="n">FuncLocalScan</span><span class="p">(</span><span class="n">FuncLocalScanConfig</span><span class="p">(</span><span class="n">trunk_regex</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;layer_0$&quot;</span><span class="p">),</span> <span class="n">model_config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="n">cache</span><span class="p">)</span>
+<a id="L221" name="L221"></a>    <span class="c1"># Dim 0 strongly separates class 1 (+10) vs class 0 (0); Dim 1 is identical across classes</span>
+<a id="L222" name="L222"></a>    <span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">([</span>
+<a id="L223" name="L223"></a>        <span class="p">[[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]],</span>
+<a id="L224" name="L224"></a>        <span class="p">[[</span><span class="mf">0.2</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]],</span>
+<a id="L225" name="L225"></a>        <span class="p">[[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">10.2</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]],</span>
+<a id="L226" name="L226"></a>        <span class="p">[[</span><span class="mf">9.8</span><span class="p">,</span> <span class="mf">1.1</span><span class="p">],</span> <span class="p">[</span><span class="mf">10.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]],</span>
+<a id="L227" name="L227"></a>    <span class="p">])</span>
+<a id="L228" name="L228"></a>    <span class="n">tdc</span> <span class="o">=</span> <span class="n">NormalTensor</span><span class="p">(</span><span class="n">tensor</span><span class="o">=</span><span class="n">x</span><span class="p">,</span> <span class="n">attributes</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;labels&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]})</span>
+<a id="L229" name="L229"></a>    <span class="n">cache</span><span class="o">.</span><span class="n">storage</span><span class="p">[</span><span class="s2">&quot;activation_cache&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;blocks.layer_0&quot;</span><span class="p">:</span> <span class="n">tdc</span><span class="p">}</span>
+<a id="L230" name="L230"></a>    <span class="n">scan</span><span class="o">.</span><span class="n">forward</span><span class="p">(</span><span class="n">tdc</span><span class="p">)</span>
+<a id="L231" name="L231"></a>    <span class="n">ranking</span> <span class="o">=</span> <span class="n">scan</span><span class="o">.</span><span class="n">t_values</span><span class="p">()</span>
+<a id="L232" name="L232"></a>    <span class="k">assert</span> <span class="n">ranking</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">ranking</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">50.0</span>
+<a id="L233" name="L233"></a>    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">ranking</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mf">1.0</span>
+<a id="L234" name="L234"></a>
+<a id="L235" name="L235"></a>
+<a id="L236" name="L236"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_detect_model_type_with_language_model_class</span><span class="p">():</span>
+<a id="L237" name="L237"></a>    <span class="n">causal</span> <span class="o">=</span> <span class="n">MatformerConfigs</span><span class="o">.</span><span class="n">create_configs</span><span class="p">(</span><span class="n">stdin</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;model&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;model_class&quot;</span><span class="p">:</span> <span class="s2">&quot;language_model&quot;</span><span class="p">,</span> <span class="s2">&quot;is_causal&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">}})</span>
+<a id="L238" name="L238"></a>    <span class="n">masked</span> <span class="o">=</span> <span class="n">MatformerConfigs</span><span class="o">.</span><span class="n">create_configs</span><span class="p">(</span><span class="n">stdin</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;model&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;model_class&quot;</span><span class="p">:</span> <span class="s2">&quot;language_model&quot;</span><span class="p">,</span> <span class="s2">&quot;is_causal&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">}})</span>
+<a id="L239" name="L239"></a>    <span class="k">assert</span> <span class="n">detect_model_type</span><span class="p">(</span><span class="n">causal</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;causal&quot;</span>
+<a id="L240" name="L240"></a>    <span class="k">assert</span> <span class="n">detect_model_type</span><span class="p">(</span><span class="n">masked</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;masked&quot;</span>
+</code></pre></div></td></tr></table></div>
+</div>  </main>
+  <aside class="toc-rail" aria-label="On this page"></aside>
+</div>
+<script defer src="../../../assets/yaml-editor.js"></script>
+<footer class="site-footer">
+  <span>Matformer documentation</span>
+  <div class="footer-right">
+    <label class="style-picker" for="style-select">
+      <span>Style</span>
+      <select id="style-select" aria-label="Preview stylesheet variation">
+        <option value="default">Default (Forest)</option>
+        <option value="manual">Classic Manual</option>
+        <option value="paper">Academic Paper</option>
+        <option value="reference">Dense Reference</option>
+        <option value="stone">Warm Stone</option>
+      </select>
+    </label>
+    <span>Built 2026-12-16 from <code>documentation/src</code></span>
+  </div>
+</footer>
+</body>
+</html>
