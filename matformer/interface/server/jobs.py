@@ -166,17 +166,8 @@ class Slots:
 
 
 def nvidia_gpus() -> list:
-    try:
-        q = subprocess.run(
-            ["nvidia-smi", "--query-gpu=index,name,memory.used,memory.total,utilization.gpu,driver_version", "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=5,
-        )
-        if q.returncode != 0:
-            return []
-        return [{"index": int(i), "name": n.strip(), "mem_used_mib": int(u), "mem_total_mib": int(t), "util": int(g), "driver": d.strip()}
-                for i, n, u, t, g, d in (ln.split(",") for ln in q.stdout.strip().splitlines())]
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return []
+    from matformer.utils.gpu import accelerator
+    return accelerator.system_gpus()
 
 
 def _fmt_ts(ts) -> str:

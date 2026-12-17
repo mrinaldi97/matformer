@@ -578,8 +578,10 @@ class MDat:
 
     @property
     def default_transform_fn(self) -> Optional[str]:
-        row = self.config_db.get_dataset_row(self.config_id) or {}
-        return row.get('default_transform_fn') or None
+        if not hasattr(self, '_cached_default_transform_fn'):
+            row = self.config_db.get_dataset_row(self.config_id) or {}
+            self._cached_default_transform_fn = row.get('default_transform_fn') or None
+        return self._cached_default_transform_fn
 
     @property
     def active_transform_fn(self) -> Optional[str]:
@@ -626,6 +628,7 @@ class MDat:
         if fn_name is not None:
             self._get_compiled_transform(fn_name)
         self.config_db.update_dataset_row(self.config_id, {'default_transform_fn': fn_name})
+        self._cached_default_transform_fn = fn_name or None
         if self.linked:
             self.container.db.update_dataset_row(self.dataset_id, {'default_transform_fn': fn_name})
         self.row = self.config_db.get_dataset_row(self.config_id) or self.row

@@ -55,7 +55,9 @@ class TrainingConfig(MatformerConfig, RuntimeConfig):
     annealing_start_step: Optional[int] = None
     annealing_lr: Optional[float] = None
     gradient_clip_val: float = 1.0
-    accumulate_grad_batches: int = 1
+    accumulate_grad_batches: Union[int, str] = 1   # positive int, or "dynamic" (requires target_tok_per_batch)
+    target_tok_per_batch: Optional[int] = None     # global target tokens per optimizer step (seq_len * batch_size * accum * world_size)
+    auto_resize_accum: bool = True                 # auto-adjust accumulate_grad_batches on resume when world/batch size changes
 
     # Checkpointing & logging
     save_every_n_steps: int = 5000
@@ -106,6 +108,28 @@ class TrainingConfig(MatformerConfig, RuntimeConfig):
     def __post_init__(self):
         if isinstance(self.freeze_config, dict):
             self.freeze_config = FreezeConfig.from_dict(self.freeze_config, strict=False)
+        if self.target_tok_per_batch is not None:
+            self.target_tok_per_batch = int(self.target_tok_per_batch)
+            if self.target_tok_per_batch <= 0:
+                raise ValueError(f"training.target_tok_per_batch must be a positive integer, got {self.target_tok_per_batch}.")
+        if isinstance(self.accumulate_grad_batches, str):
+            raw_acc = self.accumulate_grad_batches.strip().lower()
+            if raw_acc == "dynamic":
+                if not self.target_tok_per_batch:
+                    raise ValueError(
+                        "training.accumulate_grad_batches='dynamic' requires training.target_tok_per_batch "
+                        "to be set to a positive integer."
+                    )
+                self.accumulate_grad_batches = "dynamic"
+            else:
+                try:
+                    self.accumulate_grad_batches = int(raw_acc)
+                except ValueError:
+                    raise ValueError(
+                        f"training.accumulate_grad_batches must be a positive integer or 'dynamic', got {self.accumulate_grad_batches!r}."
+                    ) from None
+        if isinstance(self.accumulate_grad_batches, int) and self.accumulate_grad_batches < 1:
+            raise ValueError(f"training.accumulate_grad_batches must be >= 1, got {self.accumulate_grad_batches}.")
         if isinstance(self.logger, str):
             raw = self.logger.strip()
             if raw.startswith(("[", "(")) and raw.endswith(("]", ")")):

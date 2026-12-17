@@ -10,7 +10,11 @@ import yaml
 from safetensors import safe_open
 from safetensors.torch import load_file
 from matformer.matformer_registry import registry
-StateHolder = namedtuple('StateHolder', ['optimizer', 'lr_scheduler', 'datamodule', 'step', 'epoch'])
+StateHolder = namedtuple(
+    'StateHolder',
+    ['optimizer', 'lr_scheduler', 'datamodule', 'step', 'epoch', 'training_meta'],
+    defaults=(None,),
+)
 
 def make_holder(path, **kwargs):
     if isinstance(path, str) and path.startswith(("latest://", "ckpt://")):

@@ -29,14 +29,14 @@ def execute(spec: dict) -> None:
     if any(os.environ.get(k) not in (None, "") for k in ("LOCAL_RANK", "GLOBAL_RANK", "RANK")):
         _arm_pdeathsig(signal.SIGKILL)
     from matformer.training.matformer_trainer import MatformerTrainer
+    from matformer.utils.gpu import accelerator
 
     torch.set_float32_matmul_precision(env_variables.matmul_precision)
-    if spec.get("gpus") and not os.environ.get("CUDA_VISIBLE_DEVICES"):
-        os.environ["CUDA_VISIBLE_DEVICES"] = spec["gpus"] if isinstance(spec["gpus"], str) else \
-            ",".join(str(one) for one in spec["gpus"])
+    if spec.get("gpus"):
+        accelerator.set_visible_devices(spec["gpus"], device=spec.get("device"))
     device = spec.get("device") or detect_device()
-    if device == "cuda" and not torch.cuda.is_available():
-        raise SystemExit("device cuda, but torch sees no GPU")
+    if device != "cpu" and not accelerator.for_device(device).is_available():
+        raise SystemExit(f"device {device}, but torch sees no {device} accelerator")
     configs = build_configs(spec.get("config"), spec.get("overrides"), spec.get("options"))
     base_group = spec.get("sweep_group") or spec.get("name") or getattr(getattr(configs, "training", None), "run_name", None)
     for _index, total, point, variant in iter_sweep_variants(configs, spec.get("sweep")):
@@ -52,15 +52,13 @@ def execute(spec: dict) -> None:
             if not apply:
                 del trainer, variant
                 gc.collect()
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
+                accelerator.empty_cache(device)
                 continue
         trainer.run(save_at_end=True, save_model=spec.get("save_model", True),
                     save_plugins=spec.get("save_plugins", False))
         del trainer, variant
         gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        accelerator.empty_cache(device)
 
 
 def _load_job_spec() -> dict:

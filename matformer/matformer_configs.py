@@ -758,8 +758,8 @@ def iter_sweep_models(
                 loaded = None
                 del prev
                 gc.collect()
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
+                from matformer.utils.gpu import accelerator
+                accelerator.empty_cache()
             target_cfg = configs if point is None else configs.sweep_variant(point)
             loaded = load_model(
                 path=model,

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from typing import Any, Dict, List, Optional
 
 from .mdat_common import utc_now_iso
@@ -43,13 +44,15 @@ class DatabaseManager:
         """
         self.db_path = db_path
         self.conn: Optional[sqlite3.Connection] = None
+        self._lock = threading.RLock()
 
     def connect(self):
-        if self.conn is None:
-            self.conn = sqlite3.connect(self.db_path, isolation_level=None, detect_types=sqlite3.PARSE_DECLTYPES, check_same_thread=False)
-            self.conn.execute("PRAGMA foreign_keys = ON;")
-            self._ensure_schema_upgrades()
-        return self.conn
+        with self._lock:
+            if self.conn is None:
+                self.conn = sqlite3.connect(self.db_path, isolation_level=None, detect_types=sqlite3.PARSE_DECLTYPES, check_same_thread=False)
+                self.conn.execute("PRAGMA foreign_keys = ON;")
+                self._ensure_schema_upgrades()
+            return self.conn
 
     def _ensure_schema_upgrades(self):
         """Add the linking-era columns to pre-existing databases (idempotent)."""
@@ -402,14 +405,16 @@ class DatabaseManager:
         return dict(zip([x[0] for x in cursor.description], row))
 
     def _fetchone(self, q, params=()):
-        c = self.connect().cursor()
-        r = c.execute(q, params).fetchone()
-        return self._dict_from_row(c, r)
+        with self._lock:
+            c = self.connect().cursor()
+            r = c.execute(q, params).fetchone()
+            return self._dict_from_row(c, r)
 
     def _fetchall(self, q, params=()):
-        c = self.connect().cursor()
-        rows = c.execute(q, params).fetchall()
-        return [dict(zip([x[0] for x in c.description], r)) for r in rows]
+        with self._lock:
+            c = self.connect().cursor()
+            rows = c.execute(q, params).fetchall()
+            return [dict(zip([x[0] for x in c.description], r)) for r in rows]
 
     def _update_table(self, table, data, where_clause=None, where_params=()):
         if not data:
@@ -420,15 +425,17 @@ class DatabaseManager:
         if where_clause:
             q += f" WHERE {where_clause}"
             params.extend(where_params)
-        c = self.connect().cursor()
-        c.execute(q, tuple(params))
-        self.connect().commit()
+        with self._lock:
+            c = self.connect().cursor()
+            c.execute(q, tuple(params))
+            self.connect().commit()
 
     def _execute(self, q, params=()):
-        c = self.connect().cursor()
-        c.execute(q, params)
-        self.connect().commit()
-        return c
+        with self._lock:
+            c = self.connect().cursor()
+            c.execute(q, params)
+            self.connect().commit()
+            return c
 
     def _upsert(self, table, payload, conflict_cols):
         cols = ",".join(payload.keys())

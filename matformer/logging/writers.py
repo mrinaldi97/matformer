@@ -13,8 +13,8 @@ from matformer.matformer_registry import registry
 @registry.register("logger", "jsonl", "default")
 class JsonlLogger(LoggerBackend):
     def __init__(self, path=None, fabric=None, runtime=None, configs=None, mode="wb",
-                 summary_path=None, sharded: bool | None = None, **_):
-        super().__init__(fabric=fabric, runtime=runtime)
+                 summary_path=None, sharded: bool | None = None, run_uid=None, resume_run=False, **_):
+        super().__init__(fabric=fabric, runtime=runtime, run_uid=run_uid, resume_run=resume_run)
         self._run_dir = self._metrics_fh = self._records_fh = self._summary_fh = None
         self._summary_path = Path(summary_path) if summary_path else None
         self._mode = mode if "b" in mode else f"{mode}b"
@@ -36,20 +36,22 @@ class JsonlLogger(LoggerBackend):
     def _open_run(self, configs):
         self._run_dir = run_dir_for(configs.training)
         self._run_dir.mkdir(parents=True, exist_ok=True)
-        base = run_meta(configs)
+        base = run_meta(configs, run_uid=self._run_uid)
         meta = {
             "project": base["project"], "run": base["name"], "checkpoint_name": base["checkpoint"],
             "version": base["version"], "save_dir": base["save_dir"], "host": base["host"],
             "pid": os.getpid(), "started": base["started"],
         }
+        if base.get("run_uid"):
+            meta["run_uid"] = base["run_uid"]
         if base["sweep"] is not None:
             meta["sweep"] = base["sweep"]
         meta_path = self._run_dir / "meta.json"
-        if meta_path.exists():
+        if self._resume_run and meta_path.exists():
             meta["started"] = json.loads(meta_path.read_text("utf-8")).get("started", base["started"])
         meta_path.write_text(json.dumps(meta, indent=1, default=str), "utf-8")
         self.log_hyperparameters(configs)
-        self._metrics_fh = open(self._run_dir / "run.jsonl", "ab")
+        self._metrics_fh = open(self._run_dir / "run.jsonl", "ab" if self._resume_run else "wb")
         self._summary_path = self._summary_path or (self._run_dir / "summary.jsonl")
 
     def log(self, metrics, step):
@@ -105,6 +107,14 @@ class JsonlLogger(LoggerBackend):
         if self._run_dir is not None:
             (self._run_dir / "config.json").write_text(
                 json.dumps(flatten_configs(configs), indent=1, default=str), "utf-8")
+
+    def log_resume(self, info: dict):
+        if self._run_dir is None:
+            return
+        meta_path = self._run_dir / "meta.json"
+        meta = json.loads(meta_path.read_text("utf-8")) if meta_path.exists() else {}
+        meta.setdefault("resumes", []).append(jsonable(info))
+        meta_path.write_text(json.dumps(meta, indent=1, default=str), "utf-8")
 
     def flush(self):
         for fh in (self._metrics_fh, self._records_fh, self._summary_fh):

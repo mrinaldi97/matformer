@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY, project TEXT NOT NULL, name TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 1, checkpoint TEXT, host TEXT, save_dir TEXT,
     started TEXT, ended TEXT, elapsed REAL, status TEXT DEFAULT 'running', sweep TEXT,
+    run_uid TEXT,
     UNIQUE(project, name, version)
 );
 CREATE TABLE IF NOT EXISTS parameters (
@@ -60,6 +61,20 @@ CREATE TABLE IF NOT EXISTS annotations (
     step INTEGER, epoch INTEGER, text TEXT NOT NULL, tags TEXT, meta TEXT, created TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS annotations_run ON annotations(run_id, kind, step);
+CREATE TABLE IF NOT EXISTS run_resumes (
+    id INTEGER PRIMARY KEY,
+    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    resumed_at TEXT NOT NULL,
+    step INTEGER, epoch INTEGER,
+    host TEXT, prev_host TEXT,
+    world_size INTEGER, prev_world_size INTEGER,
+    device_count INTEGER, num_nodes INTEGER,
+    batch_size INTEGER, accumulate_grad_batches INTEGER,
+    global_tok_per_batch INTEGER, precision TEXT,
+    checkpoint TEXT, attached_existing INTEGER NOT NULL DEFAULT 1,
+    meta TEXT
+);
+CREATE INDEX IF NOT EXISTS run_resumes_run ON run_resumes(run_id, step);
 """
 CATALOG_SCHEMA = """CREATE TABLE IF NOT EXISTS runs (
     server TEXT, id TEXT, project TEXT, run TEXT, version TEXT, host TEXT,
@@ -122,6 +137,10 @@ class RunDB:
                   f"cache_size=-{env_variables.RUNDB_SQLITE_CACHE_KB}", "foreign_keys=ON"):
             self.con.execute(f"PRAGMA {p}")
         self.con.executescript(SCHEMA)
+        cols = {r[1] for r in self.con.execute("PRAGMA table_info('runs')")}
+        if "run_uid" not in cols:
+            self.con.execute("ALTER TABLE runs ADD COLUMN run_uid TEXT")
+        self.con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_uid ON runs(run_uid) WHERE run_uid IS NOT NULL")
         self.con.commit()
 
     def _query(self, base: str, filters=(), tail: str = "", args=()):
@@ -156,20 +175,141 @@ class RunDB:
         self.con.executemany(sql, rows)
         self.con.commit()
 
-    def start_run(self, meta: dict) -> int:
-        now, ver = meta.get("started") or datetime_now(), meta.get("version") or 1
+    def start_run(self, meta: dict, *, resume_uid: str | None = None, resume: bool = False) -> int:
+        now, ver = meta.get("started") or datetime_now(), int(meta.get("version") or 1)
+        uid = meta.get("run_uid") or resume_uid
         common = (meta.get("checkpoint"), meta.get("host"), meta.get("save_dir"), to_json(meta.get("sweep")))
-        if (rid := self._scalar("SELECT id FROM runs WHERE project=? AND name=? AND version=?", (meta["project"], meta["name"], ver))) is not None:
-            self.con.execute("UPDATE runs SET checkpoint=?, host=?, save_dir=?, sweep=?, status='running', ended=NULL WHERE id=?", (*common, rid))
-            self.con.commit()
-            return rid
-        cur = self.con.execute("INSERT INTO runs(project, name, version, checkpoint, host, save_dir, started, status, sweep) VALUES (?,?,?,?,?,?,?,'running',?)",
-                               (meta["project"], meta["name"], ver, *common[:3], now, common[3]))
+        if resume and uid:
+            if (rid := self._scalar("SELECT id FROM runs WHERE run_uid=?", (uid,))) is not None:
+                self.con.execute(
+                    "UPDATE runs SET checkpoint=?, host=?, save_dir=?, sweep=?, status='running', ended=NULL WHERE id=?",
+                    (*common, rid),
+                )
+                self.con.commit()
+                return rid
+        existing = self.con.execute(
+            "SELECT id, run_uid FROM runs WHERE project=? AND name=? AND version=?",
+            (meta["project"], meta["name"], ver),
+        ).fetchone()
+        if existing is not None:
+            if uid is None or resume or existing["run_uid"] in (None, uid):
+                rid = existing["id"]
+                self.con.execute(
+                    "UPDATE runs SET checkpoint=?, host=?, save_dir=?, sweep=?, status='running', ended=NULL, "
+                    "run_uid=COALESCE(run_uid, ?) WHERE id=?",
+                    (*common, uid, rid),
+                )
+                self.con.commit()
+                return rid
+            max_v = self._scalar(
+                "SELECT MAX(version) FROM runs WHERE project=? AND name=?",
+                (meta["project"], meta["name"]),
+                default=ver,
+            )
+            ver = max(ver, int(max_v or 0)) + 1
+        cur = self.con.execute(
+            "INSERT INTO runs(project, name, version, checkpoint, host, save_dir, started, status, sweep, run_uid) "
+            "VALUES (?,?,?,?,?,?,?,'running',?,?)",
+            (meta["project"], meta["name"], ver, *common[:3], now, common[3], uid),
+        )
         self.con.commit()
         return cur.lastrowid
 
     def finish_run(self, run_id: int, status: str = "finished") -> None:
         self._finish("runs", run_id, status=status)
+
+    def has_run_uid(self, uid: str | None) -> bool:
+        if not uid:
+            return False
+        return self._scalar("SELECT 1 FROM runs WHERE run_uid=?", (str(uid),)) is not None
+
+    @staticmethod
+    def find_run_uid_in_assets(uid: str | None, *, exclude_path: Path | None = None) -> Path | None:
+        if not uid:
+            return None
+        root = matformer_assets.assets_root(create=False)
+        logs_dir = (root / "logs") if root is not None else None
+        if logs_dir is None or not logs_dir.is_dir():
+            return None
+        excl = exclude_path.resolve() if exclude_path is not None else None
+        for db_file in sorted(logs_dir.glob("*.db")):
+            if excl is not None and db_file.resolve() == excl:
+                continue
+            try:
+                con = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True, timeout=1.0)
+                try:
+                    cols = {r[1] for r in con.execute("PRAGMA table_info('runs')")}
+                    if "run_uid" in cols and con.execute("SELECT 1 FROM runs WHERE run_uid=?", (str(uid),)).fetchone():
+                        return db_file
+                finally:
+                    con.close()
+            except sqlite3.Error:
+                continue
+        return None
+
+    def record_resume(self, ref, info: dict) -> dict:
+        if (rid := self._run_id(ref)) is None:
+            raise KeyError(f"run '{ref}' not found")
+        now = info.get("resumed_at") or datetime_now()
+        step = int(info["step"]) if info.get("step") is not None else None
+        epoch = int(info["epoch"]) if info.get("epoch") is not None else None
+        host = info.get("host")
+        prev_host = info.get("prev_host")
+        ws = int(info["world_size"]) if info.get("world_size") is not None else None
+        prev_ws = int(info["prev_world_size"]) if info.get("prev_world_size") is not None else None
+        dev = int(info["device_count"]) if info.get("device_count") is not None else None
+        nodes = int(info["num_nodes"]) if info.get("num_nodes") is not None else None
+        bs = int(info["batch_size"]) if info.get("batch_size") is not None else None
+        acc = int(info["accumulate_grad_batches"]) if info.get("accumulate_grad_batches") is not None else None
+        gtok = int(info["global_tok_per_batch"]) if info.get("global_tok_per_batch") is not None else None
+        prec = info.get("precision")
+        ckpt = info.get("checkpoint")
+        attached = 1 if info.get("attached_existing", True) else 0
+        extra = info.get("meta")
+        cur = self.con.execute(
+            "INSERT INTO run_resumes(run_id, resumed_at, step, epoch, host, prev_host, world_size, prev_world_size, "
+            "device_count, num_nodes, batch_size, accumulate_grad_batches, global_tok_per_batch, precision, "
+            "checkpoint, attached_existing, meta) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (rid, now, step, epoch, host, prev_host, ws, prev_ws, dev, nodes, bs, acc, gtok, prec,
+             ckpt, attached, to_json(extra) if extra is not None else None),
+        )
+        self.con.commit()
+        parts = [f"Resumed at step {step} (epoch {epoch}) on {host or 'unknown'}"]
+        if prev_host and host and prev_host != host:
+            parts.append(f"from {prev_host}")
+        if ws is not None:
+            parts.append(f"world_size={prev_ws}->{ws}" if prev_ws is not None and prev_ws != ws else f"world_size={ws}")
+        if bs is not None and acc is not None:
+            parts.append(f"bs={bs} accum={acc}")
+        if gtok is not None:
+            parts.append(f"tok/batch={gtok}")
+        self.add_annotation(
+            rid,
+            ", ".join(parts),
+            kind="resume",
+            author="trainer",
+            author_kind="program",
+            step=step,
+            epoch=epoch,
+            tags=["resume"],
+            meta={k: v for k, v in info.items() if v is not None},
+            created=now,
+        )
+        row = dict(self.con.execute("SELECT * FROM run_resumes WHERE id=?", (cur.lastrowid,)).fetchone())
+        row["meta"] = _loads(row.get("meta"))
+        row["attached_existing"] = bool(row["attached_existing"])
+        return row
+
+    def resumes(self, ref) -> list[dict]:
+        if (rid := self._run_id(ref)) is None:
+            return []
+        rows = []
+        for r in self.con.execute("SELECT * FROM run_resumes WHERE run_id=? ORDER BY id", (rid,)):
+            item = dict(r)
+            item["meta"] = _loads(item.get("meta"))
+            item["attached_existing"] = bool(item["attached_existing"])
+            rows.append(item)
+        return rows
 
     def add_parameters(self, run_id: int, values: dict) -> None:
         self._insert_many("INSERT OR REPLACE INTO parameters(run_id, key, value) VALUES (?,?,?)",
@@ -199,6 +339,8 @@ class RunDB:
         if isinstance(ref, int) or (isinstance(ref, str) and ref.isdigit()):
             return self.con.execute("SELECT * FROM runs WHERE id=?", (int(ref),)).fetchone()
         text, ver = str(ref), None
+        if (by_uid := self.con.execute("SELECT * FROM runs WHERE run_uid=?", (text,)).fetchone()) is not None:
+            return by_uid
         if "@v" in text:
             text, _, v = text.partition("@v")
             ver = int(v) if v.isdigit() else None

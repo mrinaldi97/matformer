@@ -279,6 +279,9 @@ class StreamingIterableDataset(IterableDataset):
         self.world_size = world_size
         self._skip_global = max(skip_global, self._partition_start())
         self._global_idx: int = self._skip_global
+        self._pending_indices: List[int] = []
+        self._resumed_watermark: Optional[int] = None
+        self._total_end: Optional[int] = None
         if tokenizer is None and getattr(self.data_config, "tokenizer", None) is not None:
             if getattr(self.data_config, "task", None) == "token-level":
                 with registry.scoped_constraints(["has_word_mapping"]):
@@ -443,11 +446,20 @@ class StreamingIterableDataset(IterableDataset):
         end = self._partition_end()
         if end is None:
             return None
+        self._total_end = end
         label_len = self._resolved_label_length()
         if label_len is not None:
             return label_len
         start = min(self._partition_start(), end)
         return self._count_below(end) - self._count_below(start)
+
+    def remaining_length(self) -> Optional[int]:
+        end = self._total_end if self._total_end is not None else self._partition_end()
+        if end is None:
+            return None
+        watermark = self._resumed_watermark if self._resumed_watermark is not None else self._skip_global
+        watermark = min(max(watermark, self._partition_start()), end)
+        return len(self._pending_indices) + max(0, self._count_below(end) - self._count_below(watermark))
 
     def __len__(self) -> int:
         if self._length is None:
@@ -458,10 +470,12 @@ class StreamingIterableDataset(IterableDataset):
 
     def __iter__(self) -> Iterator[Dict[str, Any]]:
         self._resolve_labels()
-        global_idx: int = self._skip_global
-        raw_iter = self._raw_iterator(start=global_idx)
+        watermark = self._resumed_watermark if self._resumed_watermark is not None else self._skip_global
+        pending_set = set(self._pending_indices)
+        start_idx = min(self._pending_indices[0], watermark) if self._pending_indices else watermark
+        global_idx: int = start_idx
+        raw_iter = self._raw_iterator(start=start_idx)
 
-        pending: Optional[Dict[str, Any]] = None
         end_idx = self._partition_end()
         if getattr(self.data_config, "tokenize", False) and self.rank == 0 and not self._tokenizing_notice_printed:
             print(f"{type(self).__name__} is tokenizing the data...", flush=True)
@@ -471,19 +485,23 @@ class StreamingIterableDataset(IterableDataset):
             if end_idx is not None and global_idx >= end_idx:
                 break
 
-            if global_idx % self.world_size == self.rank:
+            mine = (global_idx in pending_set) if global_idx < watermark else (global_idx % self.world_size == self.rank)
+            if mine:
                 item = self._process_item(raw_item)
-                if item is not None:
-                    if pending is not None:
-                        yield pending
-                    pending = item
+                if global_idx < watermark:
+                    pending_set.discard(global_idx)
+                    self._pending_indices = sorted(pending_set)
+                else:
                     self._global_idx = global_idx + 1
+                if item is not None:
+                    yield item
 
             global_idx += 1
 
-        if pending is not None:
-            pending["worker_has_finished"] = True
-            yield pending
+        self._skip_global = self._partition_start()
+        self._global_idx = self._skip_global
+        self._pending_indices = []
+        self._resumed_watermark = None
 
         if self.label_resolver.skipped_missing and not self.label_resolver.full_scan_done:
             print(f"Skipped {self.label_resolver.skipped_missing} labels for missing values in column "
@@ -497,11 +515,55 @@ class StreamingIterableDataset(IterableDataset):
         return {
             "global_idx": self._global_idx,
             "saved_world_size": self.world_size,
+            "saved_rank": self.rank,
+            "pending_indices": list(self._pending_indices),
+            "watermark": self._resumed_watermark,
         }
 
     def restore_state_dict(self, state_dict: Dict[str, Any]) -> None:
-        self._skip_global = max(state_dict["global_idx"], self._partition_start())
+        if not state_dict:
+            return
+        if "per_rank" in state_dict:
+            self.restore_distributed_state_dict(state_dict["per_rank"])
+            return
+        saved_world = int(state_dict.get("saved_world_size") or 1)
+        if saved_world != self.world_size:
+            self.restore_distributed_state_dict([state_dict])
+            return
+        p_start = self._partition_start()
+        self._skip_global = max(int(state_dict.get("global_idx", p_start)), p_start)
         self._global_idx = self._skip_global
+        self._pending_indices = sorted(int(i) for i in (state_dict.get("pending_indices") or []) if int(i) >= p_start)
+        wm = state_dict.get("watermark")
+        self._resumed_watermark = None if wm is None else max(int(wm), p_start)
+
+    def restore_distributed_state_dict(self, per_rank: List[Dict[str, Any]]) -> None:
+        if not per_rank:
+            return
+        saved_world = int(per_rank[0].get("saved_world_size") or len(per_rank))
+        if saved_world == self.world_size and len(per_rank) == self.world_size:
+            self.restore_state_dict(per_rank[self.rank])
+            return
+        p_start = self._partition_start()
+        rank_idx: Dict[int, int] = {}
+        unseen_set = set()
+        for i, st in enumerate(per_rank):
+            r = int(st.get("saved_rank", i))
+            rank_idx[r] = max(int(st.get("global_idx", p_start)), p_start)
+            for idx in (st.get("pending_indices") or []):
+                if int(idx) >= p_start:
+                    unseen_set.add(int(idx))
+        for r in range(saved_world):
+            rank_idx.setdefault(r, p_start)
+        watermark = max(rank_idx.values(), default=p_start)
+        for d in range(p_start, watermark):
+            if d >= rank_idx[d % saved_world]:
+                unseen_set.add(d)
+        all_unseen = sorted(unseen_set)
+        self._pending_indices = [d for i, d in enumerate(all_unseen) if i % self.world_size == self.rank]
+        self._resumed_watermark = watermark
+        self._skip_global = watermark
+        self._global_idx = watermark
 
     def _tokenize_and_align(self, words: List[str], labels: Optional[List[int]]) -> Tuple[List[int], List[int]]:
         encoding = self.tokenizer.encode(

@@ -483,3 +483,82 @@ def test_trainer_multiprocess_ddp_validation_uneven_shards(tmp_path):
     # 5 sequences of length 6 in padded batch_size=2: rank 0 processes (2+1) seqs -> 11+5=16 targets,
     # rank 1 processes 2 seqs -> 11 targets; reduced global total = 27 (identical to 1-device 11+11+5).
     assert sums[0]["num_tokens"] == 27.0
+
+
+def test_generative_datamodule_forbids_multigpu():
+    from matformer.data.matformer_data_module import GenerativeDataModule
+    from matformer.dataclasses.data_dataclasses import GenerativeDataModuleConfig
+
+    cfg = GenerativeDataModuleConfig(
+        engine="python",
+        program="def generate(index): return f'row {index}'",
+        num_samples=8,
+        tokenize=False,
+    )
+    rt_multi = Runtime(device="cpu", dp_rank=0, dp_world_size=2)
+    dm = GenerativeDataModule(cfg, runtime=rt_multi)
+    with pytest.raises(ValueError, match="MDAT"):
+        dm.setup()
+
+
+@pytest.mark.parametrize("w_old,w_new,steps_old", [
+    (1, 2, [3]),
+    (2, 4, [2, 3]),
+    (4, 2, [2, 1, 3, 1]),
+    (4, 1, [1, 2, 1, 2]),
+    (3, 2, [2, 1, 3]),
+])
+def test_lazy_dataset_world_size_change_lossless_resume(tmp_path, w_old, w_new, steps_old):
+    from collections import Counter
+    from matformer.data.lazy_dataset import LazyIterableDataset
+    from matformer.dataclasses.data_dataclasses import LazyDataModuleConfig
+
+    p = tmp_path / f"lazy_{w_old}_{w_new}.jsonl"
+    n_rows = 19
+    with p.open("w", encoding="utf-8") as fh:
+        for i in range(n_rows):
+            fh.write(json.dumps({"input_ids": [4 + i, 5 + i, 6 + i]}) + "\n")
+
+    cfg = LazyDataModuleConfig(
+        data_root=str(p), file_format="jsonl", tokenize=False, max_seq_len=16, precompute_len=True
+    )
+    ref = Counter(tuple(x["object"]) for x in LazyIterableDataset(cfg, rank=0, world_size=1))
+    assert len(ref) == n_rows
+
+    seen = []
+    states = []
+    for r in range(w_old):
+        ds = LazyIterableDataset(cfg, rank=r, world_size=w_old)
+        it = iter(ds)
+        for _ in range(steps_old[r]):
+            seen.append(tuple(next(it)["object"]))
+        states.append(ds.get_state_dict())
+
+    for r in range(w_new):
+        ds = LazyIterableDataset(cfg, rank=r, world_size=w_new)
+        ds.restore_state_dict({"per_rank": states})
+        for item in ds:
+            assert not item.get("worker_has_finished")
+            seen.append(tuple(item["object"]))
+
+    assert Counter(seen) == ref
+
+
+def test_collate_fn_mixed_real_and_finished_sentinels():
+    from matformer.data.matformer_data_module import MatformerDataModule
+    from matformer.dataclasses.data_dataclasses import DataConfig
+
+    dm = MatformerDataModule(DataConfig(max_seq_len=8, varlen_strategy="unpadding", task="sentence-level"))
+    mixed = dm.collate_fn([
+        {"object": [4, 5, 6], "labels": 1, "worker_has_finished": None},
+        {"object": [0], "worker_has_finished": True},
+    ])
+    assert len(mixed) == 1
+    assert not mixed.attributes.get("worker_has_finished", False)
+    assert mixed.attributes["labels"].tolist() == [1]
+
+    all_dummy = dm.collate_fn([
+        {"object": [0], "worker_has_finished": True},
+        {"object": [0], "worker_has_finished": True},
+    ])
+    assert all_dummy.attributes.get("worker_has_finished") is True

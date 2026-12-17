@@ -1,12 +1,10 @@
 import torch
 
+from matformer.utils.gpu import accelerator
+
 
 def detect_device():
-    if torch.cuda.is_available():
-        return "cuda"
-    if torch.backends.mps.is_available():
-        return "mps"
-    return "cpu"
+    return accelerator.detect_device()
 
 
 def precision_dtype(precision):

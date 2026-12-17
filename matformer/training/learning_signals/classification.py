@@ -17,6 +17,8 @@ class BaseClassificationLearningSignal(LearningSignal):
         return F.cross_entropy(predictions, targets, weight=weight)
 
     def post_loss(self, loss, predictions, targets):
+        if targets is None or (torch.is_tensor(targets) and targets.numel() == 0):
+            return
         accuracy = (predictions.argmax(-1) == targets).float().mean()
         self.log('train/accuracy', accuracy, prog_bar=True)
 

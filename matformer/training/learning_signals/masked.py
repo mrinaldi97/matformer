@@ -36,6 +36,8 @@ class MaskedLearningSignal(LearningSignal):
         return predictions_flat[mask], targets_flat[mask]
 
     def post_loss(self, loss, predictions, targets):
+        if targets.numel() == 0:
+            return
         acc = (predictions.argmax(dim=-1) == targets).float().mean()
         self.log("train/accuracy", acc, prog_bar=True, on_step=True, on_epoch=True,
                  batch_size=self.configs.training.batch_size)

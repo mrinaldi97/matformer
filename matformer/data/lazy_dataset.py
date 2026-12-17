@@ -134,7 +134,8 @@ class LazyIterableDataset(StreamingIterableDataset):
             end = self._partition_end()
             window = self._hf_load_split(streaming=False, start=start, end=end)
             offset = 0 if "[" in self.data_config.split else start
-            return self._count_below(offset + len(window)) - self._count_below(offset)
+            self._total_end = offset + len(window)
+            return self._count_below(self._total_end) - self._count_below(offset)
         if fmt == "mdat":
             from matformer.data.mdat.mdat import mdat_reader
             with mdat_reader(
@@ -158,6 +159,7 @@ class LazyIterableDataset(StreamingIterableDataset):
         end = self._partition_end()
         end = total if end is None else min(end, total)
         end = max(end, start)
+        self._total_end = end
         return self._count_below(end) - self._count_below(start)
 
     def _raw_iterator(self, start: int = 0) -> Iterator[Dict[str, Any]]:
@@ -189,7 +191,10 @@ class LazyIterableDataset(StreamingIterableDataset):
         if self.data_config.hf_config:
             kwargs["name"] = self.data_config.hf_config
         if "[" in split:
-            return load_dataset(self.data_config.data_root, split=split, streaming=streaming, **kwargs)
+            ds = load_dataset(self.data_config.data_root, split=split, streaming=streaming, **kwargs)
+            if start > 0:
+                ds = ds.skip(start) if streaming else self._hf_select(ds, start, None)
+            return ds
         if not streaming:
             return self._hf_select(load_dataset(self.data_config.data_root, split=split, **kwargs), start, end)
         try:

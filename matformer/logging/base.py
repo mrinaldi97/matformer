@@ -19,18 +19,21 @@ def run_dir_for(training_configs) -> Path:
     return CheckpointDirectoryManager.resolve_root(getattr(training_configs, "save_dir", None)) / "logs" / f"{training_configs.run_name}_v{training_configs.version}"
 
 
-def run_meta(configs) -> dict:
+def run_meta(configs, *, run_uid: str | None = None) -> dict:
     from matformer.training.ckpt_manager import CheckpointDirectoryManager
     t = configs.training
     save_root = CheckpointDirectoryManager.resolve_root(getattr(t, "save_dir", None))
     point, sg = getattr(configs, "active_sweep", None), getattr(t, "sweep_group", None)
     sweep = ({**point.asdict(), **({"group": sg} if sg else {})} if point is not None
              else ({"group": sg, "name": t.run_name} if sg else None))
-    return {
+    meta = {
         "project": t.get("project_name", "matformer"), "name": t.run_name, "version": t.version,
         "checkpoint": t.checkpoint_name, "save_dir": str(save_root.resolve()),
         "host": socket.gethostname(), "started": datetime_now(), "sweep": sweep,
     }
+    if run_uid:
+        meta["run_uid"] = run_uid
+    return meta
 
 
 def flatten_configs(configs) -> dict:
@@ -59,9 +62,11 @@ except ImportError:
 class LoggerBackend:
     is_sharded: bool = False
 
-    def __init__(self, fabric=None, runtime=None, **_):
+    def __init__(self, fabric=None, runtime=None, run_uid: str | None = None, resume_run: bool = False, **_):
         self._fabric = fabric
         self._runtime = runtime
+        self._run_uid = run_uid
+        self._resume_run = bool(resume_run)
         if runtime is not None:
             self._rank = runtime.rank
             self._world_size = runtime.world_size
@@ -88,7 +93,7 @@ class LoggerBackend:
             dist.barrier()
 
     @staticmethod
-    def build_fabric_logger(training_configs): return None
+    def build_fabric_logger(training_configs, run_uid: str | None = None, resume_run: bool = False): return None
 
     @staticmethod
     def gather_records(records: list, rank: int | None = None) -> list | None:
@@ -103,6 +108,7 @@ class LoggerBackend:
     def log_summary(self, task: str, values: dict, step=None, epoch=None, task_run=None): pass
     def log_records(self, task: str, records: list, step=None, epoch=None, task_run=None): pass
     def log_hyperparameters(self, configs): pass
+    def log_resume(self, info: dict): pass
     def flush(self): pass
     def close(self): pass
 
@@ -204,6 +210,10 @@ class MatformerLogger:
         for b in self._backends:
             b.log_hyperparameters(configs)
 
+    def log_resume(self, info: dict):
+        for b in self._backends:
+            b.log_resume(info)
+
     def scoped(self, prefix):
         return _ScopedLogger(self, prefix)
 
@@ -235,17 +245,22 @@ class _ScopedLogger:
 
 @registry.register("logger", "wandb", "default", requires=["wandb"])
 class WandbAdapter(LoggerBackend):
-    def __init__(self, fabric=None, fabric_logger=None, configs=None, **_):
-        super().__init__(fabric=fabric)
+    def __init__(self, fabric=None, fabric_logger=None, configs=None, run_uid=None, resume_run=False, **_):
+        super().__init__(fabric=fabric, run_uid=run_uid, resume_run=resume_run)
         self._l = fabric_logger
         self._zero = fabric_logger is not None and self._zero
         if configs is not None:
             self.log_hyperparameters(configs)
 
     @staticmethod
-    def build_fabric_logger(training_configs):
+    def build_fabric_logger(training_configs, run_uid: str | None = None, resume_run: bool = False):
         from wandb.integration.lightning.fabric import WandbLogger
-        return WandbLogger(project=training_configs.get("project_name", "matformer"), name=training_configs.get("run_name"))
+        kw = {"project": training_configs.get("project_name", "matformer"), "name": training_configs.get("run_name")}
+        if run_uid:
+            kw["id"] = run_uid
+            if resume_run:
+                kw["resume"] = "allow"
+        return WandbLogger(**kw)
 
     def log(self, metrics, step): self._l.log_metrics(metrics, step=step)
 
@@ -271,7 +286,7 @@ class TQDMBar:
         self._postfix = {}
 
     @staticmethod
-    def build_fabric_logger(training_configs): return None
+    def build_fabric_logger(training_configs, run_uid: str | None = None, resume_run: bool = False): return None
     def buffer(self, key, value): self._postfix[key] = value
 
     def advance(self):

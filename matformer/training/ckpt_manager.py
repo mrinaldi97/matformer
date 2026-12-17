@@ -499,7 +499,7 @@ class CheckpointDirectoryManager:
         else:
             if isinstance(blob, dict) and strip_training_state:
                 out_blob = {k: v for k, v in blob.items()
-                            if k not in ("optimizer", "scheduler", "datamodule")}
+                            if k not in ("optimizer", "scheduler", "datamodule", "training_meta")}
                 if "state_dict" in out_blob:
                     out_blob["state_dict"] = {
                         k: (v.detach().cpu() if torch.is_tensor(v) else v)

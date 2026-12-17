@@ -363,13 +363,13 @@ def execute(spec: dict) -> None:
     import torch
     from matformer.matformer_configs import iter_sweep_models
     from matformer.utils.distributed import Runtime
+    from matformer.utils.gpu import accelerator
 
     torch.set_float32_matmul_precision(env_variables.matmul_precision)
     if spec.get("attention"):
         os.environ["MATFORMER_ATTENTION_NORMAL"] = str(spec["attention"])
-    if spec.get("gpus") and not os.environ.get("CUDA_VISIBLE_DEVICES"):
-        os.environ["CUDA_VISIBLE_DEVICES"] = spec["gpus"] if isinstance(spec["gpus"], str) else \
-            ",".join(str(one) for one in spec["gpus"])
+    if spec.get("gpus"):
+        accelerator.set_visible_devices(spec["gpus"], device=spec.get("device"))
 
     device_name = spec.get("device") or "auto"
     configs = _configs(spec)

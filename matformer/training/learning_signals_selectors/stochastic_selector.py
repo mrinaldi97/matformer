@@ -24,7 +24,11 @@ class StochasticSelector(LearningSignalSelector):
     def pick(self, batch, batch_idx):
         weights = self._resolve_weights()
         self.wrapper.log('train/signal_weight_0', weights[0], prog_bar=False)
-        idx = torch.multinomial(torch.tensor(weights, dtype=torch.float), 1).item()
+        base_seed = int(self.configs.training.get('seed', 27) or 27)
+        step = int(getattr(self.wrapper, 'global_step', 0) or 0)
+        b_idx = int(batch_idx or 0)
+        gen = torch.Generator().manual_seed((base_seed * 1000003 + step * 9176 + b_idx * 31) & 0x7FFFFFFF)
+        idx = torch.multinomial(torch.tensor(weights, dtype=torch.float), 1, generator=gen).item()
         return [self.learning_signals[idx]]
 
     def _resolve_weights(self):

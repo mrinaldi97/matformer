@@ -499,7 +499,8 @@ def _child(spec: dict, entry: str, log_path: str, runtime: str, devices: str, re
     os.environ.update(MATFORMER_SERVER="0", MATFORMER_CONTROL=os.path.join(runtime, CONTROL_FILE),
                       MATFORMER_STATUS=os.path.join(runtime, STATUS_FILE))
     if devices:
-        os.environ["CUDA_VISIBLE_DEVICES"] = devices
+        from matformer.utils.gpu import accelerator
+        accelerator.set_visible_devices(devices, overwrite=True)
     os.setsid()
     arm_pdeathsig(signal.SIGKILL, parent_pid)
     if ready is not None:

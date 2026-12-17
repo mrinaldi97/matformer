@@ -11,6 +11,7 @@ import torch.distributed as dist
 
 from matformer.training.utils import detect_device, precision_dtype
 from matformer.utils import env_variables
+from matformer.utils.gpu import accelerator as _gpu_acc
 
 
 _SHARDED_STRATEGIES = frozenset({"fsdp", "model_parallel", "deepspeed", "tp", "pp"})
@@ -54,6 +55,8 @@ def build_fabric(
 
     if not accelerator or str(accelerator).lower() == "auto":
         accelerator = detect_device()
+    if int(devices or 1) > 1 or int(num_nodes or 1) > 1 or is_distributed_env():
+        _gpu_acc.configure_distributed_env(accelerator)
     strat = build_strategy(strategy, inference=inference) if isinstance(strategy, str) or strategy is None else strategy
     fabric = Fabric(
         accelerator=accelerator,
@@ -130,9 +133,9 @@ class Runtime:
             self._device = fabric.device
         elif device is not None:
             self._device = _resolve_device(device)
-        elif _dist_active() and torch.cuda.is_available():
-            local_rank = int(os.environ.get("LOCAL_RANK", dist.get_rank() % max(torch.cuda.device_count(), 1)))
-            self._device = torch.device("cuda", local_rank)
+        elif _dist_active() and _gpu_acc.is_available():
+            local_rank = int(os.environ.get("LOCAL_RANK", dist.get_rank() % max(_gpu_acc.device_count(), 1)))
+            self._device = _gpu_acc.device(local_rank)
         else:
             self._device = _resolve_device("auto")
 
@@ -260,9 +263,8 @@ class Runtime:
         if not _dist_active():
             return tensor.device
         backend = dist.get_backend(self.dp_group)
-        if backend == "nccl" and tensor.device.type != "cuda":
-            return self.device if self.device.type == "cuda" else torch.device("cuda", self.local_rank)
-        return tensor.device
+        fallback = self.device if _gpu_acc.is_accelerator_device(self.device) else _gpu_acc.device(self.local_rank)
+        return _gpu_acc.collective_device(tensor.device, fallback_device=fallback, backend=backend)
 
     def all_reduce(self, tensor: torch.Tensor, op: str = "sum", *, group=None) -> torch.Tensor:
         grp = self.dp_group if group is None else group
@@ -281,7 +283,7 @@ class Runtime:
         vals = [float(v) for v in values]
         if not vals or self.dp_world_size <= 1 or not _dist_active():
             return vals
-        t = torch.tensor(vals, dtype=torch.float64, device=self.device if self.device.type == "cuda" else "cpu")
+        t = torch.tensor(vals, dtype=torch.float64, device=self.device if _gpu_acc.is_accelerator_device(self.device) else "cpu")
         return self.all_reduce(t, op=op).cpu().tolist()
 
     def gather_object(self, obj: Any, dst: int = 0, *, group=None) -> list | None:
@@ -314,7 +316,7 @@ class Runtime:
     def any_active(self, active: bool) -> bool:
         if self.dp_world_size <= 1 or not _dist_active():
             return bool(active)
-        t = torch.tensor(1 if active else 0, dtype=torch.int32, device=self.device if self.device.type == "cuda" else "cpu")
+        t = torch.tensor(1 if active else 0, dtype=torch.int32, device=self.device if _gpu_acc.is_accelerator_device(self.device) else "cpu")
         return bool(self.all_reduce(t, op="max").item() > 0)
 
     def prepare_model(self, model: Any, *, inference: bool = True) -> Any:

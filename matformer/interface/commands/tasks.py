@@ -41,7 +41,8 @@ class ServerTaskHost:
     def book(self, device, request: dict, force: bool = False):
         from matformer.interface.server import jobs
         from matformer.interface.server.jobs import Resources
-        if getattr(device, "type", "cpu") != "cuda":
+        from matformer.utils.gpu import accelerator
+        if not accelerator.is_accelerator_device(device):
             return None
         wanted = Resources(gpus=1, devices=(getattr(device, "index", None) or 0,))
         label = request.get("model") or Path(str((request.get("cfg") or ["session"])[-1])).stem or "session"
@@ -164,7 +165,8 @@ class TaskCommands(MatformerCommands):
                                               sweep=sweep, virtual=virtual)
         if virtual:
             model = None
-        wanted = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        from matformer.utils.gpu import accelerator
+        wanted = torch.device(device or accelerator.detect_device())
         with self._lock:
             self._release()
             self._state["lease"] = (

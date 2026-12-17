@@ -240,6 +240,8 @@ RUNS_EXPORT_CHUNK_SIZE = _int("MATFORMER_RUNS_EXPORT_CHUNK_SIZE", 5000)
 RUNS_PLOT_MAX_POINTS = _int("MATFORMER_RUNS_PLOT_MAX_POINTS", 2000)
 # MATFORMER_PROBE_REPORTS_LIMIT: default max saved memory probe reports returned (default: 40)
 PROBE_REPORTS_LIMIT = _int("MATFORMER_PROBE_REPORTS_LIMIT", 40)
+# MATFORMER_MEMORY_PROBE_FILL: default fraction of device VRAM targeted by batch_size='auto' memory probe (default: 0.88)
+MEMORY_PROBE_FILL = _float("MATFORMER_MEMORY_PROBE_FILL", 0.88)
 
 # --- Runtime-evaluated env helpers (respect os.environ changes after import) ---
 def allow_weight_tying() -> bool:
@@ -300,6 +302,7 @@ def memory_report_path() -> str | None:
 # MATFORMER_JOB: job name recorded in the heartbeat
 # MATFORMER_JOB_SPEC / MATFORMER_JOB_SPEC_FILE: launched job spec payload/file
 # SLURM_PARTITION / SLURM_PROCID: Slurm helper defaults
+# MATFORMER_ACCELERATOR: override active accelerator backend (e.g. cuda, mps, xpu, cpu, or custom device type)
 # HF_HOME / CUDA_VISIBLE_DEVICES: standard cache & device selection
 
 

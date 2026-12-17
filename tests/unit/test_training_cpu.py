@@ -214,3 +214,166 @@ def test_entry_points_spec_fields_torch_free_and_launch_helpers(tmp_path, monkey
     assert cmds.call("ping") == {"ok": True}
     with pytest.raises(RuntimeError, match="boom\nTB"):
         cmds.call("fail")
+
+
+def test_dynamic_accumulate_grad_config_and_math():
+    # Validation: dynamic requires positive target_tok_per_batch
+    with pytest.raises(ValueError, match="target_tok_per_batch"):
+        TrainingConfig(accumulate_grad_batches="dynamic")
+    with pytest.raises(ValueError, match="positive integer"):
+        TrainingConfig(accumulate_grad_batches="dynamic", target_tok_per_batch=0)
+    with pytest.raises(ValueError, match="positive integer or 'dynamic'"):
+        TrainingConfig(accumulate_grad_batches="weird")
+
+    cfg = TrainingConfig(accumulate_grad_batches="dynamic", target_tok_per_batch=256)
+    assert cfg.accumulate_grad_batches == "dynamic" and cfg.target_tok_per_batch == 256 and cfg.auto_resize_accum is True
+
+    # Test closest-integer accumulation across world sizes (exact, rounding up, clamping to 1)
+    for world_size, batch_size, target, expected_k in [
+        (1, 2, 256, 8),   # 16*2*1*8 = 256 (delta 0)
+        (2, 2, 256, 4),   # 16*2*2*4 = 256 (delta 0)
+        (4, 2, 256, 2),   # 16*2*4*2 = 256 (delta 0)
+        (3, 2, 256, 3),   # 96*2=192 (diff 64) vs 96*3=288 (diff 32) -> picks 3
+        (3, 2, 220, 2),   # 96*2=192 (diff 28) vs 96*3=288 (diff 68) -> picks 2
+        (16, 2, 256, 1),  # micro=512 > 256 -> clamped to 1
+    ]:
+        trainer = object.__new__(MatformerTrainer)
+        overrides = []
+        trainer.configs = SimpleNamespace(
+            training=SimpleNamespace(batch_size=batch_size, accumulate_grad_batches=1, target_tok_per_batch=target, device_count=world_size, num_nodes=1),
+            model=SimpleNamespace(max_position_embeddings=16),
+            set_override=overrides.append,
+        )
+        trainer.datamodule = SimpleNamespace(config=SimpleNamespace(max_seq_len=16))
+        trainer.runtime = SimpleNamespace(world_size=world_size)
+        trainer.fabric = SimpleNamespace(print=lambda *a, **kw: None)
+        trainer._target_tok_per_batch = target
+        k = trainer._resolve_dynamic_accumulate()
+        assert k == expected_k
+        assert trainer.configs.training.accumulate_grad_batches == expected_k
+
+
+def test_rundb_portable_uid_resume_annotations_and_missing_warning(tmp_path, monkeypatch, capsys):
+    from matformer.logging.run_db import RunDB
+    from matformer.logging.sqlite import SQLiteLogger
+    from matformer.matformer_configs import MatformerConfigs
+
+    assets = tmp_path / "assets"
+    (assets / "logs").mkdir(parents=True)
+    monkeypatch.setenv("MATFORMER_ASSETS", str(assets))
+
+    db_path = assets / "logs" / "proj.db"
+    cfg1 = MatformerConfigs.create_configs(stdin={
+        "training": {"project_name": "proj", "run_name": "r1", "version": 1, "log_db": str(db_path)}
+    })
+    uid = "abcd1234ef567890"
+    lg1 = SQLiteLogger(configs=cfg1, run_uid=uid, resume_run=False)
+    lg1.log({"train/loss": 2.0}, step=1)
+    lg1.close()
+
+    # Same run_uid resumes into the exact same run_id, even on a different host/version/save_dir, and annotates it
+    cfg2 = MatformerConfigs.create_configs(stdin={
+        "training": {"project_name": "proj", "run_name": "r1", "version": 1, "log_db": str(db_path)}
+    })
+    lg2 = SQLiteLogger(configs=cfg2, run_uid=uid, resume_run=True)
+    lg2.log_resume({
+        "step": 1, "epoch": 0, "host": "server_b", "prev_host": "server_a",
+        "world_size": 4, "prev_world_size": 2, "batch_size": 2, "accumulate_grad_batches": 2,
+        "global_tok_per_batch": 256, "precision": "bf16-mixed", "checkpoint": "ckpt_s_1.ckpt",
+    })
+    lg2.log({"train/loss": 1.5}, step=2)
+    lg2.close()
+
+    # Fresh run (start_from_scratch -> resume_run=False, new uid) gets a distinct row and never overwrites
+    lg3 = SQLiteLogger(configs=cfg1, run_uid="newuid9999", resume_run=False)
+    lg3.log({"train/loss": 3.0}, step=1)
+    lg3.close()
+
+    with RunDB(db_path) as db:
+        runs = db.runs()
+        assert len(runs) == 2
+        row = db.resolve(uid)
+        assert row is not None and row["run_uid"] == uid
+        resumes = db.resumes(uid)
+        assert len(resumes) == 1
+        assert resumes[0]["host"] == "server_b" and resumes[0]["prev_host"] == "server_a"
+        assert resumes[0]["world_size"] == 4 and resumes[0]["prev_world_size"] == 2
+        assert resumes[0]["attached_existing"] is True
+        anns = db.annotations(uid, kind="resume")
+        assert len(anns) == 1 and "server_b" in anns[0]["text"]
+        assert len(db.metrics(uid, ["train/loss"])["train/loss"]) == 2
+
+    # Resuming onto a new server with an empty RunDB emits a warning and stamps the same run_uid
+    other_db = tmp_path / "other_server.db"
+    cfg_other = MatformerConfigs.create_configs(stdin={
+        "training": {"project_name": "proj", "run_name": "r1", "version": 1, "log_db": str(other_db)}
+    })
+    capsys.readouterr()
+    lg_other = SQLiteLogger(configs=cfg_other, run_uid="unknown_uid_000", resume_run=True)
+    lg_other.log_resume({"step": 5, "epoch": 0, "host": "server_c", "world_size": 2})
+    lg_other.close()
+    assert "WARNING: resumed run_uid 'unknown_uid_000' was not found" in capsys.readouterr().out
+    with RunDB(other_db) as db:
+        r = db.resumes("unknown_uid_000")
+        assert len(r) == 1 and r[0]["attached_existing"] is False
+
+
+def test_gpu_accelerator_abstraction_and_custom_backend(monkeypatch):
+    from matformer.matformer_registry import accelerator
+    from matformer.utils.gpu import AcceleratorBackend, AcceleratorManager, CpuBackend, CudaBackend, register_accelerator
+
+    assert isinstance(accelerator, AcceleratorManager)
+    mgr = AcceleratorManager()
+
+    # Explicit CPU selection: graceful no-ops everywhere
+    cpu = mgr.select("cpu")
+    assert isinstance(cpu, CpuBackend) and not cpu.is_accelerator and cpu.is_available()
+    assert mgr.memory_stats() == {} and mgr.memory_stats_mib() == {}
+    assert mgr.device_name() == "" and mgr.total_memory() == 0
+    mgr.empty_cache()
+    mgr.synchronize()
+    assert mgr.create_timer().start().elapsed_seconds() >= 0.0
+
+    # Custom/unknown accelerator (e.g. recompiled torch device) never crashes; fails gracefully
+    custom = mgr.select("privateuse1")
+    assert custom.device_type == "privateuse1" and custom.is_accelerator
+    assert custom.is_available() is False
+    assert custom.device_count() == 0
+    assert custom.memory_allocated() == 0 and custom.memory_stats() == {}
+    custom.empty_cache()
+    custom.synchronize()
+    custom.reset_peak_memory_stats()
+    assert custom.get_rng_state() is None
+    custom.set_rng_state(None)
+    custom.manual_seed(7)
+    assert custom.system_gpus() == []
+    assert custom.create_timer().start().elapsed_seconds() >= 0.0
+
+    # Custom registered backend with visible-devices env var
+    class _FakeAcc(AcceleratorBackend):
+        device_type = "fakegpu"
+        visible_devices_env = "FAKEGPU_VISIBLE_DEVICES"
+        distributed_backend = "gloo"
+
+        def is_available(self, *, loaded_only=False):
+            return True
+
+        def system_gpus(self):
+            return [{"index": 0, "name": "FakeGPU-0"}]
+
+    register_accelerator("fakegpu", _FakeAcc)
+    mgr.select("fakegpu")
+    assert mgr.device_type == "fakegpu" and mgr.system_gpus() == [{"index": 0, "name": "FakeGPU-0"}]
+    monkeypatch.delenv("FAKEGPU_VISIBLE_DEVICES", raising=False)
+    mgr.set_visible_devices([1, 2])
+    assert os.environ["FAKEGPU_VISIBLE_DEVICES"] == "1,2"
+    # Does not overwrite unless overwrite=True
+    mgr.set_visible_devices("3", overwrite=False)
+    assert os.environ["FAKEGPU_VISIBLE_DEVICES"] == "1,2"
+    mgr.set_visible_devices("3", overwrite=True)
+    assert os.environ["FAKEGPU_VISIBLE_DEVICES"] == "3"
+
+    # CUDA backend keeps exact nvidia-smi & env semantics
+    cuda_b = CudaBackend()
+    assert cuda_b.visible_devices_env == "CUDA_VISIBLE_DEVICES" and cuda_b.distributed_backend == "nccl"
+    assert isinstance(mgr.for_device("cpu"), CpuBackend)

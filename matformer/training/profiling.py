@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import torch
 
 from matformer.utils import env_variables
+from matformer.utils.gpu import accelerator
 from matformer.utils.key_templates import classify_component, match_key_patterns
 
 _MS_PER_SEC = 1000.0
@@ -29,7 +30,7 @@ class ComponentProfiler:
                  per_module: bool = False, logger=None, step: int | None = None):
         self.model, self.include, self.exclude = model, list(include or []), list(exclude or [])
         self.memory, self.per_module, self.logger, self.step = bool(memory), bool(per_module), logger, step
-        self.cuda = torch.cuda.is_available()
+        self.cuda = accelerator.is_available()
         self.components: dict[str, _Component] = defaultdict(_Component)
         self.started = self.total_seconds = 0.0
         self.memory_start, self.memory_end = {}, {}
@@ -45,27 +46,19 @@ class ComponentProfiler:
 
     @staticmethod
     def _cuda_mem() -> dict:
-        return {"allocated": torch.cuda.memory_allocated(), "reserved": torch.cuda.memory_reserved(), "peak": torch.cuda.max_memory_allocated()}
+        return accelerator.memory_stats()
 
     def _before(self, name):
-        event = torch.cuda.Event(enable_timing=True) if self.cuda else None
-        if event is not None:
-            event.record()
-        alloc = torch.cuda.memory_allocated() if (self.cuda and self.memory) else 0
-        res = torch.cuda.memory_reserved() if (self.cuda and self.memory) else 0
-        self._calls[name].append((time.perf_counter(), event, alloc, res))
+        timer = accelerator.create_timer().start()
+        alloc = accelerator.memory_allocated() if (self.cuda and self.memory) else 0
+        res = accelerator.memory_reserved() if (self.cuda and self.memory) else 0
+        self._calls[name].append((timer, alloc, res))
 
     def _after(self, name):
         if not (stack := self._calls.get(name)):
             return
-        start, event, alloc, res = stack.pop()
-        if event is not None:
-            after = torch.cuda.Event(enable_timing=True)
-            after.record()
-            after.synchronize()
-            seconds = max(event.elapsed_time(after) / _MS_PER_SEC, 0.0)
-        else:
-            seconds = time.perf_counter() - start
+        timer, alloc, res = stack.pop()
+        seconds = timer.elapsed_seconds()
         comp = classify_component(name, self._module_of.get(name))[1]
         targets = (self.components[comp], self.components[f"{comp}/{name}"]) if self.per_module else (self.components[comp],)
         for rec in targets:
@@ -73,10 +66,10 @@ class ComponentProfiler:
             rec.seconds += seconds
             rec.max_seconds = max(rec.max_seconds, seconds)
         if self.cuda and self.memory:
-            da = torch.cuda.memory_allocated() - alloc
+            da = accelerator.memory_allocated() - alloc
             targets[0].allocated_delta += da
             targets[0].allocated_max = max(targets[0].allocated_max, da)
-            targets[0].reserved_delta += torch.cuda.memory_reserved() - res
+            targets[0].reserved_delta += accelerator.memory_reserved() - res
 
     def start(self):
         if self._running:

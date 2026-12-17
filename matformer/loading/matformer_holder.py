@@ -283,7 +283,8 @@ class MatformerCheckpointHolder(CheckpointHolder):
         return StateHolder(optimizer=pick('optimizer', 'optimizer'),
                         lr_scheduler=pick('lr_scheduler', 'scheduler'),
                         datamodule=pick('datamodule', 'datamodule'),
-                        step=pick('steps', 'step', 0), epoch=pick('steps', 'epoch', 0))
+                        step=pick('steps', 'step', 0), epoch=pick('steps', 'epoch', 0),
+                        training_meta=pick('steps', 'training_meta'))
 
     def _configs_from_checkpoint(self, ckpt):
         from matformer.matformer_configs import MatformerConfigs

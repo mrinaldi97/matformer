@@ -5,6 +5,7 @@
 
 from matformer.utils import matformer_assets
 matformer_assets.bootstrap()
+from matformer.utils.gpu import accelerator
 from matformer.utils.matformer_registry_implementation import MatformerRegistry
 registry = MatformerRegistry()
 registry.populate_registry()

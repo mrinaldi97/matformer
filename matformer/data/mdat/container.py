@@ -1697,7 +1697,21 @@ class MDatContainer(IterableDataset):
         self._iteration_count = int(state_dict.get("_iteration_count", 0))
         rec_indices = state_dict.get("_recurrent_doc_indices")
         rec_steps = state_dict.get("_recurrent_steps") or []
-        if rec_indices:
+        self._pending_partials = [(int(d), int(s)) for d, s in (state_dict.get("_pending_partials") or [])]
+        self._pending_docs = [int(d) for d in (state_dict.get("_pending_docs") or [])]
+        if rec_indices and self.batch_size and len(rec_indices) != self.batch_size:
+            for d, s in zip(rec_indices, rec_steps):
+                if d is None:
+                    continue
+                d_int, s_int = int(d), int(s)
+                if s_int == 0:
+                    self._pending_docs.append(d_int)
+                else:
+                    self._pending_partials.append((d_int, s_int))
+            for attr in ("_recurrent_doc_indices", "_recurrent_documents", "_recurrent_steps"):
+                if hasattr(self, attr):
+                    delattr(self, attr)
+        elif rec_indices:
             self._recurrent_doc_indices = [None if x is None else int(x) for x in rec_indices]
             self._recurrent_steps = [int(x) for x in rec_steps]
         else:
@@ -1707,12 +1721,11 @@ class MDatContainer(IterableDataset):
                 del self._recurrent_documents
             if hasattr(self, "_recurrent_steps"):
                 del self._recurrent_steps
-        self._pending_partials = [(int(d), int(s)) for d, s in (state_dict.get("_pending_partials") or [])]
-        self._pending_docs = [int(d) for d in (state_dict.get("_pending_docs") or [])]
         max_it = state_dict.get("_max_iterations")
         self._max_iterations = None if max_it is None else int(max_it)
         cached_len = state_dict.get("_cached_length")
         self._cached_length = None if cached_len is None else int(cached_len)
+        self._resumed_remaining_length = None
         self._skip_reinit = True
 
     def restore_distributed_state_dict(self, per_rank: List[Dict[str, Any]]) -> None:
@@ -1785,14 +1798,22 @@ class MDatContainer(IterableDataset):
             if hasattr(self, attr):
                 delattr(self, attr)
 
-        if self.dist:
-            self._max_iterations = self._compute_resumed_max_iterations(
-                watermark, all_partials, all_unseen, cur_world,
-                already_done=sum(int(st.get("_iteration_count", 0)) for st in per_rank),
-            )
-        else:
-            self._max_iterations = None
+        resumed_budget = self._compute_resumed_max_iterations(
+            watermark, all_partials, all_unseen, cur_world,
+            already_done=sum(int(st.get("_iteration_count", 0)) for st in per_rank),
+        )
+        self._resumed_remaining_length = resumed_budget
+        self._max_iterations = resumed_budget if self.dist else None
         self._skip_reinit = True
+
+    def remaining_length(self) -> int:
+        if getattr(self, "_skip_reinit", False):
+            if getattr(self, "_resumed_remaining_length", None) is not None:
+                return max(0, int(self._resumed_remaining_length) - int(getattr(self, "_iteration_count", 0)))
+            if getattr(self, "_max_iterations", None) is not None:
+                return max(0, int(self._max_iterations) - int(getattr(self, "_iteration_count", 0)))
+            return max(0, len(self) - int(getattr(self, "_iteration_count", 0)))
+        return len(self)
 
     def _compute_resumed_max_iterations(self, watermark: int, all_partials: List[tuple],
                                         all_unseen: List[int], cur_world: int,
@@ -1851,6 +1872,7 @@ class MDatContainer(IterableDataset):
             self._iteration_count = 0
             self._pending_partials = []
             self._pending_docs = []
+            self._resumed_remaining_length = None
             for attr in ('_max_iterations', '_recurrent_documents', '_recurrent_doc_indices', '_recurrent_steps'):
                 if hasattr(self, attr):
                     delattr(self, attr)
@@ -2128,10 +2150,17 @@ class MDatContainer(IterableDataset):
                                 self._recurrent_doc_indices[document_cell_index] = None
                                 self._recurrent_steps[document_cell_index] = 0
                             break
-                    self._recurrent_documents[document_cell_index] = self.load_next_document(shuffled=self._active_view_shuffled)
-                    self._recurrent_doc_indices[document_cell_index] = self._current_doc_index
-                    self._recurrent_steps[document_cell_index] = 0
-                    is_same_document = False
+                    if self._pending_partials:
+                        doc_idx, saved_step = self._pending_partials.pop(0)
+                        self._recurrent_documents[document_cell_index] = self._load_doc_at(doc_idx, shuffled=self._active_view_shuffled)
+                        self._recurrent_doc_indices[document_cell_index] = doc_idx
+                        self._recurrent_steps[document_cell_index] = saved_step
+                        is_same_document = saved_step > 0
+                    else:
+                        self._recurrent_documents[document_cell_index] = self.load_next_document(shuffled=self._active_view_shuffled)
+                        self._recurrent_doc_indices[document_cell_index] = self._current_doc_index
+                        self._recurrent_steps[document_cell_index] = 0
+                        is_same_document = False
 
             else:
                 raise ValueError(f"Unknown iteration modality: {self.current_iteration_modality}")
@@ -2357,10 +2386,10 @@ class MDatContainer(IterableDataset):
     def get_distributed_length_before_training(self, num_devices=1):
         if self.current_view is None:
             raise ValueError("No active view: call set_view() before asking for the distributed length.")
-        if self.current_strategy is None:
-            raise ValueError("No strategy set: call set_strategy() before asking for the distributed length "
-                             "(distributed lengths are defined on chunked iterations).")
         if self.current_iteration_modality in ('chunked_tokens', 'chunked_features', 'chunked_for_recurrence'):
+            if self.current_strategy is None:
+                raise ValueError("No strategy set: call set_strategy() before asking for the distributed length "
+                                 "(distributed lengths are defined on chunked iterations).")
             try:
                 max_len = 0
                 for w in range(num_devices):
@@ -2373,10 +2402,7 @@ class MDatContainer(IterableDataset):
                 return max_len
             except ValueError:
                 return self._estimated_worker_length(f"for {num_devices} workers", num_workers=num_devices)
-        raise ValueError(
-            f"Distributed length requested but the iteration modality is "
-            f"'{self.current_iteration_modality}': distributed per-worker lengths only exist for "
-            "'chunked_tokens'/'chunked_features'/'chunked_for_recurrence'. Set a chunked modality or train non-distributed.")
+        return math.ceil(int(self.len or 0) / max(int(num_devices or 1), 1))
 
     def _estimated_worker_length(self, note: str = "", num_workers: Optional[int] = None) -> int:
         workers = max(int(num_workers or getattr(self, "world_size", 1) or 1), 1)
@@ -2389,36 +2415,55 @@ class MDatContainer(IterableDataset):
         return length
 
     def __len__(self):
-        if self.dist and self.current_iteration_modality in ('chunked_tokens', 'chunked_features', 'chunked_for_recurrence'):
-            try:
+        if self.dist:
+            if self.current_iteration_modality in ('chunked_tokens', 'chunked_features', 'chunked_for_recurrence'):
                 if self._cached_length is not None:
                     return self._cached_length
-                this_worker_length = self.db.get_worker_length_distributed(
-                    target_num_workers=self.world_size, target_worker_id=self.rank_size,
-                    view_name=self.current_view, strategy_name=self.current_strategy.strategy_name,
-                    chunk_multiplier=self.chunk_multiplier)
                 import torch
                 import torch.distributed as dist
-                if dist.is_initialized():
-                    dev = torch.device("cuda" if dist.get_backend() == "nccl" and torch.cuda.is_available() else "cpu")
-                    length_tensor = torch.tensor([this_worker_length], dtype=torch.long, device=dev)
-                    dist.all_reduce(length_tensor, op=dist.ReduceOp.MAX)
-                    max_length = int(length_tensor.item())
-                    self._cached_length = max_length
-                    return max_length
-                # Simulated distributed mode (no process group): compute exact max across ranks
-                max_length = max(
-                    self.db.get_worker_length_distributed(
-                        target_num_workers=self.world_size, target_worker_id=w,
+                try:
+                    this_worker_length = self.db.get_worker_length_distributed(
+                        target_num_workers=self.world_size, target_worker_id=self.rank_size,
                         view_name=self.current_view, strategy_name=self.current_strategy.strategy_name,
                         chunk_multiplier=self.chunk_multiplier)
-                    for w in range(self.world_size)
-                )
-                self._cached_length = max_length
-                return max_length
-            except ValueError:
-                self._cached_length = self._estimated_worker_length(f"for worker {self.rank_size}")
-                return self._cached_length
+                    if dist.is_initialized():
+                        from matformer.utils.gpu import accelerator
+                        dev = accelerator.collective_device("cpu", backend=dist.get_backend())
+                        length_tensor = torch.tensor([this_worker_length], dtype=torch.long, device=dev)
+                        dist.all_reduce(length_tensor, op=dist.ReduceOp.MAX)
+                        self._cached_length = int(length_tensor.item())
+                        return self._cached_length
+                    self._cached_length = max(
+                        self.db.get_worker_length_distributed(
+                            target_num_workers=self.world_size, target_worker_id=w,
+                            view_name=self.current_view, strategy_name=self.current_strategy.strategy_name,
+                            chunk_multiplier=self.chunk_multiplier)
+                        for w in range(self.world_size)
+                    )
+                    return self._cached_length
+                except ValueError:
+                    total_docs = int(self.total_documents or 0)
+                    if total_docs <= env.MDAT_EXACT_RESUME_SCAN_LIMIT:
+                        if dist.is_initialized():
+                            from matformer.utils.gpu import accelerator
+                            my_len = sum(
+                                self._count_doc_chunks(d)
+                                for d in range(self.rank_size, total_docs, self.world_size)
+                            )
+                            dev = accelerator.collective_device("cpu", backend=dist.get_backend())
+                            t = torch.tensor([my_len], dtype=torch.long, device=dev)
+                            dist.all_reduce(t, op=dist.ReduceOp.MAX)
+                            self._cached_length = int(t.item())
+                        else:
+                            self._cached_length = max(
+                                (sum(self._count_doc_chunks(d) for d in range(w, total_docs, self.world_size))
+                                 for w in range(self.world_size)),
+                                default=0,
+                            )
+                        return self._cached_length
+                    self._cached_length = self._estimated_worker_length(f"for worker {self.rank_size}")
+                    return self._cached_length
+            return math.ceil(int(self.len or 0) / max(int(self.world_size or 1), 1))
         return self.len
 
     def create_range_view(self, new_view_name: str, source_view: str = 'default',

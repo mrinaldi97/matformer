@@ -36,11 +36,13 @@ def memory_report(model, tag: str = "", print_report: bool = True) -> dict:
     if print_report:
         parts = ", ".join(f"{d}: {gb(b)}" for d, b in by_dtype.items()) or "none"
         print(f"{prefix}model tensors: {parts} | total: {gb(total_bytes)}")
-    if torch.cuda.is_available():
-        alloc, res, peak = torch.cuda.memory_allocated(), torch.cuda.memory_reserved(), torch.cuda.max_memory_allocated()
+    from matformer.utils.gpu import accelerator
+    mem = accelerator.memory_stats()
+    if mem:
+        alloc, res, peak = mem["allocated"], mem["reserved"], mem["peak"]
         stats.update(cuda_allocated_bytes=alloc, cuda_reserved_bytes=res, cuda_peak_bytes=peak)
         if print_report:
-            print(f"{prefix}cuda allocated: {gb(alloc)} | reserved: {gb(res)} | peak allocated: {gb(peak)}")
+            print(f"{prefix}{accelerator.device_type} allocated: {gb(alloc)} | reserved: {gb(res)} | peak allocated: {gb(peak)}")
     return stats
 
 _LM_CLASS_ALIASES = frozenset({"autoregressivemodel", "bertmodel", "languagemodel", "transformerwithlmhead"})
@@ -472,10 +474,17 @@ class MatformerModelWrapper(MatformerModule, PluginManager, ParametrizationManag
             trainable = sum(p.numel() for p in params if p.requires_grad)
             rows.append({"name": name, "total": total, "frozen": total - trainable, "trainable": trainable})
         return Table(["name", "total", "frozen", "trainable"], rows)
+    def _zero_loss(self):
+        trainable = [p.sum() for p in self.parameters() if p.requires_grad]
+        if trainable:
+            return sum(trainable) * 0.0
+        return torch.tensor(0.0, device=self.device, requires_grad=True)
+
     def training_step(self, batch, batch_idx=None):
+        self._last_step_failed = False
         try:
             if batch.attributes.get('worker_has_finished', False):
-                return sum(p.sum() for p in self.parameters()) * 0.0 # Zero loss when batch is de-syncronized across ranks (multi-GPU)
+                return self._zero_loss()
 
             self.learning_signal_selector.pre_step(batch) #an optional hook
             active_signals = self.learning_signal_selector.pick(batch, batch_idx) #Get the learning signal(s) to be used in this batch
@@ -485,9 +494,12 @@ class MatformerModelWrapper(MatformerModule, PluginManager, ParametrizationManag
                 input_sequence, metadata = signal.prepare_inputs(batch)
                 predictions = self(input_sequence, **signal.model_kwargs(metadata)) #Input to the model
                 predictions, targets = signal.select_targets(predictions, batch, metadata)
-                loss = signal.loss_function(predictions, targets) #Loss
+                if torch.is_tensor(targets) and targets.numel() == 0:
+                    loss = self._zero_loss()
+                else:
+                    loss = signal.loss_function(predictions, targets) #Loss
+                    signal.post_loss(loss, predictions, targets) #an optional hook
                 total_loss = loss if total_loss is None else total_loss + loss
-                signal.post_loss(loss, predictions, targets) #an optional hook
 
             self.log('train/loss', total_loss, prog_bar=True, batch_size=self.configs.training.batch_size)
 
@@ -521,6 +533,7 @@ class MatformerModelWrapper(MatformerModule, PluginManager, ParametrizationManag
     def _handle_exception(self, e):
             if getattr(self, "strict_steps", False) or not env_variables.IGNORE_TRAINING_EXCEPTION:
                 raise e
+            self._last_step_failed = True
             print("------------------  ALARM ------------------")
             if not any(s in str(e).lower() for s in ("out of memory", "cuda out of memory", "cublas")):
                 print("CAUGHT EXCEPTION:")
@@ -549,11 +562,11 @@ class MatformerModelWrapper(MatformerModule, PluginManager, ParametrizationManag
                 self.cache.additional_losses = []
 
             gc.collect()
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-                torch.cuda.synchronize()
+            from matformer.utils.gpu import accelerator
+            accelerator.empty_cache()
+            accelerator.synchronize()
 
-            return sum(p.sum() for p in self.parameters()) * 0.0
+            return self._zero_loss()
     def setup_logging(self, logger, step_ref):
         self._matformer_logger = logger
         self._step_ref = step_ref
@@ -802,7 +815,7 @@ def _resolve_chat_template(configs, checkpoint_holder=None):
 def load_model(path=None, checkpoint_holder=None, weights_definition=None, configs=None,
                map_location='cpu', dtype=torch.bfloat16, inference=False,
                inherit_sections=('model', 'tokenizer', 'parametrization'),
-               interpretable_layers=None):
+               interpretable_layers=None, release_holder=True):
     # Virtual-only runs: the store replaces the backbone, so its weights are never loaded.
     training = getattr(configs, 'training', None)
     virtual_only = bool(training is not None and training.get('virtual_only', False))
@@ -888,7 +901,8 @@ def load_model(path=None, checkpoint_holder=None, weights_definition=None, confi
             weights_definition, wanted=model._mappings if virtual_only else None)
         missing, unexpected = model.load_stable_state_dict(weights)
         model.attach_chat_template(_resolve_chat_template(configs, checkpoint_holder))
-        checkpoint_holder.release()
+        if release_holder:
+            checkpoint_holder.release()
     else:
         missing, unexpected = None, None
         template = _resolve_chat_template(configs)
@@ -896,8 +910,8 @@ def load_model(path=None, checkpoint_holder=None, weights_definition=None, confi
             model.attach_chat_template(template)
 
     gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    from matformer.utils.gpu import accelerator
+    accelerator.empty_cache()
 
     additional_weights_results = model.load_additional_weights() if hasattr(model.configs, 'weights') else None
     memory_report(model, tag="load_model")

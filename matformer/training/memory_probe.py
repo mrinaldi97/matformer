@@ -11,6 +11,7 @@ import torch
 from matformer.matformer_wrapper import MatformerModelWrapper
 from matformer.logging import run_dir_for
 from matformer.utils import env_variables
+from matformer.utils.gpu import accelerator
 
 
 def _unwrap_model(model):
@@ -68,12 +69,14 @@ def _mock_batch(trainer, rows: int, seq_len: int):
     return trainer.datamodule.collate_fn(items).to(trainer.fabric.device)
 
 
-def _probe_step(trainer, rows: int, seq_len: int, optimize: bool = False, sync_gradients: bool = False):
-    cuda = trainer.fabric.device.type == "cuda"
-    floor, allocated, reserved = 0, 0, 0
-    if cuda:
-        floor = torch.cuda.memory_allocated()
-        torch.cuda.reset_peak_memory_stats()
+def _probe_step(trainer, rows: int, seq_len: int, optimize: bool = False, sync_gradients: bool = False,
+                zero_after: bool = True):
+    acc = accelerator.for_device(trainer.fabric.device)
+    has_gpu = acc.is_accelerator
+    floor, allocated, reserved, phys_used = 0, 0, 0, 0
+    if has_gpu:
+        floor = acc.memory_allocated(trainer.fabric.device)
+        acc.reset_peak_memory_stats(trainer.fabric.device)
     try:
         batch = _mock_batch(trainer, rows, seq_len)
         with trainer.fabric.no_backward_sync(trainer.model, enabled=not sync_gradients):
@@ -87,33 +90,32 @@ def _probe_step(trainer, rows: int, seq_len: int, optimize: bool = False, sync_g
                     optimizer.step()
         fits = True
     except Exception as raised:
-        if not (
-            isinstance(raised, torch.cuda.OutOfMemoryError)
-            or any(word in str(raised).lower() for word in ("memory", "cublas", "nccl"))
-        ):
+        if not acc.is_oom_error(raised):
             raise
         fits = False
 
-    if cuda:
-        allocated = torch.cuda.max_memory_allocated()
-        reserved = torch.cuda.max_memory_reserved()
-    for optimizer in trainer.optimizers:
-        optimizer.zero_grad(set_to_none=True)
+    if has_gpu:
+        allocated = acc.max_memory_allocated(trainer.fabric.device)
+        reserved = acc.max_memory_reserved(trainer.fabric.device)
+        phys_used = acc.memory_used(trainer.fabric.device)
+    if zero_after or not fits:
+        for optimizer in trainer.optimizers:
+            optimizer.zero_grad(set_to_none=True)
     cache = getattr(trainer.model, "cache", None)
     if getattr(cache, "storage", None):
         cache.storage.clear()
     if getattr(cache, "clear_cache", None):
         cache.clear_cache()
     batch = None
-    if cuda and not fits:
+    if has_gpu and not fits:
         gc.collect()
-        torch.cuda.empty_cache()
-    return fits, floor, allocated, reserved
+        acc.empty_cache()
+    return fits, floor, allocated, reserved, phys_used
 
 
 def probe_memory(
     trainer,
-    fill=0.94,
+    fill=None,
     max_rows=0,
     steps=3,
     seq_len=None,
@@ -121,6 +123,8 @@ def probe_memory(
     keep_weights=True,
     report_path=None,
 ):
+    if fill is None:
+        fill = env_variables.MEMORY_PROBE_FILL
     training, data = trainer.configs.training, trainer.datamodule.config
     seq_len = int(
         seq_len
@@ -128,10 +132,23 @@ def probe_memory(
         or getattr(trainer.configs.model, "max_position_embeddings", 0)
         or 0
     )
-    cuda = trainer.fabric.device.type == "cuda"
-    total = torch.cuda.get_device_properties(trainer.fabric.device).total_memory if cuda else 0
+    acc = accelerator.for_device(trainer.fabric.device)
+    cuda = acc.is_accelerator
+    total = acc.total_memory(trainer.fabric.device) if cuda else 0
     budget = int(total * fill)
     world = max(int(trainer.fabric.world_size or 1), 1)
+    if world > 1:
+        budget = int(
+            trainer.fabric.all_reduce(
+                torch.tensor([float(budget)], device=trainer.fabric.device), reduce_op="min"
+            ).item()
+        )
+        if max_rows:
+            max_rows = int(
+                trainer.fabric.all_reduce(
+                    torch.tensor([float(max_rows)], device=trainer.fabric.device), reduce_op="min"
+                ).item()
+            )
     accumulate = int(getattr(training, "accumulate_grad_batches", 1) or 1)
 
     target = _unwrap_model(trainer.model)
@@ -168,11 +185,12 @@ def probe_memory(
         cycle = itertools.cycle(signals)
         selector.pick = lambda batch, batch_idx=None: [next(cycle)]
 
-    def probe(rows, optimize=False, sync_gradients=False, verbose=False):
+    def probe(rows, optimize=False, sync_gradients=False, verbose=False, zero_after=True):
         began = time.perf_counter()
-        ok, floor, measured, held = _probe_step(
-            trainer, rows, seq_len, optimize=optimize, sync_gradients=sync_gradients
+        ok, floor, measured_alloc, measured_res, measured_phys = _probe_step(
+            trainer, rows, seq_len, optimize=optimize, sync_gradients=sync_gradients, zero_after=zero_after
         )
+        measured = max(measured_alloc, measured_res, measured_phys)
         seconds = max(time.perf_counter() - began, 1e-9)
         if world > 1:
             ok = bool(
@@ -180,13 +198,18 @@ def probe_memory(
                     torch.tensor([1.0 if ok else 0.0], device=trainer.fabric.device), reduce_op="min"
                 ).item()
             )
+            measured = int(
+                trainer.fabric.all_reduce(
+                    torch.tensor([float(measured)], device=trainer.fabric.device), reduce_op="max"
+                ).item()
+            )
         attempts.append({
             "rows": rows,
             "tokens": rows * seq_len,
             "fits": ok,
             "floor_mib": round(floor / 2**20),
-            "peak_mib": round(measured / 2**20),
-            "reserved_mib": round(held / 2**20),
+            "peak_mib": round(measured_alloc / 2**20),
+            "reserved_mib": round(measured_res / 2**20),
         })
         if verbose:
             if ok:
@@ -201,11 +224,17 @@ def probe_memory(
     snapshot = moments = None
     try:
         trainer.fabric.print("\n[probe] Determining the largest batch this run fits ...", flush=True)
-        _probe_step(trainer, 1, seq_len, optimize=True, sync_gradients=True)
         if keep_weights:
             snapshot = [p.detach().to("cpu") for p in trainer.model.parameters()]
             moments = [_to_cpu(opt.state_dict()) for opt in trainer.optimizers]
-        base = max(torch.cuda.memory_reserved(), torch.cuda.memory_allocated()) if cuda else 0
+        _probe_step(trainer, 1, seq_len, optimize=True, sync_gradients=True)
+        base = max(acc.memory_reserved(trainer.fabric.device), acc.memory_allocated(trainer.fabric.device)) if cuda else 0
+        if world > 1 and cuda:
+            base = int(
+                trainer.fabric.all_reduce(
+                    torch.tensor([float(base)], device=trainer.fabric.device), reduce_op="max"
+                ).item()
+            )
 
         if cuda:
             fits, peak_one = probe(1, verbose=True)
@@ -243,16 +272,30 @@ def probe_memory(
                 slope, intercept = fit()
                 low = max(min(low, int((budget - intercept) / slope)), 1)
 
-        target_steps = max(int(steps), 1)
+        target_steps = max(int(steps), len(signals) if cycle is not None else 1, 1)
 
         def confirm(rows):
+            if cuda:
+                gc.collect()
+                acc.empty_cache()
             began, measured_peak, tokens, done = time.perf_counter(), 0, 0, 0
-            for _ in range(target_steps):
-                ok, measured = probe(rows, optimize=True, verbose=False)
+            # When accumulate_grad_batches > 1, keep grads alive across an accumulation step
+            # so persistent grad buffers are included in the measured peak.
+            for idx in range(target_steps):
+                accum_hold = accumulate > 1 and idx == 0 and target_steps > 1
+                ok, measured = probe(
+                    rows,
+                    optimize=not accum_hold,
+                    sync_gradients=not accum_hold,
+                    verbose=False,
+                    zero_after=not accum_hold,
+                )
                 if not ok:
                     break
                 measured_peak = max(measured_peak, measured)
                 tokens, done = tokens + rows * seq_len, done + 1
+            for optimizer in trainer.optimizers:
+                optimizer.zero_grad(set_to_none=True)
             seconds = time.perf_counter() - began
             holds = done == target_steps
             within = holds and (not cuda or not budget or measured_peak <= budget)
@@ -299,9 +342,10 @@ def probe_memory(
                     p.copy_(saved.to(p.device))
                 for opt, state in zip(trainer.optimizers, moments):
                     opt.load_state_dict(state)
+                    trainer._optimizer_state_to_device(opt, trainer.fabric.device)
         snapshot = moments = None
         if cuda:
-            torch.cuda.empty_cache()
+            acc.empty_cache()
     finally:
         target.strict_steps = False
         if cycle is not None:
@@ -316,7 +360,7 @@ def probe_memory(
                     maskerator.external_schedule,
                 ) = saved
 
-    gpu_name = torch.cuda.get_device_name(trainer.fabric.device) if cuda else ""
+    gpu_name = acc.device_name(trainer.fabric.device) if cuda else ""
     report = {
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "gpu": gpu_name,
@@ -363,6 +407,8 @@ def probe_memory(
 
     if apply and low >= 1:
         training.batch_size = data.batch_size = low
+        if getattr(trainer.datamodule, "mdat", None) is not None:
+            trainer.datamodule.mdat.batch_size = low
         trainer.configs.set_override(f"training.batch_size={low}")
         trainer.configs.set_override(f"training.token_per_batch={low * seq_len * accumulate}")
         trainer.dataloader = trainer.fabric.setup_dataloaders(trainer.datamodule.train_dataloader())
@@ -380,14 +426,15 @@ def probe_memory(
 
 def write_memory_report(trainer) -> None:
     path = env_variables.memory_report_path()
-    if not path or not torch.cuda.is_available() or getattr(trainer.fabric.device, "type", None) != "cuda":
+    acc = accelerator.for_device(trainer.fabric.device)
+    if not path or not acc.is_accelerator or not acc.is_available():
         return
     rank = int(getattr(trainer.fabric, "global_rank", 0) or 0)
     payload = {
         "rank": rank,
-        "peak_allocated_mib": round(torch.cuda.max_memory_allocated() / 2**20, 1),
-        "peak_reserved_mib": round(torch.cuda.max_memory_reserved() / 2**20, 1),
-        "device": torch.cuda.get_device_name(trainer.fabric.device),
+        "peak_allocated_mib": round(acc.max_memory_allocated(trainer.fabric.device) / 2**20, 1),
+        "peak_reserved_mib": round(acc.max_memory_reserved(trainer.fabric.device) / 2**20, 1),
+        "device": acc.device_name(trainer.fabric.device),
     }
     Path(f"{path}.rank{rank}.json").write_text(json.dumps(payload))
 

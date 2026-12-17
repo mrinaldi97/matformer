@@ -34,7 +34,10 @@ class MatformerDataModule:
             self.config.max_seq_len = config.model.max_position_embeddings
             print(f"Datamodule: Inheriting {self.config.max_seq_len} from the loaded model as maximum sequence length")
         if getattr(config,"training",None) is not None:
-            self.num_devices=config.training.device_count
+            if not (runtime is not None and runtime.is_distributed):
+                dev_count = int(config.training.device_count or 1)
+                n_nodes = int(getattr(config.training, "num_nodes", 1) or 1)
+                self.num_devices = dev_count * n_nodes
             self.config.varlen_strategy=config.training.varlen_strategy
             if config.training.batch_size is not None: 
                 self.config.batch_size=config.training.batch_size
@@ -72,19 +75,28 @@ class MatformerDataModule:
         return {}
 
     def _restore_state(self, state_dict: Dict[str, Any], restore_fn) -> None:
-        per_rank = (state_dict or {}).get("per_rank")
-        if not per_rank:
-            return  # checkpoint did not contain data state
-        is_dist = dist.is_initialized()
-        rank = dist.get_rank() if is_dist else 0
-        world_size = dist.get_world_size() if is_dist else 1
-        saved_world_size = per_rank[0].get("saved_world_size")
-        if is_dist and saved_world_size is not None and saved_world_size != world_size:
-            print(f"WARNING: dataset state restored with a changed world size "
-                  f"(saved={saved_world_size}, current={world_size})")
-        restore_fn(per_rank[rank % len(per_rank)])
-        if is_dist:
+        if not state_dict:
+            return
+        per_rank = state_dict.get("per_rank")
+        if per_rank is not None:
+            if not per_rank:
+                return
+            is_dist = dist.is_initialized()
+            _, world_size = self._dp_rank_world()
+            saved_world_size = per_rank[0].get("saved_world_size")
+            if saved_world_size is not None and saved_world_size != world_size:
+                print(f"WARNING: dataset state restored with a changed world size "
+                      f"(saved={saved_world_size}, current={world_size})")
+            restore_fn(state_dict)
+            if is_dist:
+                dist.barrier()
+            return
+        restore_fn(state_dict)
+        if dist.is_initialized():
             dist.barrier()
+
+    def remaining_length(self) -> Optional[int]:
+        return len(self) if hasattr(self, "__len__") else None
 
 
     def _token_labels(self, label_values: List[Any], token_sequences: List[List[int]],
@@ -120,17 +132,19 @@ class MatformerDataModule:
             recurrent_same: Optional[bool] = None
             worker_finished: bool          = False
             if isinstance(item, dict):
+                worker_finished = bool(item.get("worker_has_finished", False))
+                if worker_finished:
+                    any_worker_finished = True
+                    continue
                 _object = item["object"]
                 if _object is None:
                     print("WARNING: Get a None from the Mdat")
                     print(item)
                     continue
-                worker_finished = bool(item.get("worker_has_finished", False))
                 recurrent_same  = item.get("is_same_document", None)
             else:
                 _object = item
 
-            any_worker_finished = any_worker_finished or worker_finished
             if recurrent_same is True:
                 stacked_recurrence_masks.append(True)
             elif recurrent_same is False:
@@ -151,6 +165,24 @@ class MatformerDataModule:
                     metadata_sequences.append(self.config.filter_metadata(item['metadata']))
                 else:
                     metadata_sequences.append(None)
+        if not token_sequences and any_worker_finished:
+            if self.config.varlen_strategy == "unpadding":
+                return UnpaddedTensor(
+                    tensor=torch.zeros(1, dtype=torch.long),
+                    indices=torch.zeros(1, dtype=torch.long),
+                    cu_seqlens=torch.tensor([0, 1], dtype=torch.int32),
+                    max_seq_len=1,
+                    original_seq_len=int(self.config.max_seq_len or 1),
+                    batch_size=1,
+                    following_attributes={},
+                    attributes={"worker_has_finished": True},
+                )
+            return PaddedTensor(
+                tensor=torch.zeros((1, 1), dtype=torch.long),
+                padding_mask=torch.ones((1, 1), dtype=torch.bool),
+                following_attributes={},
+                attributes={"worker_has_finished": True},
+            )
         # For recurrence
         if any(mask is not None for mask in stacked_recurrence_masks):
             stacked = [
@@ -162,8 +194,6 @@ class MatformerDataModule:
             recurrence_batch_mask = None
         attributes = {}
         following_attributes = {}
-        if any_worker_finished:
-            attributes['worker_has_finished'] = True
         token_level = getattr(self.config, 'task', None) == 'token-level'
         any_labels = any(l is not None for l in label_values)
         if any_labels:
@@ -358,6 +388,12 @@ class StreamingDataModule(MatformerDataModule):
     def __len__(self) -> int:
         return self._length if self._length is not None else 0
 
+    def remaining_length(self) -> Optional[int]:
+        if self.dataset is None:
+            return self._length
+        rem = self.dataset.remaining_length()
+        return rem if rem is not None else self._length
+
     def train_dataloader(self) -> DataLoader:
         dataloader = DataLoader(
             self.dataset,
@@ -396,6 +432,16 @@ class LazyDataModule(StreamingDataModule):
 @registry.register("data", "generative", "default")
 class GenerativeDataModule(StreamingDataModule):
     _dataset_cls = GenerativeDataset
+
+    def setup(self) -> None:
+        _, world_size = self._dp_rank_world()
+        if world_size > 1:
+            raise ValueError(
+                "Multi-GPU execution is not supported for GenerativeDataModule because distinct per-rank "
+                "data cannot be guaranteed across arbitrary generators. Convert the dataset to MDAT first "
+                "(e.g. datamodule.to_mdat(output_path) or data.to_mdat)."
+            )
+        super().setup()
 
     @property
     def generative_dataset(self) -> Optional[GenerativeDataset]:
@@ -512,6 +558,13 @@ class MDATDataModule(MatformerDataModule):
             return len(self.mdat)
         return self.mdat.get_distributed_length_before_training(num_devices=self.num_devices)
 
+    def remaining_length(self) -> Optional[int]:
+        if self.mdat is None:
+            return 0
+        if self.num_devices == 1 or self.distributed_initialized:
+            return self.mdat.remaining_length()
+        return len(self)
+
     def train_dataloader(self):
         dataloader = DataLoader(
             self.mdat,
@@ -611,13 +664,16 @@ class MDATDataModule(MatformerDataModule):
         if start is None and end is None:
             return base_view
         view = f"{base_view}_p{start if start is not None else 0}_{end if end is not None else 'end'}"
-        if view in probe.list_views():
-            return view
-        if not probe.db.get_view_row(base_view).get('shuffle_struct_format'):
-            raise MDatNotShuffled(
-                f"partition_start/partition_end slice the shuffled '{base_view}' view, but it is not "
-                f"shuffled yet. Fix: python -m matformer.data.mdat.tui {path} -c 'shuffle {base_view}'")
-        probe.ensure_range_view(base_view, start=start, end=end)
+        rank, world = self._dp_rank_world()
+        if world <= 1 or rank == 0:
+            if view not in probe.list_views():
+                if not probe.db.get_view_row(base_view).get('shuffle_struct_format'):
+                    raise MDatNotShuffled(
+                        f"partition_start/partition_end slice the shuffled '{base_view}' view, but it is not "
+                        f"shuffled yet. Fix: python -m matformer.data.mdat.tui {path} -c 'shuffle {base_view}'")
+                probe.ensure_range_view(base_view, start=start, end=end)
+        if world > 1 and dist.is_initialized():
+            dist.barrier()
         return view
 
     def state_dict(self):

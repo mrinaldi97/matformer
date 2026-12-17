@@ -268,7 +268,8 @@ class MatformerPreTrainedModel(PreTrainedModel):
             _warn_once(
                 "Matformer's from_pretrained does not shard models: 'device_map' is "
                 "ignored, use 'device' (or .to()) instead.")
-        return "cuda" if torch.cuda.is_available() else "cpu"
+        from matformer.utils.gpu import accelerator
+        return accelerator.detect_device()
 
     @staticmethod
     def _resolve_dtype(dtype):

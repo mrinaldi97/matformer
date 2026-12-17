@@ -644,9 +644,9 @@ class BatchVectorCollector:
         else:
             self.target.flush()
         if self._world_size > 1 and dist.is_available() and dist.is_initialized():
+            from matformer.utils.gpu import accelerator
             dev = next((p.device for p in self.model.parameters()), torch.device("cpu")) if hasattr(self.model, "parameters") else torch.device("cpu")
-            if dist.get_backend() != "nccl":
-                dev = torch.device("cpu")
+            dev = accelerator.collective_device(torch.device("cpu"), fallback_device=dev, backend=dist.get_backend())
             t = torch.tensor(self.saved, dtype=torch.int64, device=dev)
             dist.all_reduce(t, op=dist.ReduceOp.SUM)
             self.saved = int(t.item())

@@ -152,12 +152,11 @@ class Stats:
 
 
 def memory(model) -> dict:
-    """Size of the loaded model and of the CUDA allocator around it."""
+    """Size of the loaded model and of the active accelerator allocator around it."""
+    from matformer.utils.gpu import accelerator
     params = sum(p.numel() for p in model.parameters())
     out = {"parameters": params, "weights": sum(p.numel() * p.element_size() for p in model.parameters())}
-    if torch.cuda.is_available():
-        out.update(allocated=torch.cuda.memory_allocated(), reserved=torch.cuda.memory_reserved(),
-                   peak=torch.cuda.max_memory_allocated())
+    out.update(accelerator.memory_stats())
     return out
 
 
@@ -241,8 +240,9 @@ class TaskSession:
                                           sweep=sweep, virtual=virtual)
         if virtual:
             model = None
+        from matformer.utils.gpu import accelerator
         wanted = device if isinstance(device, torch.device) else torch.device(
-            device or ("cuda" if torch.cuda.is_available() else "cpu")
+            device or accelerator.detect_device()
         )
         loaded = load_model(path=model, map_location=wanted, dtype=torch.bfloat16,
                             inference=True, configs=configs)
@@ -268,8 +268,8 @@ class TaskSession:
         self._task = None
         self.last_rows = None
         gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        from matformer.utils.gpu import accelerator
+        accelerator.empty_cache()
 
     def apply_sweep(self, point: Optional[str] = None, base_configs=None) -> dict:
         """Switch the session onto one point of its sweep, or back onto the base configs."""

@@ -139,15 +139,8 @@ def _metric(value):
 
 def _memory() -> dict:
     try:
-        import torch
-        if not torch.cuda.is_available():
-            return {}
-        to_mib = lambda v: round(v / 2**20)
-        return {
-            "allocated": to_mib(torch.cuda.memory_allocated()),
-            "reserved": to_mib(torch.cuda.memory_reserved()),
-            "peak": to_mib(torch.cuda.max_memory_allocated()),
-        }
+        from matformer.utils.gpu import accelerator
+        return accelerator.memory_stats_mib()
     except Exception:
         return {}
 
@@ -329,18 +322,38 @@ class Control:
                             sched.base_lrs[g_idx] = (
                                 sched.base_lrs[g_idx] * (rate / old_lr) if old_lr > 0 else rate
                             )
+                    if sched is not None and hasattr(sched, "_last_lr") and isinstance(sched._last_lr, list):
+                        sched._last_lr = [rate for _ in sched._last_lr]
                 print(f"[control] lr set to {rate}", flush=True)
             elif key == "weight_decay":
                 decay = float(value)
                 for optimizer in trainer.optimizers:
                     for group in optimizer.param_groups:
-                        group["weight_decay"] = decay
+                        if "wd" in group:
+                            group["wd"] = decay
+                        if "weight_decay" in group or "wd" not in group:
+                            group["weight_decay"] = decay
                 print(f"[control] weight_decay set to {decay}", flush=True)
             elif key in ("max_steps", "total_steps"):
                 trainer.total_steps = int(float(value))
+                trainer.configs.training.max_steps = trainer.total_steps
                 trainer.configs.set_override(f"training.max_steps={trainer.total_steps}")
+                trainer.configs.set_override(f"training.total_steps={trainer.total_steps}")
+                if getattr(getattr(trainer, "logger", None), "set_total", None):
+                    trainer.logger.set_total(trainer.total_steps)
                 print(f"[control] max_steps set to {trainer.total_steps}", flush=True)
-            elif key in ("save_every_n_steps", "accumulate_grad_batches", "validate_every_n_steps", "log_speed_every_n_steps"):
+            elif key == "accumulate_grad_batches":
+                if str(value).strip().lower() == "dynamic":
+                    trainer._dynamic_accumulate = True
+                    trainer._resolve_dynamic_accumulate()
+                else:
+                    trainer._dynamic_accumulate = False
+                    trainer.configs.training.accumulate_grad_batches = max(1, int(float(value)))
+            elif key == "target_tok_per_batch":
+                trainer.configs.training.target_tok_per_batch = int(float(value))
+                if getattr(trainer, "_dynamic_accumulate", False):
+                    trainer._resolve_dynamic_accumulate()
+            elif key in ("save_every_n_steps", "validate_every_n_steps", "log_speed_every_n_steps"):
                 setattr(trainer.configs.training, key, int(float(value)))
             elif key == "gradient_clip_val":
                 trainer.configs.training.gradient_clip_val = float(value)

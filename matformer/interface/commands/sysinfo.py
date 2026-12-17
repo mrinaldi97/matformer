@@ -100,21 +100,22 @@ class SysCommands(MatformerCommands):
         except OSError:
             pass
         out = {"ram_used": rss}
-        if "torch" in sys.modules and sys.modules["torch"].cuda.is_available():
-            torch = sys.modules["torch"]
-            out.update(cuda_allocated=torch.cuda.memory_allocated(),
-                       cuda_reserved=torch.cuda.memory_reserved(),
-                       cuda_total=torch.cuda.get_device_properties(0).total_memory)
+        from matformer.utils.gpu import accelerator
+        mem = accelerator.memory_stats(loaded_only=True)
+        if mem:
+            out.update(cuda_allocated=mem["allocated"],
+                       cuda_reserved=mem["reserved"],
+                       cuda_total=accelerator.total_memory(0))
         return out
 
     def gc(self) -> dict:
-        """Run garbage collection and release CUDA cache back to the driver."""
+        """Run garbage collection and release accelerator cache back to the driver."""
         import gc
+        from matformer.utils.gpu import accelerator
         before = self.mem().get("cuda_reserved")
         gc.collect()
-        if "torch" in sys.modules:
-            sys.modules["torch"].cuda.empty_cache()
-            sys.modules["torch"].cuda.synchronize()
+        accelerator.empty_cache(loaded_only=True)
+        accelerator.synchronize(loaded_only=True)
         after = self.mem().get("cuda_reserved")
         freed = (before - after) if isinstance(before, int) and isinstance(after, int) else None
         return {"msg": f"freed {freed / 2**20:.0f} MiB" if freed else "collected"}

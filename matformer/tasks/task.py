@@ -281,6 +281,8 @@ class MatformerTask(ABC):
     def wrap_process_batch(self, batch: Any) -> tuple[Any, Any]:
         """Run process_batch() with the pre/post-processors around it, save the result, return (batch, result)."""
         self.ensure_began()
+        if isinstance(getattr(batch, "attributes", None), dict) and batch.attributes.get("worker_has_finished", False):
+            return batch, None
         device = self.runtime.device if self.runtime.is_distributed else getattr(self.model, "device", None)
         if device is not None and hasattr(batch, "to"):
             try:

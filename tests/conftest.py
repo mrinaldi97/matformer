@@ -55,6 +55,7 @@ collect_ignore = [
 def pytest_configure(config):
     config.addinivalue_line("markers", "fast: Tier 1 CPU-only unit tests (<30s total)")
     config.addinivalue_line("markers", "gpu_medium: Tier 2 GPU integration & kernel parity tests")
+    config.addinivalue_line("markers", "gpu_multi: Tier 2B Multi-GPU DDP (NCCL) integration tests (requires >= 2 CUDA GPUs)")
     config.addinivalue_line("markers", "gpu_huge: Tier 3 external HuggingFace model loading & parity tests")
 
 

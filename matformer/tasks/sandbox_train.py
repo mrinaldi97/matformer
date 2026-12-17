@@ -2,7 +2,7 @@ import gc
 import os
 import torch
 from dataclasses import dataclass, field
-from matformer.matformer_registry import registry
+from matformer.matformer_registry import accelerator, registry
 from matformer.tasks.task import MatformerTask, TaskConfig
 from matformer.matformer_configs import MatformerConfigs
 from matformer.training.matformer_trainer import MatformerTrainer
@@ -45,7 +45,7 @@ class SandboxTrain(MatformerTask):
 
         # 2. Offload the outer model and optimizer state to CPU
         self._device = next(t.model.parameters()).device
-        raw = getattr(t.model, 'module', t.model)
+        raw = t.runtime.unwrap_for_inference(t.model)
         self._forward_methods = tuple(getattr(t.model, '_forward_methods', ()))
         for p in raw.parameters():
             p.grad = None
@@ -58,9 +58,9 @@ class SandboxTrain(MatformerTask):
         t.model = None
         del raw
         gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-            self.fabric.print(f"[Sandbox] GPU memory after offload: {torch.cuda.memory_allocated() / 2**20:.0f} MiB")
+        if accelerator.is_available():
+            accelerator.empty_cache(self._device)
+            self.fabric.print(f"[Sandbox] GPU memory after offload: {accelerator.memory_allocated(self._device) / 2**20:.0f} MiB")
 
     def run(self):
         for i, cfg in enumerate(self.sandbox_configs):
@@ -82,8 +82,7 @@ class SandboxTrain(MatformerTask):
                 scoped.close()  # sends the last row; never closes the parent's backends
                 del sandbox
                 gc.collect()
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
+                accelerator.empty_cache(self._device)
 
     def end_task(self):
         super().end_task()

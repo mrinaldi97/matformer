@@ -2,7 +2,7 @@ basic_fields:
   ModelConfig: [name, model_class, hidden_size, num_hidden_layers, num_attention_heads, num_key_value_heads, ffn_factor, vocab_size, max_position_embeddings, is_causal, training_objective, tie_word_embeddings, interpretable_layers, default_layer, custom_layers]
   LayerConfig: [normalization, normalization_position, ffn_activation, sequence_mixer, interpretability_friendly, bias, stream_type]
   AttentionConfig: [positional_encoding, head_dim, sliding_window_size, rope_theta, q_norm, k_norm, qkv_bias, attn_output_bias, gated_attention]
-  TrainingConfig: [project_name, run_name, batch_size, accumulate_grad_batches, lr, max_epochs, max_steps, optimizer, scheduler, warmup_steps_fraction, weight_decay, precision, learning_signals, learning_signal_selector, save_dir, logger, save_every_n_steps]
+  TrainingConfig: [project_name, run_name, batch_size, accumulate_grad_batches, target_tok_per_batch, auto_resize_accum, lr, max_epochs, max_steps, optimizer, scheduler, warmup_steps_fraction, weight_decay, precision, learning_signals, learning_signal_selector, save_dir, logger, save_every_n_steps]
   TokenizerConfig: [pretrained_name, bos_token_id, eos_token_id, pad_token_id, mask_token_id]
   MaskingConfig: [masked_substitution_rate, cloze_probability, random_probability, same_probability]
   MDATDataModuleConfig: [data_root, mdat_view, mdat_strategy, transform_fn, max_seq_len, keep_metadata, metadata_columns, task, label_column]

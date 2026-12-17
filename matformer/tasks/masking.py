@@ -7,7 +7,7 @@ import torch
 from matformer.dataclasses.tensors_dataclasses import TensorDC
 from matformer.matformer_registry import registry
 from matformer.tasks.evaluation import EvaluationTask, EvaluationTaskConfig
-from matformer.tasks.task import per_position, surface
+from matformer.tasks.task import TaskConfig, per_position, surface
 from matformer.utils.masked_models import Maskerator
 
 

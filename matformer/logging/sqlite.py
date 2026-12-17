@@ -12,9 +12,10 @@ class SQLiteLogger(LoggerBackend):
     FLUSH_ROWS = env_variables.SQLITE_FLUSH_ROWS
     FLUSH_SECONDS = env_variables.SQLITE_FLUSH_SECONDS
 
-    def __init__(self, fabric=None, configs=None, **_):
-        super().__init__(fabric=fabric)
+    def __init__(self, fabric=None, configs=None, run_uid=None, resume_run=False, **kw):
+        super().__init__(fabric=fabric, run_uid=run_uid, resume_run=resume_run, **kw)
         self._db, self._run_id = None, None
+        self._attached_existing = False
         self._metrics, self._summaries, self._records = [], [], []
         self._last_flush = time.monotonic()
         if configs is not None and self._zero:
@@ -22,8 +23,30 @@ class SQLiteLogger(LoggerBackend):
 
     def _open(self, configs):
         self._db = RunDB(database_path(configs.training))
-        self._run_id = self._db.start_run(run_meta(configs))
+        if self._resume_run and self._run_uid:
+            self._attached_existing = self._db.has_run_uid(self._run_uid)
+            if not self._attached_existing:
+                other = RunDB.find_run_uid_in_assets(self._run_uid, exclude_path=self._db.path)
+                if other is not None:
+                    print(
+                        f"WARNING: resumed run_uid '{self._run_uid}' was not found in {self._db.path}, "
+                        f"but exists in {other}. Creating a linked RunDB entry in {self._db.path}."
+                    )
+                else:
+                    print(
+                        f"WARNING: resumed run_uid '{self._run_uid}' was not found in RunDB ({self._db.path}) "
+                        f"or any RunDB under matformer_assets. Starting a new RunDB entry stamped with this run_uid."
+                    )
+        self._run_id = self._db.start_run(
+            run_meta(configs, run_uid=self._run_uid),
+            resume_uid=self._run_uid,
+            resume=self._resume_run,
+        )
         self.log_hyperparameters(configs)
+
+    def log_resume(self, info: dict):
+        if self._db is not None and self._run_id is not None:
+            self._db.record_resume(self._run_id, {**info, "attached_existing": self._attached_existing})
 
     def log(self, metrics, step):
         if self._db is None:
