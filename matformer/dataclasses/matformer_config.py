@@ -179,6 +179,7 @@ class RuntimeConfig:
     ] = "bf16-mixed"
     parallel_strategy: Optional[str] = "ddp"
     seed: int = 27
+    slurm: Optional[Union[dict, Any]] = None  # optional SlurmConfig overrides (ignored off-cluster)
 
     @classmethod
     def runtime_field_names(cls) -> tuple[str, ...]:

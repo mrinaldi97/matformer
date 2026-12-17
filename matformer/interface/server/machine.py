@@ -22,13 +22,12 @@ from matformer.utils import env_variables
 CONTEXT = multiprocessing.get_context("spawn")
 SETTINGS = {"max_cpu_jobs": env_variables.JOBS_MAX_CPU, "gpus": "auto", "backend": "local"}
 STATES = {
-    "RUNNING": RUNNING, "COMPLETING": RUNNING, "RESIZING": RUNNING,
-    "PENDING": QUEUED, "CONFIGURING": STARTING, "REQUEUE_PENDING": QUEUED,
+    "RUNNING": RUNNING, "COMPLETING": RUNNING, "RESIZING": RUNNING, "STAGE_OUT": RUNNING,
+    "PENDING": QUEUED, "CONFIGURING": STARTING, "REQUEUE_PENDING": QUEUED, "REQUEUED": QUEUED,
     "COMPLETED": DONE, "DONE": DONE, "CANCELLED": CANCELLED,
     "FAILED": FAILED, "TIMEOUT": FAILED, "NODE_FAIL": FAILED, "PREEMPTED": FAILED,
-    "BOOT_FAIL": FAILED, "DEADLINE": FAILED, "GONE": FAILED,
+    "BOOT_FAIL": FAILED, "DEADLINE": FAILED, "OUT_OF_MEMORY": FAILED, "GONE": FAILED,
 }
-_SLURM_WATCHER = [None]
 _SLURM_SEEN = {}
 
 
@@ -409,9 +408,18 @@ class SlurmCluster(Machine):
 
     def start(self, job: Job):
         from matformer.utils import slurm
-        answer = slurm.submit_training(job.spec, self.request_for(job), name=job.name, entry=job.entry or TRAINING)
+        answer = slurm.submit_training(
+            job.spec, self.request_for(job), name=job.name,
+            entry=job.entry or TRAINING, matformer_id=job.id,
+        )
         if answer.get("error"):
             raise RuntimeError(answer["error"])
+        assigned = str(answer.get("run") or job.id)
+        if assigned != job.id:
+            with self.lock:
+                self.jobs.pop(job.id, None)
+                job.id = assigned
+                self.jobs[job.id] = job
         job.slurm_id = str(answer.get("slurm_id") or "")
         job.partition = answer.get("partition") or job.partition
         self._attach_runtime(job)
@@ -419,19 +427,25 @@ class SlurmCluster(Machine):
         job.set(status=QUEUED, problems=answer.get("problems") or [])
 
     def request_for(self, job: Job) -> dict:
-        params = {**(job.request or {}), "nodes": job.resources.nodes, "gpus": job.resources.gpus}
+        params = {**(job.request or {}), "gpus": job.resources.gpus}
+        if job.resources.nodes > 0:
+            params["nodes"] = job.resources.nodes
+        elif "nodes" not in params and "nodes_count" not in params:
+            params["nodes"] = "auto"
         parents = [self.jobs[n].slurm_id for n in job.needs if n in self.jobs and self.jobs[n].slurm_id]
         if parents and len(parents) == len(job.needs):
-            params["extra_sbatch"] = [*params.get("extra_sbatch", ()), f"--dependency=afterok:{':'.join(parents)}"]
+            existing = params.get("depends_on") or []
+            params["depends_on"] = [*(existing if isinstance(existing, list) else [existing]), *parents]
         return params
 
     def stop(self, job: Job):
         from matformer.utils import slurm
-        slurm.cancel(job.slurm_id or job.id)
+        slurm.cancel(job.id if slurm.tracked().get(job.id) else (job.slurm_id or job.id))
 
     def command(self, job: Job, payload: dict) -> dict:
         from matformer.utils import slurm
-        return slurm.command(job.slurm_id or job.id, payload.get("cmd", "save"),
+        return slurm.command(job.id if slurm.tracked().get(job.id) else (job.slurm_id or job.id),
+                             payload.get("cmd", "save"),
                              **{k: v for k, v in payload.items() if k not in ("id", "cmd")})
 
     def log(self, job: Job, maximum: int = None, offset: int = None) -> dict:
@@ -439,13 +453,14 @@ class SlurmCluster(Machine):
         if job.log and Path(job.log).is_file():
             return super().log(job, maximum, offset=offset)
         from matformer.utils import slurm
-        text = slurm.log_text(job.slurm_id or job.id, maximum)
+        text = slurm.log_text(job.id if slurm.tracked().get(job.id) else (job.slurm_id or job.id), maximum)
         return {"text": text, "offset": len(text.encode("utf-8"))}
 
     def poll(self):
         super().poll()
         from matformer.utils import slurm
         try:
+            slurm.maintain(apply_chains=True)
             rows = slurm.status(fast=True)
         except Exception:
             return
@@ -455,6 +470,10 @@ class SlurmCluster(Machine):
             step, total = row.get("step"), row.get("total")
             progress = min(0.99, step / total) if (step and total) else job.progress
             host, sid = row.get("host") or "", str(row.get("slurm_id") or "")
+            sig = (state, step, row.get("saved_step"), row.get("seconds_left"), host, sid)
+            if _SLURM_SEEN.get(job.id) != sig:
+                _SLURM_SEEN[job.id] = sig
+                broadcast("slurm_job", _slurm_row_public(row))
             if (job.status, job.step, job.progress, job.host, job.slurm_id) == (state, step, progress, host, sid):
                 continue
             job.set(status=state, step=step, progress=progress, host=host, slurm_id=sid,
@@ -600,10 +619,22 @@ class RunWatch:
         self.cursors.pop(job.id, None)
 
 
-# ── SLURM RPC endpoints (formerly slurm_cmd.py) ─────────────────────────────────────────────────
+# ── SLURM RPC endpoints ─────────────────────────────────────────────────────────────────────────
+def _slurm_row_public(row: dict) -> dict:
+    from matformer.utils import slurm
+    return {
+        "job": row["matformer_id"], "slurm": row["slurm_id"], "state": row["state"],
+        "partition": row["partition"], "nodes": row["nodes"], "gpus": row["gpus"],
+        "step": f"{row['step']}/{row['total']}" if row.get("step") is not None else "",
+        "loss": row["loss"] if row.get("loss") is not None else "",
+        "saved": row.get("saved_step"), "left": slurm.from_seconds(row.get("seconds_left", -1)),
+        "venv": row.get("venv", ""), "host": row.get("host", ""),
+    }
+
+
 def _slurm_rows() -> list:
-    from matformer.interface.commands.slurm import SlurmCommands
-    return SlurmCommands().jobs(fast=True).asdict()["rows"]
+    from matformer.utils import slurm
+    return [_slurm_row_public(r) for r in slurm.status(fast=True)]
 
 
 @rpc("slurm.fields")
@@ -625,18 +656,6 @@ def slurm_fields(conn, p):
 def slurm_watch(conn, p):
     for row in _slurm_rows():
         conn.push("slurm_job", row)
-    if _SLURM_WATCHER[0] is None or not _SLURM_WATCHER[0].is_alive():
-        def _loop():
-            while True:
-                try:
-                    for r in _slurm_rows():
-                        sig = (r["state"], r["step"], r["saved"], r["left"])
-                        if _SLURM_SEEN.get(r["job"]) != sig:
-                            _SLURM_SEEN[r["job"]] = sig
-                            broadcast("slurm_job", r)
-                except Exception:
-                    pass
-                time.sleep(env_variables.SLURM_POLL_INTERVAL)
-        _SLURM_WATCHER[0] = threading.Thread(target=_loop, name="slurm-watch", daemon=True)
-        _SLURM_WATCHER[0].start()
+    if jobs_mod.cluster_available():
+        jobs_mod.machine("cluster")._ensure_loop()
     return {"msg": "watching cluster jobs"}

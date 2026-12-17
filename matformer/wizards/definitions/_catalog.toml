@@ -18,6 +18,7 @@ sections = [
   "parametrization",
   "activation_store",
   "virtual_model",
+  "slurm",
 ]
 
 [default_names]

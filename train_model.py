@@ -40,6 +40,8 @@ def parser() -> argparse.ArgumentParser:
                         "max_rows, steps, keep_weights); without --then-train nothing is trained")
     p.add_argument("--then-train", action="store_true",
                    help="After probing, train at the batch size the probe found")
+    p.add_argument("--backend", default=None, help="Queue backend when submitting to a server (local or cluster)")
+    p.add_argument("--partition", default=None, help="Target SLURM partition (routes to cluster backend)")
     return p
 
 
@@ -60,10 +62,15 @@ def spec_from_args(args) -> dict:
     probe = probe_settings(args.probe) if args.probe is not None else ({} if args.then_train else None)
     if probe is not None and args.then_train:
         probe["apply"] = True
-    return {"config": list(args.cfg or []), "overrides": list(args.override or []),
+    spec = {"config": list(args.cfg or []), "overrides": list(args.override or []),
             "options": options_from_args(args), "device": None if args.device == "auto" else args.device,
             "save_model": not args.no_save_model, "save_plugins": not args.no_save_plugins,
             "sweep": args.sweep, "gpus": args.gpus, "probe": probe}
+    if args.backend:
+        spec["backend"] = args.backend
+    if args.partition:
+        spec["partition"] = args.partition
+    return spec
 
 
 def main(argv=None) -> int:

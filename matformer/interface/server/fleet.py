@@ -302,6 +302,48 @@ def build_server_spec(
     return spec
 
 
+def venv_setup_script(
+    venv_expr: str,
+    target_expr: str = "",
+    *,
+    python_bin: str = "python3",
+    install_matformer: bool = True,
+    extras: Optional[list[str] | str] = None,
+    extra_packages: Optional[list[str] | tuple[str, ...]] = None,
+    no_deps: bool = False,
+    repo_root: Optional[Path] = None,
+) -> str:
+    py_expr = remote_path_expr(python_bin, "python3") if str(python_bin or "").startswith("~") else shlex.quote(str(python_bin or "python3"))
+    extra_suffix = format_install_extras(extras, repo_root=repo_root) if install_matformer else ""
+    pkg_args = []
+    if install_matformer and target_expr:
+        pkg_args.append(f'-e "$TARGET{extra_suffix}"')
+    for pkg in (extra_packages or ()):
+        if str(pkg).strip():
+            pkg_args.append(shlex.quote(str(pkg).strip()))
+    no_deps_flag = " --no-deps" if no_deps else ""
+    install_uv = f'uv pip install --python "$VENV/bin/python"{no_deps_flag} {" ".join(pkg_args)}' if pkg_args else ":"
+    install_pip = f'"$VENV/bin/python" -m pip install --no-cache-dir{no_deps_flag} {" ".join(pkg_args)}' if pkg_args else ":"
+    prefix = f"TARGET={target_expr}; " if target_expr else ""
+    return (
+        f"{prefix}VENV={venv_expr}; PY_BASE={py_expr}; "
+        'if command -v uv >/dev/null 2>&1; then '
+        '  [ -x "$VENV/bin/python" ] || uv venv --python "$PY_BASE" "$VENV"; '
+        f'  {install_uv}; '
+        'else '
+        '  if [ ! -x "$VENV/bin/python" ] || ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then '
+        '    "$PY_BASE" -m venv "$VENV" >/dev/null 2>&1 || "$PY_BASE" -m venv --without-pip "$VENV"; '
+        '    if ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then '
+        '      if command -v curl >/dev/null 2>&1; then curl -fsSL https://bootstrap.pypa.io/get-pip.py | "$VENV/bin/python"; '
+        '      elif command -v wget >/dev/null 2>&1; then wget -qO- https://bootstrap.pypa.io/get-pip.py | "$VENV/bin/python"; '
+        '      else echo "ERROR: cannot bootstrap pip (install uv or python3-venv)" >&2; exit 1; fi; '
+        '    fi; '
+        '  fi; '
+        f'  "$VENV/bin/python" -m pip install --upgrade pip && {install_pip}; '
+        'fi'
+    )
+
+
 def env_install_step(
     target_expr: str, *, create_venv: bool = True, python_path: str = "",
     pip_install: bool = True, extras: Optional[list[str] | str] = None, repo_root: Optional[Path] = None,
@@ -309,22 +351,11 @@ def env_install_step(
     extra_suffix = format_install_extras(extras, repo_root=repo_root)
     pkg_arg = f'"$TARGET{extra_suffix}"'
     if create_venv:
-        script = (
-            f"TARGET={target_expr}; VENV=\"$TARGET/.venv\"; "
-            'if command -v uv >/dev/null 2>&1; then '
-            '  [ -x "$VENV/bin/python" ] || uv venv "$VENV"; '
-            f'  uv pip install --python "$VENV/bin/python" -e {pkg_arg}; '
-            'else '
-            '  if [ ! -x "$VENV/bin/python" ] || ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then '
-            '    python3 -m venv "$VENV" >/dev/null 2>&1 || python3 -m venv --without-pip "$VENV"; '
-            '    if ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then '
-            '      if command -v curl >/dev/null 2>&1; then curl -fsSL https://bootstrap.pypa.io/get-pip.py | "$VENV/bin/python"; '
-            '      elif command -v wget >/dev/null 2>&1; then wget -qO- https://bootstrap.pypa.io/get-pip.py | "$VENV/bin/python"; '
-            '      else echo "ERROR: cannot bootstrap pip (install uv or python3-venv)" >&2; exit 1; fi; '
-            '    fi; '
-            '  fi; '
-            f'  "$VENV/bin/python" -m pip install --upgrade pip && "$VENV/bin/python" -m pip install -e {pkg_arg}; '
-            'fi'
+        script = venv_setup_script(
+            '"$TARGET/.venv"', target_expr,
+            python_bin=python_path or "python3",
+            install_matformer=bool(pip_install),
+            extras=extras, repo_root=repo_root,
         )
         return (f"Preparing Python virtual environment & installing matformer{extra_suffix}", script)
     if pip_install:

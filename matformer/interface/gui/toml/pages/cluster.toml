@@ -64,6 +64,22 @@ do = [{ select_tab = { view = "tabs", index = "end" } }, { cmd = "doctor", into 
 
 [[page.actions]]
 type = "button"
+text = "Analyze"
+variant = "ghost"
+width = 8
+layout = { side = "left", pad = [3, 0] }
+do = [{ cmd = "analyze", into = "log", replace = true, on_error = "analyze: the server did not answer", each = { item = "[{state}/{category}] {job} ({partition} {nodes}x{gpus}g {limit}) wait={wait} est={est_wait} prio={priority}\n    reason: {reason}\n    → {suggestions}", empty = "no jobs to analyze" } }]
+
+[[page.actions]]
+type = "button"
+text = "Setup preview"
+variant = "ghost"
+width = 13
+layout = { side = "left", pad = [3, 0] }
+do = [{ cmd = "setup", args = { apply = false }, into = "log", replace = true, line = "# Target: {result.path} (preview)\n{result.toml}" }]
+
+[[page.actions]]
+type = "button"
 text = "Refresh"
 variant = "ghost"
 width = 7

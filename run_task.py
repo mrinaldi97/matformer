@@ -51,6 +51,7 @@ def parser():
     argp.add_argument('--precision', default=None, help="precision string (default: from config or bf16-mixed)")
     argp.add_argument('--gpus', default=None, help="pin the run to these devices, e.g. '2,3' (CUDA_VISIBLE_DEVICES)")
     argp.add_argument('--backend', default=None, help="queue backend when submitting to a server (local or cluster)")
+    argp.add_argument('--partition', default=None, help="target SLURM partition (routes to cluster backend)")
     argp.add_argument('--server', default=None, metavar='HOST:PORT',
                       help="drive the model loaded on a running server instead of building one here")
     argp.add_argument('--task', default=None,
@@ -140,6 +141,8 @@ def _task_job_spec(args, overrides: list, rt_cfg: dict) -> dict:
         spec["seed"] = rt_cfg["seed"]
     if args.backend:
         spec["backend"] = args.backend
+    if args.partition:
+        spec["partition"] = args.partition
     if args.input:
         spec.update(input=args.input, output=args.output, column=args.column,
                     label=args.label, limit=args.limit)
@@ -171,7 +174,12 @@ def main():
         "precision": args.precision,
     }
     rt_cfg = resolve_runtime_settings(cli_rt, configs, task_name=args.task)
-    is_multi = rt_cfg["device_count"] > 1 or rt_cfg["num_nodes"] > 1 or is_distributed_worker()
+    wants_cluster = (
+        str(args.backend or "").lower() in ("cluster", "slurm")
+        or bool(args.partition)
+        or getattr(configs, "slurm", None) is not None
+    )
+    is_multi = rt_cfg["device_count"] > 1 or rt_cfg["num_nodes"] > 1 or wants_cluster or is_distributed_worker()
 
     if is_multi:
         if args.interactive:

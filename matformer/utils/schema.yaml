@@ -9,6 +9,7 @@ basic_fields:
   LazyDataModuleConfig: [data_root, file_format, split, text_column, transform_fn, max_seq_len, task, label_column, keep_metadata, metadata_columns]
   GenerativeDataModuleConfig: [data_root, engine, entry, program, num_samples, seed, variables, external_data, max_seq_len, task, label_column, keep_metadata]
   ValidationConfig: [every_n_steps, every_n_epochs, every_percent_steps, ref_task]
+  SlurmConfig: [partition, nodes_count, gpus_per_node, gpu_model, time, venv, exclusive, requeue, chain_depth, autotune]
 
 registry_fields:
   model_class: model

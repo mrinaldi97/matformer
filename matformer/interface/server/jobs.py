@@ -78,7 +78,9 @@ class Resources:
         if pin and gpus != len(pin):
             raise ValueError(f"'gpus={flat.get('gpus')}' pins {len(pin)} devices, which cannot be reconciled with device_count={gpus}")
         share = str(flat.get("share") or flat.get("force")).strip().lower() in ("1", "true", "yes", "on", "force", "share")
-        return cls(gpus=gpus, nodes=int(flat.get("num_nodes") or flat.get("nodes") or 1), devices=pin,
+        raw_nodes = flat.get("num_nodes") or flat.get("nodes") or flat.get("nodes_count") or 1
+        nodes = 0 if str(raw_nodes).strip().lower() == "auto" else int(raw_nodes)
+        return cls(gpus=gpus, nodes=nodes, devices=pin,
                    share=share, flexible=not pin and not (flat.get("device_count") or flat.get("num_devices") or flat.get("gpus_per_node")))
 
     @property
@@ -450,10 +452,20 @@ def machines() -> dict:
     return found
 
 
+def _merged_slurm_request(spec: dict, params: dict | None = None) -> dict:
+    from matformer.utils import slurm
+    yaml_slurm = slurm.extract_slurm_config(spec)
+    out = dict(params or {})
+    if yaml_slurm:
+        out = {**yaml_slurm, **out, "slurm": {**yaml_slurm, **(out.get("slurm") or {})}}
+    return out
+
+
 def machine_for(params: dict = None):
-    flat = {**(params or {}), **((params or {}).get("options") or {})}
+    flat = {**(params or {}), **((params or {}).get("options") or {}), **((params or {}).get("slurm") or {})}
     backend = str(flat.get("backend") or "").lower()
-    if backend in ("cluster", "slurm") or (backend not in ("local", "standalone") and flat.get("partition") and cluster_available()):
+    wants_cluster = bool(flat.get("partition") or (params or {}).get("slurm"))
+    if backend in ("cluster", "slurm") or (backend not in ("local", "standalone") and wants_cluster and cluster_available()):
         return machine("cluster")
     return machine("local") if backend in ("local", "standalone") else machine()
 
@@ -533,12 +545,13 @@ def submit_training(params: dict) -> dict:
     spec, name, project = training_spec(params)
     if spec.get("config"):
         spec["config"] = _validate_config_paths(spec["config"])
-    target, points = machine_for(params), sweep_of(spec)
+    eff_params = _merged_slurm_request(spec, params)
+    target, points = machine_for(eff_params), sweep_of(spec)
     if not points:
-        queued = [_training(name, project, spec, params, target)]
+        queued = [_training(name, project, spec, eff_params, target)]
         out = {"run": queued[0].id, "jobs": [queued[0].id], "msg": f"queued {queued[0].id}"}
     else:
-        queued = [_training(f"{name}-{pt.name}", project, {**spec, "sweep": str(pt.index), "name": f"{name}-{pt.name}"}, params, target, group=name) for pt in points]
+        queued = [_training(f"{name}-{pt.name}", project, {**spec, "sweep": str(pt.index), "name": f"{name}-{pt.name}"}, eff_params, target, group=name) for pt in points]
         out = {"run": queued[0].id, "jobs": [j.id for j in queued], "sweep": name, "runs": len(queued),
                "msg": f"queued sweep '{name}' ({len(queued)} runs)"}
     if any(_live_session_blocking(target, j) for j in queued):
@@ -563,7 +576,8 @@ def submit_task(spec: dict, name: str = None, project: str = None, **request) ->
     if not spec.get("cfg") and not spec.get("model") and not spec.get("checkpoint"):
         raise ValueError("a task job needs a model, checkpoint, or config files")
     label = name or spec.get("name") or Path(str(spec.get("input") or "task")).stem or "task"
-    req = {**{k: spec[k] for k in ("backend", "partition", "time", "account", "qos", "nodes", "gpus") if k in spec}, **request}
+    req = {**{k: spec[k] for k in ("backend", "partition", "time", "account", "qos", "nodes", "gpus", "slurm") if k in spec}, **request}
+    req = _merged_slurm_request(spec, req)
     return enqueue("task", label, project or mode, spec, entry=TASK, request=req)
 
 
