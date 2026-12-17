@@ -2,7 +2,7 @@
 
 These do not open a display: the canvas itself is exercised by the GUI screenshots.
 """
-from matformer.interface.gui.tk.tkplot import _decimate, _fmt
+from matformer.interface.gui.core.plot_math import decimate as _decimate, fmt_tick as _fmt
 
 
 def test_decimation_keeps_spikes_within_budget():

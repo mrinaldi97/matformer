@@ -1,30 +1,16 @@
-# matformer/interface/gui/theme.py
-"""The design system. Everything visual flows from here: token palettes in app.toml, three button
-tiers (Accent / Default / Ghost / Danger), flat surfaces raised by tone not bevel (lightcolor ==
-darkcolor == background), hairlines instead of grooves, focus rings on inputs, slim arrow-less
-scrollbars, custom rounded check/radio indicators, and a central THEMED registry so a theme switch
-re-paints literally everything (tags, dots, menus, popdowns included — dark mode is fully applied
-or it is a lie).
-
-Keys: pages use the semantic tokens (bg sidebar surface hover zebra border border_strong text
-muted faint accent accent_soft accent_fg ok warn err err_soft). app.toml [themes.*] may define any
-subset; aliases (panel->sidebar, field->surface, fg->text, sel->accent, on_accent->accent_fg)
-keep older widgets working."""
+"""Tk design system driven by Layer-1 UI tokens (toml/ui_tokens.toml)."""
 import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
-FAMILIES = ("Inter", "Noto Sans", "Segoe UI", "DejaVu Sans", "TkDefaultFont")
-MONOS = ("DejaVu Sans Mono", "Liberation Mono", "Consolas", "TkFixedFont")
+from matformer.interface.gui.core.spec import ui_tokens
+
+_TYPO = ui_tokens().get("typography") or {}
+_SPACE = ui_tokens().get("spacing") or {}
+FAMILIES = tuple(_TYPO.get("families") or ("Inter", "Noto Sans", "Segoe UI", "DejaVu Sans", "TkDefaultFont"))
+MONOS = tuple(_TYPO.get("monos") or ("DejaVu Sans Mono", "Liberation Mono", "Consolas", "TkFixedFont"))
 ALIASES = {"panel": "sidebar", "field": "surface", "fg": "text", "sel": "accent",
            "on_accent": "accent_fg", "grid": "zebra"}
-
-THEMED = []           # (widget, fn(widget, palette)) — re-applied on every theme switch
-
-
-def themed(widget, fn):
-    THEMED.append((widget, fn))
-    return widget
 
 
 def palette_of(cfg, name):
@@ -106,9 +92,7 @@ _ELEMENTS_MADE = set()
 
 
 def build_images(p):
-    """Check/radio indicators + status dots for one palette, stored on theme.IND. Images are
-    created once per process and repainted on every theme switch."""
-    d = 14
+    d = int(_SPACE.get("indicator_size", 14))
     specs = {
         "check": lambda x, y: p["border_strong"] if _border(x, y, d) else p["bg"],
         "check_on": lambda x, y: _checked_paint(x, y, p),
@@ -157,7 +141,8 @@ IND = {}
 def apply(root, name, p, fonts=None):
     fonts = fonts or {}
     fam, mfam = pick_family(root, fonts.get("family") or None), pick_family(root, None, mono=True)
-    ui, mono = int(fonts.get("ui", 9)), int(fonts.get("mono", 9))
+    ui = int(fonts.get("ui", _TYPO.get("ui_size", 9)))
+    mono = int(fonts.get("mono", _TYPO.get("mono_size", 9)))
     for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkIconFont", "TkCaptionFont",
                   "TkSmallCaptionFont", "TkTooltipFont"):
         try:
@@ -217,7 +202,6 @@ def apply(root, name, p, fonts=None):
     root.option_add("*TCombobox*Listbox.foreground", p["text"])
     root.option_add("*TCombobox*Listbox.selectBackground", p["accent_soft"])
     root.option_add("*TCombobox*Listbox.selectForeground", p["text"])
-    root.option_add("*TCombobox*Listbox.border*", p["border"])
 
     # indicators: custom rounded images
     if "mt.check" not in _ELEMENTS_MADE:
@@ -291,8 +275,6 @@ def apply(root, name, p, fonts=None):
         s.configure(sp, background=p["bg"], sashwidth=5, sashpad=0, relief="flat", gripcount=0,
                     lightcolor=p["bg"], darkcolor=p["bg"])
 
-    THEMED[:] = [(w, fn) for (w, fn) in THEMED if w.winfo_exists()]
-
 
 def menu_colors(p):
     return dict(bg=p["surface"], fg=p["text"], activebackground=p["accent"],
@@ -358,7 +340,7 @@ _EXT = {".yaml": "config", ".yml": "config", ".json": "dataset", ".jsonl": "data
 # ── programmatic fallback (12x12 blocks, painted at any size) ────────────────────────────────
 _SHAPES = {
     "dir":     [(0, 3, 2, 5, "#c8a030"), (0, 4, 12, 12, "#e8b840"), (1, 5, 11, 11, "#f8d878")],
-    "file":    [(1, 0, 11, 14, "#f8f8f8"), (0, 0, 12, 1, "#808080"), (0, 13, 12, 14, "#808080"),
+    "file":    [(1, 0, 11, 12, "#f8f8f8"), (0, 0, 12, 1, "#808080"), (0, 11, 12, 12, "#808080"),
                 (2, 3, 10, 4, "#b0b0b0"), (2, 6, 10, 7, "#b0b0b0"), (2, 9, 8, 10, "#b0b0b0")],
     "model":   [(3, 3, 9, 9, "#405080"), (4, 4, 8, 8, "#7890c0"), (0, 4, 3, 5, "#808080"),
                 (0, 7, 3, 8, "#808080"), (9, 4, 12, 5, "#808080"), (9, 7, 12, 8, "#808080"),
@@ -366,7 +348,7 @@ _SHAPES = {
                 (7, 9, 8, 12, "#808080")],
     "dataset": [(2, 2, 10, 4, "#3f8f6f"), (2, 5, 10, 7, "#4fa883"), (2, 8, 10, 10, "#3f8f6f"),
                 (2, 1, 10, 2, "#5fc89f"), (2, 10, 10, 11, "#2f7059")],
-    "config":  [(1, 0, 11, 14, "#f8f8f8"), (2, 2, 4, 4, "#c05020"), (5, 3, 10, 4, "#b0b0b0"),
+    "config":  [(1, 0, 11, 12, "#f8f8f8"), (2, 2, 4, 4, "#c05020"), (5, 3, 10, 4, "#b0b0b0"),
                 (2, 6, 4, 8, "#c05020"), (5, 7, 10, 8, "#b0b0b0"), (2, 10, 4, 12, "#c05020"),
                 (5, 11, 10, 12, "#b0b0b0")],
     "run":     [(1, 10, 3, 12, "#0a246a"), (4, 7, 6, 12, "#0a246a"), (7, 4, 9, 12, "#0a246a"),
@@ -423,20 +405,23 @@ class IconManager:
     def __init__(self):
         self.theme = "auto"
         self.cache = {}
-        self._miss = set()
+        self._installed = None
 
     def set_theme(self, name):
         if name != self.theme:
             self.theme = name or "auto"
             self.cache.clear()
-            self._miss.clear()
+            self._installed = None
 
     def _candidates(self):
         if self.theme in ("", "none"):
             return []
         if self.theme == "auto":
+            if self._installed is None:
+                self._installed = installed_themes()
+            avail = set(self._installed)
             return [t for t in ("Adwaita", "Yaru", "breeze", "Breeze", "Papirus", "Numix",
-                                "gnome", "hicolor") if t in installed_themes()] or installed_themes()
+                                "gnome", "hicolor") if t in avail] or list(self._installed)
         return [self.theme]
 
     def _find_file(self, fname, size):

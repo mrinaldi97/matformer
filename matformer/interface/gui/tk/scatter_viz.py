@@ -1,20 +1,11 @@
-# matformer/interface/gui/tk/scatter_viz.py
-"""Generic, toolkit-only 2D/3D interactive plot renderer consuming Plot / Plot3D payloads.
-
-Zero domain logic, zero RPCs. Features:
-  - Explicit tool modes: Select, Pan/Move, Zoom, Pin Point (+) — prevents accidental clicks
-  - Floating high-contrast in-canvas hover tooltip (never clipped by the bottom dock)
-  - Persistent pinned crosses + accumulating live overlays + external point highlight
-  - 3D perspective scatter & trails with mouse-drag trackball rotation
-  - Replayable generation trajectories (Play/Pause/Scrub)
-  - Unified Export dialog (image settings + JSON/CSV)
-"""
+"""Domain-agnostic 2D/3D interactive scatter/trajectory canvas consuming Plot / Plot3D payloads."""
 from __future__ import annotations
 
 import math
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from matformer.interface.gui.core.plot_math import clip_polyline
 from matformer.interface.gui.tk import theme
 from matformer.utils.presentations.viz_objects import Plot, Plot3D
 
@@ -204,6 +195,12 @@ class InteractivePlotCanvas(ttk.Frame):
         self._compute_bounds()
         self.reset_view()
         self._sync_mirrors("set_plot", self._raw_payload)
+
+    def sync_from(self, other, *, mirror: bool = True):
+        if getattr(other, "_raw_payload", None) is not None:
+            self.set_plot(other._raw_payload)
+        if mirror and hasattr(other, "_mirrors") and self not in other._mirrors:
+            other._mirrors.append(self)
 
     def _sync_mirrors(self, method_name: str, *args, **kwargs):
         alive = []
@@ -535,10 +532,9 @@ class InteractivePlotCanvas(ttk.Frame):
             n = min(len(s.x), len(s.y))
             r = max(2.8, s.size)
             if s.kind == "line" and n >= 2:
-                pts = []
-                for i in range(n):
-                    pts.extend(self._to_screen_2d(s.x[i], s.y[i], w, h, pad))
-                c.create_line(*pts, fill=color, width=1.8)
+                raw_pts = [self._to_screen_2d(s.x[i], s.y[i], w, h, pad) for i in range(n)]
+                for chunk in clip_polyline(raw_pts, pl, pt, w - pr, h - pb):
+                    c.create_line(*[v for pt_xy in chunk for v in pt_xy], fill=color, width=1.8)
                 continue
             for i in range(n):
                 sx, sy = self._to_screen_2d(s.x[i], s.y[i], w, h, pad)
@@ -547,7 +543,7 @@ class InteractivePlotCanvas(ttk.Frame):
                 pid = s.ids[i] if i < len(s.ids) else f"{si}:{i}"
                 is_sel = pid in self._selected_ids
                 is_hi = self._highlighted_id is not None and str(pid) == self._highlighted_id
-                outline = "#111111" if is_sel else ""
+                outline = p["text"] if is_sel else ""
                 ow = 2 if is_sel else 0
                 c.create_oval(sx - r, sy - r, sx + r, sy + r, fill=color, outline=outline, width=ow)
                 info = {
@@ -563,17 +559,16 @@ class InteractivePlotCanvas(ttk.Frame):
         if hi_pt is not None:
             sx, sy = hi_pt["sx"], hi_pt["sy"]
             c.create_oval(sx - 10, sy - 10, sx + 10, sy + 10, outline="#f59e0b", width=3)
-            c.create_oval(sx - 5, sy - 5, sx + 5, sy + 5, fill="#f59e0b", outline="#111111", width=1.5)
+            c.create_oval(sx - 5, sy - 5, sx + 5, sy + 5, fill="#f59e0b", outline=p["text"], width=1.5)
         for ov in self._plot.overlays:
-            color = ov.color or "#111111"
+            color = p["text"] if (not ov.color or ov.color == "#111111") else ov.color
             if ov.name and not ov.name.startswith("_"):
                 legend_items.append((ov.name, color, "x"))
             n = min(len(ov.x), len(ov.y))
             if ov.kind == "trail" and n >= 2:
-                pts = []
-                for i in range(n):
-                    pts.extend(self._to_screen_2d(ov.x[i], ov.y[i], w, h, pad))
-                c.create_line(*pts, fill=color, width=2, dash=(4, 2))
+                raw_pts = [self._to_screen_2d(ov.x[i], ov.y[i], w, h, pad) for i in range(n)]
+                for chunk in clip_polyline(raw_pts, pl, pt, w - pr, h - pb):
+                    c.create_line(*[v for pt_xy in chunk for v in pt_xy], fill=color, width=2, dash=(4, 2))
             for i in range(n):
                 sx, sy = self._to_screen_2d(ov.x[i], ov.y[i], w, h, pad)
                 is_head = (ov.kind == "trail" and i == n - 1)
@@ -630,7 +625,7 @@ class InteractivePlotCanvas(ttk.Frame):
                     "meta": s.meta[i] if i < len(s.meta) else {},
                 }))
         for ov in self._plot.overlays:
-            color = ov.color or "#111111"
+            color = p["text"] if (not ov.color or ov.color == "#111111") else ov.color
             if ov.name and not ov.name.startswith("_"):
                 legend_items.append((ov.name, color, "x"))
             zs = ov.z if ov.z is not None else [0.0] * len(ov.x)
@@ -661,7 +656,7 @@ class InteractivePlotCanvas(ttk.Frame):
                 if hi:
                     c.create_oval(sx - 10, sy - 10, sx + 10, sy + 10, outline="#f59e0b", width=3)
                 c.create_oval(sx - r, sy - r, sx + r, sy + r, fill=color,
-                              outline="#111111" if sel else "", width=2 if sel else 0)
+                              outline=p["text"] if sel else "", width=2 if sel else 0)
             self._screen_pts.append(info)
         if legend_items:
             self._draw_legend(c, w, p, legend_items[:12])
@@ -1037,7 +1032,7 @@ class InteractivePlotCanvas(ttk.Frame):
             },
             "data": {
                 "default_filename": self._plot.title or "scatter_data",
-                "granularities": [("Points table", "raw")],
+                "granularities": [("raw", "Points table")],
             },
             "on_export_image": _do_image,
             "on_export_data": _do_data,

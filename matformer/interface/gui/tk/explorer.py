@@ -2,6 +2,9 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
 from matformer.interface.gui.core import spec
+from matformer.interface.gui.core.controllers import NavHistory
+from matformer.interface.gui.core.expr import format_bytes as human
+from matformer.interface.gui.core.files import RemoteFSProvider as FS, URI_PREFIXES
 from matformer.interface.gui.tk import theme
 from matformer.interface.gui.tk.theme import icon, icon_for
 from matformer.interface.gui.tk.widgets import (Console, dismiss, fit_dialog, fmt_time, popup, tip, tooltip)
@@ -10,27 +13,10 @@ CELL_W, CELL_H = 112, 108
 COMPLETE_DEBOUNCE_MS = 150
 COMPLETE_BLUR_MS = 120
 TYPEAHEAD_RESET_MS = 700
-URI_PREFIXES = (
-    "hf://",
-    "$DATA_ASSETS/",
-    "$CHECKPOINT_ASSETS/",
-    "$CONFIG_ASSETS/",
-    "$LOG_ASSETS/",
-    "$EXPERIMENT_ASSETS/",
-    "$STORE_ASSETS/",
-    "$ASSETS/",
-)
 
 
 def join(base, name):
     return base.rstrip("/") + "/" + name
-
-
-def human(n):
-    for unit in ("B", "K", "M", "G", "T", "P"):
-        if abs(n) < 1024 or unit == "P":
-            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
-        n /= 1024
 
 
 def _ext_ok(row, exts):
@@ -100,37 +86,6 @@ def build_rsync_request(src_name, src_spec, src_path, dst_name, dst_spec, dst_di
     raise ValueError(
         f"Cannot rsync between '{src_name}' and '{dst_name}': add an SSH config block to the remote server."
     )
-
-
-class NavHistory:
-    def __init__(self):
-        self.back_stack = []
-        self.fwd_stack = []
-
-    def push(self, current, target):
-        if current and target and current != target:
-            self.back_stack.append(current)
-            self.fwd_stack.clear()
-
-    def go_back(self, current):
-        if not self.back_stack:
-            return None
-        prev = self.back_stack.pop()
-        if current:
-            self.fwd_stack.append(current)
-        return prev
-
-    def go_forward(self, current):
-        if not self.fwd_stack:
-            return None
-        nxt = self.fwd_stack.pop()
-        if current:
-            self.back_stack.append(current)
-        return nxt
-
-    def clear(self):
-        self.back_stack.clear()
-        self.fwd_stack.clear()
 
 
 class _PathCompleter:
@@ -265,11 +220,7 @@ class _PathCompleter:
         if srv is not None and srv.up:
             self._seq += 1
             seq = self._seq
-            srv.call(
-                "fs.complete",
-                {"prefix": text},
-                lambda res, s=seq, loc=local, t=tab: self._got(s, loc, res, t),
-            )
+            FS.complete(srv, text, lambda res, s=seq, loc=local, t=tab: self._got(s, loc, res, t))
         else:
             self._show(local, tab)
 
@@ -371,8 +322,6 @@ class Explorer(ttk.Frame):
         self.menu_spec, self.blank_spec = menu, blank_menu
         self.path, self.rows = "", []
         self._history = NavHistory()
-        self._back = self._history.back_stack
-        self._fwd = self._history.fwd_stack
         self._sort_key, self._sort_reverse = "name", False
         self._tree_meta = {}
         self._build_toolbar()
@@ -467,7 +416,10 @@ class Explorer(ttk.Frame):
                 tip(assets_btn, "Selectively sync asset folders across servers")
         self.places_bar = ttk.Frame(self)
         self.places_bar.pack(fill="x", padx=6, pady=(0, 3))
-        self.winfo_toplevel().bind("<Control-l>", self._edit_path, add="+")
+        top_win = self.winfo_toplevel()
+        bind_id = top_win.bind("<Control-l>", self._edit_path, add="+")
+        self.bind("<Destroy>", lambda _e, tw=top_win, bid=bind_id: (
+            tw.unbind("<Control-l>", bid) if tw.winfo_exists() else None), add="+")
 
     def repaint(self, p):
         try:
@@ -488,8 +440,8 @@ class Explorer(ttk.Frame):
             self._populate_tree_root()
 
     def _update_nav_buttons(self):
-        self.back_btn.configure(state="normal" if self._history.back_stack else "disabled")
-        self.fwd_btn.configure(state="normal" if self._history.fwd_stack else "disabled")
+        self.back_btn.configure(state="normal" if self._history.can_back else "disabled")
+        self.fwd_btn.configure(state="normal" if self._history.can_forward else "disabled")
 
     def _show_crumb(self):
         self.entry.delete(0, "end")
@@ -551,7 +503,7 @@ class Explorer(ttk.Frame):
             self._render_places(rs)
             if not self.path:
                 self.navigate(rs[0]["path"], history=False)
-        self.server.call("fs.roots", None, done)
+        FS.roots(self.server, done)
 
     def navigate(self, path, *, history=True):
         self._completer.hide()
@@ -560,22 +512,25 @@ class Explorer(ttk.Frame):
             return self.app.open_model(path, self._server_name or self.app.server_var.get())
         target = path or "/"
         if history:
-            self._history.push(self.path, target)
+            if self.path and self._history.current != self.path:
+                self._history.push(self.path)
+            self._history.push(target)
+        elif self._history.current is None:
+            self._history.push(target)
         self.path = target
         self._update_nav_buttons()
         self._show_crumb()
         if not self.server.up:
             return self.info.configure(text=f"{self.server.name} is offline")
-        self.server.call("fs.list", {"path": self.path},
-                         lambda rows, p=self.path: self._show(rows, p))
+        FS.list_dir(self.server, self.path, lambda rows, p=self.path: self._show(rows, p))
 
     def go_back(self):
-        prev = self._history.go_back(self.path)
+        prev = self._history.back()
         if prev:
             self.navigate(prev, history=False)
 
     def go_forward(self):
-        nxt = self._history.go_forward(self.path)
+        nxt = self._history.forward()
         if nxt:
             self.navigate(nxt, history=False)
 
@@ -656,8 +611,7 @@ class Explorer(ttk.Frame):
                 path = tags[0] if tags else None
                 if path and len(kids) == 1 and self.tree.item(kids[0], "text") == "...":
                     self.tree.delete(kids[0])
-                    self.server.call("fs.list", {"path": path},
-                                     lambda rows, n=node, p=path: self._fill_tree(n, rows, p))
+                    FS.list_dir(self.server, path, lambda rows, n=node, p=path: self._fill_tree(n, rows, p))
             except tk.TclError:
                 return
 
@@ -859,7 +813,7 @@ class Explorer(ttk.Frame):
             self.app.toast(f"moved {name} -> {dst_name}/")
             self.refresh_fs()
 
-        self.server.call("fs.rename", {"path": src_clean, "to": target}, _done)
+        FS.rename(self.server, src_clean, target, _done)
 
     def _on_grid_move(self, src_item, dst_folder):
         if not src_item or not dst_folder or dst_folder.get("kind") != "dir":
@@ -905,23 +859,20 @@ class Explorer(ttk.Frame):
     def mkdir(self):
         name = simpledialog.askstring("New folder", "Name:", parent=self)
         if name:
-            self.server.call("fs.mkdir", {"path": join(self.path, name)},
-                             lambda r: self.refresh_fs())
+            FS.mkdir(self.server, join(self.path, name), lambda r: self.refresh_fs())
 
     def rename(self, path):
         name = path.rsplit("/", 1)[-1]
         new = simpledialog.askstring("Rename", "New name:", initialvalue=name, parent=self)
         if new and new != name:
-            self.server.call("fs.rename", {"path": path, "to": join(path.rsplit("/", 1)[0], new)},
-                             lambda r: self.refresh_fs())
+            FS.rename(self.server, path, join(path.rsplit("/", 1)[0], new), lambda r: self.refresh_fs())
 
     def delete(self, path):
         if messagebox.askyesno("Delete", f"Delete {path.rsplit('/', 1)[-1]} from the server?", parent=self):
-            self.server.call("fs.delete", {"path": path}, lambda r: self.refresh_fs())
+            FS.delete(self.server, path, lambda r: self.refresh_fs())
 
     def fav(self, path, kind):
-        self.server.call("fav.add", {"kind": kind, "item": path},
-                         lambda r: self.app.toast(f"added to {kind}: {path}"))
+        FS.add_favorite(self.server, kind, path, lambda r: self.app.toast(f"added to {kind}: {path}"))
 
     def server_changed(self):
         self._history.clear()
@@ -1206,6 +1157,15 @@ class _SyncPane(ttk.Frame):
 
     def _on_server_change(self):
         self.path = ""
+        name = self.server_name()
+        srv = self.server()
+        if name == "local_instance" and srv is not None and not srv.up and getattr(self.app, "_local_instance_port", None) is None:
+            if self.app.renderer.confirm(
+                self.app,
+                "Local instance is not running.\n\nDo you want to launch a local Matformer server now?",
+                self.winfo_toplevel(),
+            ):
+                self.app.do_start_local_server(ask_if_missing=True)
         self._last_up = self._update_status()
         self.load_roots()
 
@@ -1276,7 +1236,7 @@ class _SyncPane(ttk.Frame):
             dest = target or (rs[0]["path"] if rs else "/")
             self.navigate(dest)
 
-        srv.call("fs.roots", None, done)
+        FS.roots(srv, done)
 
     def navigate(self, path):
         self._completer.hide()
@@ -1290,7 +1250,7 @@ class _SyncPane(ttk.Frame):
             self.tree.delete(*self.tree.get_children())
             self.info.configure(text=f"{self.server_name()} is offline")
             return
-        srv.call("fs.list", {"path": self.path}, lambda rows, p=self.path: self._fill(rows, p))
+        FS.list_dir(srv, self.path, lambda rows, p=self.path: self._fill(rows, p))
 
     def _fill(self, rows, expected_path):
         if not self.winfo_exists() or expected_path != self.path:
@@ -1467,11 +1427,11 @@ class RsyncDialog(tk.Toplevel):
                         self.status_lbl.configure(text=f"Sync {status}: {j[3]}")
                         self.log.put(f"Job {j[1]} {status}: {reason}\n", "err")
 
-            runner.call("jobs.get", {"id": jid}, _checked)
+            FS.poll_job(runner, jid, _checked)
         self._schedule_poll()
 
     def _connect_peer_server(self):
-        from matformer.interface.gui.tk.splash import ServerPickerDialog
+        from matformer.interface.gui.core.app import open_server_picker
 
         def _picked(name):
             if not self.winfo_exists() or not name:
@@ -1485,7 +1445,7 @@ class RsyncDialog(tk.Toplevel):
                 self.left.set_server(name)
             self.status_lbl.configure(text=f"Connecting to '{name}' in background…")
 
-        ServerPickerDialog(self.app, parent=self, on_pick=_picked, switch_active=False)
+        open_server_picker(self.app, parent=self, on_pick=_picked, switch_active=False)
 
     def _on_pane_navigate(self, src_pane, action, target):
         if not self.sync_nav_var.get():
@@ -1617,7 +1577,7 @@ class RsyncDialog(tk.Toplevel):
             if hasattr(self.app, "toast"):
                 self.app.toast(f"synced {item['name']}")
 
-        runner.call("fs.rsync", params, done)
+        FS.rsync(runner, params, done)
 
 
 def pick(app, parent, root="", exts=(), server=None, title="Browse files on the server"):

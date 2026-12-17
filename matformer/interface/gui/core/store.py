@@ -1,16 +1,4 @@
-"""Activation-store and vector verbs (unified, DRY, frontend-independent).
-
-Handles BOTH `activations` and `steering` (Vectors) workbenches as well as detached
-visualization windows:
-  - Dynamic databank & socket-address discovery (`store.databanks` / `vectors.databanks`)
-  - Explicit on-demand summary (never auto-runs on open or document click)
-  - Cached & abortable job-backed 2D/3D PCA/UMAP/t-SNE reductions (`Plot` / `Plot3D`)
-  - Pinned coordinates (`store.inverse_project`) & cluster centroids (`store.centroid`) with
-    copy-to-clipboard / send-to-steering / save-to-store / export actions
-  - Accumulating live text/dataset projections onto frozen space (black crosses) &
-    live/stored generation trajectory replay + GIF export
-  - Click-to-highlight sequences & detachable Sequences window
-"""
+"""Activation-store and vector workbench handlers (Layer 2 — pure Python)."""
 from __future__ import annotations
 
 import json
@@ -142,15 +130,6 @@ def need_store(app, page, ctx):
         app.toast("choose a store file first", error=True)
         return False
     return True
-
-
-@handler("prefill_socket")
-def prefill_socket(app, page, ctx):
-    row = ctx.get("row") or {}
-    if not row:
-        return
-    page.set_value("socket", row.get("address") or "")
-    page.set_value("alpha", row.get("alpha") or 1.0)
 
 
 @handler("seed_store")
@@ -856,6 +835,15 @@ def store_highlight_sequence(app, page, ctx):
 @handler("detach_sequences")
 def detach_sequences(app, page, ctx):
     """Open a detachable, live-searchable Sequences window linked to this page's scatter plot."""
+    pm = getattr(app, "panel_manager", None)
+    raw_pid = str(getattr(page, "page_id", "") or "")
+    base_id = raw_pid.split("::", 1)[0]
+    if pm is not None and pm.get(base_id, "sequences") is not None:
+        if "::" in raw_pid:
+            pm.duplicate_panel(base_id, "sequences")
+        else:
+            pm.open_detached(base_id, "sequences", hide_docked=True)
+        return
     rows = page.data.get("sequences") or []
     if isinstance(rows, dict):
         rows = rows.get("rows") or []
@@ -967,16 +955,30 @@ def notify_live_visualizers(app, *, text: str = None, generation_id: str = None)
     if not getattr(app, "server", None) or not app.server.up:
         return
     candidates = []
-    cur_id = getattr(app, "current", None)
-    if cur_id in ("activations", "steering"):
-        pg = getattr(app, "pages", {}).get(cur_id)
-        if pg is not None:
-            candidates.append(pg)
+    seen_plots = set()
+
+    def _add_candidate(pg):
+        if pg is None:
+            return
+        base_id = str(getattr(pg, "page_id", "") or "").split("::", 1)[0]
+        if base_id not in ("activations", "steering"):
+            return
+        pw = pg.refs.get("scatter_plot")
+        if pw is None or id(pw) in seen_plots:
+            return
+        seen_plots.add(id(pw))
+        candidates.append(pg)
+
+    for pid in ("activations", "steering"):
+        _add_candidate(getattr(app, "pages", {}).get(pid))
     for win, pg in getattr(app, "_detached_windows", []) or []:
-        if getattr(pg, "page_id", "") in ("activations", "steering"):
-            if hasattr(win, "winfo_exists") and not win.winfo_exists():
-                continue
-            candidates.append(pg)
+        if hasattr(win, "winfo_exists") and not win.winfo_exists():
+            continue
+        _add_candidate(pg)
+    pm = getattr(app, "panel_manager", None)
+    if pm is not None:
+        for pg in pm.detached_pages():
+            _add_candidate(pg)
     for pg in candidates:
         rid = pg.data.get("reduction_id")
         if not rid or not bool(_val(pg, "viz_live", False)):
@@ -1021,16 +1023,6 @@ def notify_live_visualizers(app, *, text: str = None, generation_id: str = None)
                     and p.renderer.plot_overlay(pw, "live", res["points"], color="#111111", append=True)
                 ),
             )
-
-
-@handler("steer_set_alpha")
-def steer_set_alpha(app, page, ctx):
-    row = (ctx or {}).get("row") or {}
-    pid = row.get("id") or row.get("name")
-    val = (ctx or {}).get("value")
-    if not pid or val is None or not app.server.up:
-        return
-    app.server.call("steer.set_alpha", {"id": pid, "alpha": float(val)})
 
 
 @handler("whole_model_cluster_map")
@@ -1081,6 +1073,8 @@ def whole_model_cluster_map(app, page, ctx):
         def _after(msg):
             app.toast(msg)
             page.fetch(["params"])
+            if hasattr(app, "ctrl"):
+                app.ctrl.broadcast_task_state()
             win.reload()
 
         def _zero():
@@ -1146,7 +1140,17 @@ def store_step_address(app, page, ctx):
 
 @handler("store_detach_plot")
 def store_detach_plot(app, page, ctx):
-    """Detach the active InteractivePlotCanvas into a decorated live-mirrored window with compact controls."""
+    """Detach or duplicate the active scatter panel via the unified PanelManager (fallback to plot mirror)."""
+    pm = getattr(app, "panel_manager", None)
+    raw_pid = str(getattr(page, "page_id", "") or "")
+    base_id = raw_pid.split("::", 1)[0]
+    panel_id = "scatter_3d_explorer" if base_id == "steering" else "scatter"
+    if pm is not None and pm.get(base_id, panel_id) is not None:
+        if "::" in raw_pid:
+            pm.duplicate_panel(base_id, panel_id)
+        else:
+            pm.open_detached(base_id, panel_id, hide_docked=True)
+        return
     plot = page.refs.get("scatter_plot")
     if plot is None:
         return app.toast("no plot to detach", error=True)
@@ -1199,11 +1203,6 @@ def store_detach_plot(app, page, ctx):
     ])
     title = f"Detached Plot — {cur_addr or page.spec['page'].get('title', 'Explorer')} ({app.server_name})"
     page.renderer.detach_plot(app, title, plot, controls=controls)
-
-
-@handler("no_op")
-def no_op(app, page, ctx):
-    return None
 
 
 @handler("internals_banner")

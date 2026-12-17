@@ -53,6 +53,7 @@ do = [ { handler = "runs_export_progress" } ]
 # ── Run selector, status badge & live controls ───────────────────────────────────────────
 [[view]]
 type = "row"
+id = "detail_run_bar"
 layout = { stretch = "x", pad = [0, [0, 4]] }
 children = [
   { type = "label", text = "Run", layout = { pad = [[0, 6], 0] } },
@@ -78,7 +79,7 @@ type = "tabs"
 id = "detail_tabs"
 layout = { stretch = "both", grow = true }
 children = [
-  { tab = "Metric Plots", type = "box", children = [
+  { tab = "Metric Plots", type = "box", detachable = true, closable = true, detach_controls = ["detail_run_bar"], children = [
     { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
       { type = "label", text = "Smooth" },
       { type = "slider", id = "smooth", from = 0, to = 0.99, default = 0.0, length = 130, layout = { pad = [6, 0] }, do = [ { handler = "runs_apply_smooth" } ] },
@@ -93,7 +94,7 @@ children = [
     ] },
     { type = "plot_grid", id = "detail_grid", source = "plot_state", default_cols = 2, layout = { stretch = "both", grow = true } },
   ] },
-  { tab = "Metrics Table", type = "box", fetch = ["metrics_table"], children = [
+  { tab = "Metrics Table", type = "box", detachable = true, closable = true, fetch = ["metrics_table"], children = [
     { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
       { type = "label", text = "Filter:", layout = { pad = [[0, 6], 0] } },
       { type = "entry", id = "detail_metrics_filter", filter_on = "detail_metrics_table", layout = { stretch = "x", grow = true } },
@@ -105,7 +106,7 @@ children = [
       { label = "Copy row", do = [ { copy_row = true } ] },
     ] },
   ] },
-  { tab = "Hyperparameters & Notes", type = "paned", orient = "horizontal", children = [
+  { tab = "Hyperparameters & Notes", type = "paned", orient = "horizontal", detachable = true, closable = true, children = [
     { type = "box", weight = 3, children = [
       { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
         { type = "label", text = "Search", layout = { pad = [[0, 6], 0] } },
@@ -126,7 +127,7 @@ children = [
       { type = "textarea", id = "detail_notes", height = 14, layout = { stretch = "both", grow = true } },
     ] },
   ] },
-  { tab = "Tasks & Summaries", type = "paned", orient = "horizontal", children = [
+  { tab = "Tasks & Summaries", type = "paned", orient = "horizontal", detachable = true, closable = true, children = [
     { type = "box", weight = 2, children = [
       { type = "head", text = "Task executions", layout = { stretch = "x", pad = [0, [0, 4]] } },
       { type = "table", id = "detail_tasks_table", source = "detail_tasks", columns = ["id", "task", "phase", "step", "epoch", "elapsed", "records"], height = 18, empty = "no task executions recorded", layout = { stretch = "both", grow = true }, on_select = [ { handler = "run_detail_task_selected" } ] },

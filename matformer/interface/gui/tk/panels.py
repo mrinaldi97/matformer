@@ -1,20 +1,4 @@
-# matformer/interface/gui/panels.py
-"""Panels: the abstraction under Runs & Plots, and the one any future visual will attach to.
-
-A panel is a plain JSON dict — kind, title, what to pull, how to compose it — so a whole dashboard
-is a file you can save, version and share. Rendering is a registry (`PANELS`) keyed by kind; a new
-kind of picture is a new class with `render`, nothing else changes. That is the seam interpretability
-will use: a direct-logit-attribution graph or an outlier-token table arrives as another kind, with
-another `source`, and the grid, the menus, the export and the saved views come for free.
-
-A panel reads from a **source**, always through the context, never by touching a socket:
-
-    runs            the ticked runs' metric series (what training writes)
-    rpc             any server command that answers with a Table  (tomorrow: attributions, stores)
-    diff            two runs, field by field
-
-Kinds: line, scatter, bar, histogram, table, image.
-"""
+"""Tk plot panels and dashboard grid (Layer 3 — domain-agnostic)."""
 import bisect
 import colorsys
 import json
@@ -27,18 +11,21 @@ from tkinter import ttk
 from matformer.interface.gui.core import exports
 from matformer.interface.gui.core.panels import (AGGS, KINDS, SPLITS, SPEC_FIELDS, XAXES, Context,
                                        aggregate, axis_values, defaults, matches, panel_points)
+from matformer.interface.gui.core.plot_math import (
+    clean_xy as _clean_xy,
+    clip_polyline as _clip_polyline,
+    clip_segment as _clip_segment,
+    clip_x as _clip_x,
+    downsample as _downsample,
+    fmt_tick as _fmt,
+    interp_y as _interp_y,
+    rgb_blend as _blend,
+)
 from matformer.interface.gui.tk import theme
 from matformer.interface.gui.tk.components import component
 from matformer.interface.gui.tk.export_dialog import open_export_dialog
 from matformer.interface.gui.tk.widgets import ScrollBox, TableList, popup, tip
 from matformer.utils.presentations.metrics import ema
-
-try:
-    import matplotlib
-    from matplotlib.figure import Figure
-    HAS_MPL = True
-except Exception:
-    HAS_MPL = False
 
 PALETTE_LIGHT = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00",
                  "#56B4E9", "#8C564B", "#332288", "#117733", "#882255"]
@@ -61,67 +48,6 @@ def hex_of(rgb):
     return "#%02x%02x%02x" % tuple(int(round(channel * 255)) for channel in rgb)
 
 
-def _clean_xy(xs, ys, *, logy=False):
-    pairs = []
-    for x, y in zip(xs or (), ys or ()):
-        if x is None or y is None or isinstance(x, bool) or isinstance(y, bool):
-            continue
-        try:
-            fx, fy = float(x), float(y)
-        except (TypeError, ValueError):
-            continue
-        if not (math.isfinite(fx) and math.isfinite(fy)):
-            continue
-        if logy and fy <= 0.0:
-            continue
-        pairs.append((fx, fy))
-    if not pairs:
-        return [], []
-    pairs.sort(key=lambda item: item[0])
-    out_x, out_y = [], []
-    for fx, fy in pairs:
-        if out_x and out_x[-1] == fx:
-            out_y[-1] = fy
-        else:
-            out_x.append(fx)
-            out_y.append(fy)
-    return out_x, out_y
-
-
-class Panel:
-    """Base: a panel knows how to draw itself into an existing matplotlib axes, and how to fill a
-    Tk frame when it is not a picture at all (tables). Subclasses override `draw` or `widget`."""
-
-    kind = "line"
-    needs_axes = True
-
-    def __init__(self, spec, context, page=None):
-        self.spec, self.context, self.page = spec, context, page
-
-    # ── the picture path ──────────────────────────────────────────────────────
-    def draw(self, ax, palette):
-        raise NotImplementedError
-
-    def decorate(self, ax, palette):
-        ax.set_title(self.spec.get("title", ""), fontsize=9, color=palette["text"])
-        ax.grid(True, color=palette["zebra"], linewidth=0.6)
-        ax.tick_params(colors=palette["muted"], labelsize=8)
-        for spine in ax.spines.values():
-            spine.set_color(palette["border"])
-        ax.set_facecolor(palette["surface"])
-        if self.spec.get("logy"):
-            ax.set_yscale("log")
-
-    # ── the widget path (tables and anything Tk-drawn) ───────────────────────
-    def widget(self, parent, app):
-        return None
-
-    def legend(self, ax, palette):
-        handles, labels = ax.get_legend_handles_labels()
-        if handles:
-            ax.legend(fontsize=7, loc="best", framealpha=0.6, labels=labels)
-
-
 def _effective_smooth(spec) -> float:
     smooth = float(spec.get("smooth", 0.0) or 0.0)
     fetched = float(spec.get("_fetched_smooth", 0.0) or 0.0)
@@ -130,98 +56,14 @@ def _effective_smooth(spec) -> float:
     return smooth
 
 
-class LinePanel(Panel):
-    kind = "line"
-
-    def draw(self, ax, palette):
-        smooth = _effective_smooth(self.spec)
-        logy = bool(self.spec.get("logy"))
-        for index, (label, xs, ys, run, key) in enumerate(panel_points(self.spec, self.context)):
-            cx, cy = _clean_xy(xs, ys, logy=logy)
-            if not cx:
-                continue
-            values = ema(cy, smooth) if smooth else cy
-            if logy:
-                filtered = [(x, y) for x, y in zip(cx, values) if y > 0.0]
-                if not filtered:
-                    continue
-                cx, values = [p[0] for p in filtered], [p[1] for p in filtered]
-            colour = self.spec.get("color") or series_color(index, palette)
-            emphasis = self.spec.get("focus")
-            alpha = 1.0 if not emphasis or emphasis == run else 0.22
-            if len(cx) == 1:
-                ax.scatter(cx, values, color=colour, alpha=alpha, s=28, label=label)
-            else:
-                ax.plot(cx, values, color=colour, alpha=alpha,
-                        lw=2.1 if emphasis and emphasis == run else 1.5, label=label)
-        self.legend(ax, palette)
-
-
-class ScatterPanel(Panel):
-    kind = "scatter"
-
-    def draw(self, ax, palette):
-        logy = bool(self.spec.get("logy"))
-        for index, (label, xs, ys, run, key) in enumerate(panel_points(self.spec, self.context)):
-            cx, cy = _clean_xy(xs, ys, logy=logy)
-            if not cx:
-                continue
-            colour = self.spec.get("color") or series_color(index, palette)
-            ax.scatter(cx, cy, s=14, color=colour, alpha=0.78, label=label)
-        if self.spec.get("x"):
-            ax.set_xlabel(self.spec["x"], fontsize=8, color=palette["muted"])
-        self.legend(ax, palette)
-
-
-class BarPanel(Panel):
-    """One bar per (run, metric): the last value, or the aggregate — how runs are compared at a
-    glance, and what a `diff` source turns into when a baseline is set."""
-
-    kind = "bar"
-
-    def draw(self, ax, palette):
-        rows = []
-        for run in self.context.runs():
-            for key in [k for k in self.context.keys() if matches(k, self.spec.get("metrics", "*"))]:
-                xs, ys = self.context.series(run, key)
-                if ys:
-                    _, value = aggregate(list(zip(xs, ys)), self.spec.get("agg", "last"))
-                    rows.append((f"{run[:14]}\n{key}" if self.spec.get("split") != "per metric" else key,
-                                 value[0], run))
-        if self.spec.get("baseline"):
-            base = dict((label, value) for label, value, _ in rows
-                        if label.startswith(self.spec["baseline"][:14]))
-            rows = [(label, value - base.get(label.split("\n")[-1], value) if base else value, run)
-                    for label, value, run in rows]
-        for index, (label, value, _run) in enumerate(rows[:40]):
-            ax.bar(index, value, color=series_color(index, palette), width=0.72)
-        ax.set_xticks(range(len(rows[:40])))
-        ax.set_xticklabels([label for label, _, _ in rows[:40]], fontsize=6, rotation=35,
-                           ha="right", color=palette["muted"])
-        ax.axhline(0, color=palette["border"], linewidth=0.8)
-
-
-class HistogramPanel(Panel):
-    kind = "histogram"
-
-    def draw(self, ax, palette):
-        buckets = int(self.spec.get("bins", 30))
-        values = []
-        for _label, xs, ys, _run, _key in panel_points(self.spec, self.context):
-            _cx, cy = _clean_xy(xs, ys)
-            values.extend(cy)
-        if values:
-            ax.hist(values, bins=buckets, color=self.spec.get("color")
-                    or series_color(0, palette), alpha=0.8)
-        ax.set_ylabel("count", fontsize=8, color=palette["muted"])
-
-
-class TablePanel(Panel):
-    """Rows, not pixels: the last value of every metric per run today; any server-side table
-    (outlier tokens, attributions, activation stats) tomorrow, via `source: rpc`."""
+class TablePanel:
+    """Table panel rendering either metric aggregates per run or a server-side Table RPC."""
 
     kind = "table"
     needs_axes = False
+
+    def __init__(self, spec, context, page=None):
+        self.spec, self.context, self.page = spec, context, page
 
     def widget(self, parent, app):
         frame = ttk.Frame(parent)
@@ -278,21 +120,6 @@ def _export_table_dialog(app, parent, panel):
         },
         "on_export_data": _on_data,
     })
-
-
-PANELS = {panel.kind: panel for panel in
-          (LinePanel, ScatterPanel, BarPanel, HistogramPanel, TablePanel)}
-
-
-def panel_for(spec, context, page=None):
-    """Unknown kinds fall back to a line instead of breaking a saved view."""
-    return PANELS.get(spec.get("kind", "line"), LinePanel)(spec, context, page)
-
-
-# ── the editor: every option a panel takes, in one place ───────────────────────────────────────
-"""Small Tk-only plots shared by pages that do not need the full runs dashboard: histograms,
-scatter plots, axes and labels. No matplotlib, no extra dependency on a laptop."""
-import tkinter as tk
 
 
 class MiniPlot(tk.Canvas):
@@ -378,268 +205,6 @@ class MiniPlot(tk.Canvas):
                              fill=p["muted"], font=("TkDefaultFont", 8))
             self.create_text(left - 6, bottom, anchor="e", text=f"{y0:.3g}",
                              fill=p["muted"], font=("TkDefaultFont", 8))
-
-
-def _fmt(value):
-    if value is None or not isinstance(value, (int, float)) or not math.isfinite(value):
-        return "-"
-    magnitude = abs(value)
-    for limit, suffix in ((1e9, "G"), (1e6, "M"), (1e3, "k")):
-        if magnitude >= limit:
-            return f"{value / limit:.2f}{suffix}"
-    if magnitude and magnitude < 1e-3:
-        return f"{value:.2e}"
-    return f"{value:.3g}"
-
-
-def _downsample(xs, ys, max_pts=400):
-    """Min-max envelope downsampling preserving endpoints and peaks in monotonic x order."""
-    count = len(xs)
-    if max_pts <= 0 or count <= max_pts:
-        return list(xs), list(ys)
-    if max_pts == 1:
-        return [xs[-1]], [ys[-1]]
-    if max_pts == 2:
-        return [xs[0], xs[-1]], [ys[0], ys[-1]]
-    out_x, out_y = [xs[0]], [ys[0]]
-    interior_x, interior_y = xs[1:-1], ys[1:-1]
-    m = len(interior_x)
-    buckets = max(1, (max_pts - 2) // 2)
-    for b in range(buckets):
-        start = (b * m) // buckets
-        end = ((b + 1) * m) // buckets
-        if start >= end:
-            continue
-        lo_i = hi_i = start
-        lo_v = hi_v = interior_y[start]
-        for idx in range(start + 1, end):
-            val = interior_y[idx]
-            if val < lo_v:
-                lo_v, lo_i = val, idx
-            if val > hi_v:
-                hi_v, hi_i = val, idx
-        if lo_i <= hi_i:
-            out_x.append(interior_x[lo_i])
-            out_y.append(lo_v)
-            if hi_i != lo_i:
-                out_x.append(interior_x[hi_i])
-                out_y.append(hi_v)
-        else:
-            out_x.append(interior_x[hi_i])
-            out_y.append(hi_v)
-            out_x.append(interior_x[lo_i])
-            out_y.append(lo_v)
-    out_x.append(xs[-1])
-    out_y.append(ys[-1])
-    return out_x, out_y
-
-
-def _interp_y(x0, y0, x1, y1, x_target, logy=False):
-    if x1 == x0:
-        return y1
-    t = (x_target - x0) / (x1 - x0)
-    if logy and y0 > 0.0 and y1 > 0.0:
-        ly = math.log10(y0) + t * (math.log10(y1) - math.log10(y0))
-        return 10.0 ** ly
-    return y0 + t * (y1 - y0)
-
-
-def _clip_x(xs, ys, lo_x, hi_x, logy=False):
-    if not xs:
-        return [], []
-    if xs[-1] < lo_x or xs[0] > hi_x:
-        return [], []
-    i0 = bisect.bisect_left(xs, lo_x)
-    i1 = bisect.bisect_right(xs, hi_x)
-    cx = list(xs[i0:i1])
-    cy = list(ys[i0:i1])
-    if i0 > 0 and i0 < len(xs) and (not cx or cx[0] > lo_x):
-        cx.insert(0, lo_x)
-        cy.insert(0, _interp_y(xs[i0 - 1], ys[i0 - 1], xs[i0], ys[i0], lo_x, logy))
-    if i1 < len(xs) and i1 > 0 and (not cx or cx[-1] < hi_x):
-        cx.append(hi_x)
-        cy.append(_interp_y(xs[i1 - 1], ys[i1 - 1], xs[i1], ys[i1], hi_x, logy))
-    return cx, cy
-
-
-def _clip_segment(x0, y0, x1, y1, xmin, ymin, xmax, ymax):
-    """Cohen-Sutherland segment clip to [xmin, xmax] x [ymin, ymax]."""
-    INSIDE, LEFT, RIGHT, BOTTOM, TOP = 0, 1, 2, 4, 8
-
-    def code(x, y):
-        c = INSIDE
-        if x < xmin:
-            c |= LEFT
-        elif x > xmax:
-            c |= RIGHT
-        if y < ymin:
-            c |= TOP
-        elif y > ymax:
-            c |= BOTTOM
-        return c
-
-    c0, c1 = code(x0, y0), code(x1, y1)
-    while True:
-        if not (c0 | c1):
-            return (x0, y0, x1, y1)
-        if c0 & c1:
-            return None
-        out = c0 or c1
-        dx, dy = x1 - x0, y1 - y0
-        if out & TOP:
-            x = x0 + dx * (ymin - y0) / dy if dy else x0
-            y = ymin
-        elif out & BOTTOM:
-            x = x0 + dx * (ymax - y0) / dy if dy else x0
-            y = ymax
-        elif out & RIGHT:
-            y = y0 + dy * (xmax - x0) / dx if dx else y0
-            x = xmax
-        else:
-            y = y0 + dy * (xmin - x0) / dx if dx else y0
-            x = xmin
-        if out == c0:
-            x0, y0 = x, y
-            c0 = code(x0, y0)
-        else:
-            x1, y1 = x, y
-            c1 = code(x1, y1)
-
-
-def _clip_polyline(pts, xmin, ymin, xmax, ymax):
-    """Clip a polyline into contiguous visible sub-polylines inside the plot box."""
-    if len(pts) < 2:
-        return []
-    chunks = []
-    cur = []
-    for i in range(len(pts) - 1):
-        ax, ay = pts[i]
-        bx, by = pts[i + 1]
-        seg = _clip_segment(ax, ay, bx, by, xmin, ymin, xmax, ymax)
-        if seg is None:
-            if len(cur) >= 2:
-                chunks.append(cur)
-            cur = []
-            continue
-        sx0, sy0, sx1, sy1 = seg
-        if not cur:
-            cur = [(sx0, sy0), (sx1, sy1)]
-        else:
-            lx, ly = cur[-1]
-            if abs(lx - sx0) <= 1e-6 and abs(ly - sy0) <= 1e-6:
-                cur.append((sx1, sy1))
-            else:
-                if len(cur) >= 2:
-                    chunks.append(cur)
-                cur = [(sx0, sy0), (sx1, sy1)]
-    if len(cur) >= 2:
-        chunks.append(cur)
-    return chunks
-
-
-def _blend(first, second, amount):
-    a = [int(first[i:i + 2], 16) for i in (1, 3, 5)]
-    b = [int(second[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#%02x%02x%02x" % tuple(int(x + (y - x) * amount) for x, y in zip(a, b))
-
-
-def _safe_filename(name):
-    cleaned = "".join(c if c.isalnum() or c in "._- " else "_" for c in str(name or "plot")).strip()
-    return (cleaned or "plot")[:80]
-
-
-def _export_canvas_png(app, spec, context, page, canvas=None):
-    from tkinter import filedialog
-    title = _safe_filename(spec.get("title") or spec.get("metrics") or "plot")
-    path = filedialog.asksaveasfilename(defaultextension=".png", initialfile=f"{title}.png",
-                                        filetypes=[("PNG", "*.png")])
-    if not path:
-        return
-    palette = app.palette()
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        from matplotlib.figure import Figure
-        panel = panel_for(dict(spec), context, page)
-        if not getattr(panel, "needs_axes", True):
-            return app.toast("this panel is a table", error=True)
-        figure = Figure(figsize=(7.2, 4.2), dpi=130, facecolor=palette["surface"])
-        axes = figure.add_subplot(111)
-        panel.decorate(axes, palette)
-        panel.draw(axes, palette)
-        figure.tight_layout(pad=1.0)
-        figure.savefig(path, dpi=170, facecolor=figure.get_facecolor())
-        app.toast(f"saved {path}")
-        return
-    except Exception:
-        pass
-    if canvas is not None:
-        try:
-            import io
-            from PIL import Image
-            ps = canvas.postscript(colormode="color")
-            img = Image.open(io.BytesIO(ps.encode("utf-8")))
-            img.save(path, "PNG")
-            app.toast(f"saved {path}")
-            return
-        except Exception as err:
-            app.toast(f"PNG export unavailable (install matplotlib or Pillow+ghostscript): {err}",
-                      error=True)
-            return
-    app.toast("PNG export requires matplotlib", error=True)
-
-
-def _export_spec_csv(app, spec, context):
-    import csv
-    from tkinter import filedialog
-    logy = bool(spec.get("logy"))
-    smooth = float(spec.get("smooth", 0.0) or 0.0)
-    rows = []
-    for label, xs, ys, run, key in panel_points(spec, context):
-        cx, cy = _clean_xy(xs, ys, logy=logy)
-        if smooth and len(cy) > 1:
-            cy = ema(cy, smooth)
-        for x, y in zip(cx, cy):
-            rows.append((label, run or "", key or "", x, y))
-    if not rows:
-        return app.toast("no data in this plot to export", error=True)
-    title = _safe_filename(spec.get("title") or spec.get("metrics") or "plot")
-    path = filedialog.asksaveasfilename(defaultextension=".csv", initialfile=f"{title}.csv",
-                                        filetypes=[("CSV", "*.csv")])
-    if not path:
-        return
-    with open(path, "w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(["series", "run", "metric", "step", "value"])
-        writer.writerows(rows)
-    app.toast(f"saved {path}")
-
-
-def _export_spec_json(app, spec, context):
-    from tkinter import filedialog
-    logy = bool(spec.get("logy"))
-    smooth = float(spec.get("smooth", 0.0) or 0.0)
-    series_out = []
-    for label, xs, ys, run, key in panel_points(spec, context):
-        cx, cy = _clean_xy(xs, ys, logy=logy)
-        if smooth and len(cy) > 1:
-            cy = ema(cy, smooth)
-        if cx:
-            series_out.append({"label": label, "run": run, "metric": key,
-                               "points": [[x, y] for x, y in zip(cx, cy)]})
-    if not series_out:
-        return app.toast("no data in this plot to export", error=True)
-    title = _safe_filename(spec.get("title") or spec.get("metrics") or "plot")
-    path = filedialog.asksaveasfilename(defaultextension=".json", initialfile=f"{title}.json",
-                                        filetypes=[("JSON", "*.json")])
-    if not path:
-        return
-    payload = {"title": spec.get("title") or spec.get("metrics") or "",
-               "kind": spec.get("kind", "line"), "logy": logy, "smooth": smooth,
-               "series": series_out}
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, ensure_ascii=False)
-    app.toast(f"saved {path}")
 
 
 class TkPlotCanvas(tk.Canvas):
@@ -1427,8 +992,6 @@ class DetachedPlotWindow(tk.Toplevel):
         if hasattr(self.page, "run"):
             self.page.run([{"handler": "runs_export"}],
                           {"panel": dict(self.spec), "parent": self, "context": self.context})
-        else:
-            _export_canvas_png(self.app, self.spec, self.context, self.page, self.canvas)
 
     def _panel_menu(self, event, _spec, _canvas):
         menu = tk.Menu(self, tearoff=0, **theme.menu_colors(self.app.palette()))
@@ -1634,7 +1197,8 @@ class PlotGrid(ttk.Frame):
         cell = 0
         for spec in visible:
             panel_spec = self._panel_spec(spec)
-            panel = panel_for(panel_spec, context, self.page)
+            is_table = panel_spec.get("kind") == "table"
+            panel = TablePanel(panel_spec, context, self.page) if is_table else None
             frame = tk.Frame(self.grid, bg=palette["surface"],
                              highlightbackground=palette["border"], highlightthickness=1)
             span = min(columns, max(1, int(spec.get("span", 1) or 1)))
@@ -1667,7 +1231,7 @@ class PlotGrid(ttk.Frame):
             title.bind("<Button-3>", lambda e, s=spec: self._panel_menu(e, s, self._canvas_of(s)))
             body = tk.Frame(frame, bg=palette["surface"])
             body.pack(fill="both", expand=True)
-            if getattr(panel, "needs_axes", True):
+            if not is_table:
                 canvas = TkPlotCanvas(
                     self.app, body, panel_spec, context, self,
                     readout_cb=lambda txt, lbl=readout: lbl.winfo_exists() and lbl.configure(text=txt),

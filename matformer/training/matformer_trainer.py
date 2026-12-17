@@ -423,12 +423,12 @@ class MatformerTrainer:
                                         f"but training.total_steps is None.")
                     self.configs.set_override(f"validation.{vname}.every_n_steps={int(total_steps * vcfg.every_percent_steps)}")
         # Start of the training steps
-        for i, epoch in enumerate(range(train_config.max_epochs)):
+        for i, epoch in enumerate(range(train_config.max_epochs)): # EPOCH LOOP HERE
             if self.control.stop:
                 break
             print(f"Epoch {i}/{train_config.max_epochs}")
             getattr(self.model, 'on_epoch_start', lambda: None)()  
-            for batch_idx, batch in enumerate(self.dataloader):
+            for batch_idx, batch in enumerate(self.dataloader): # BATCH LOOP HERE
                 if self.total_steps is not None and self.step >= self.total_steps:
                     print(f"Total steps: {self.total_steps} reached.", flush=True)
                     break
@@ -438,7 +438,9 @@ class MatformerTrainer:
                 is_accumulating = (batch_idx + 1) % train_config.get('accumulate_grad_batches',1) != 0
 
                 with self.fabric.no_backward_sync(self.model, enabled=is_accumulating):
-                    loss = self.model.training_step(batch, batch_idx)
+                    ###
+                    loss = self.model.training_step(batch, batch_idx) # MODEL TRAINING STEP HERE
+                    ###
                     self._last_loss = loss.detach() if torch.is_tensor(loss) else loss
                     self.fabric.backward(loss / train_config.get('accumulate_grad_batches',1))
 

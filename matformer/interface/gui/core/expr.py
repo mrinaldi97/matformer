@@ -42,6 +42,17 @@ def _keys(argument):
     return [part.strip() for part in str(argument or "").split(",") if part.strip()]
 
 
+def format_bytes(n) -> str:
+    if n is None or isinstance(n, bool) or not isinstance(n, (int, float)):
+        return "-"
+    val = float(n)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if abs(val) < 1024.0 or unit == "TiB":
+            return f"{int(val)} B" if unit == "B" else f"{val:.1f} {unit}"
+        val /= 1024.0
+    return f"{val:.1f} TiB"
+
+
 FILTERS = {
     "yesno": lambda v, arg: "yes" if v else "no",
     "join": lambda v, arg: str(arg).join(str(one) for one in (v or [])),
@@ -61,6 +72,23 @@ FILTERS = {
                             if k in _keys(arg)} if isinstance(v, dict) else v,
     "int": lambda v, arg: int(float(v)) if str(v or "").strip() else 0,
     "float": lambda v, arg: float(v) if str(v or "").strip() else 0.0,
+    "opt": lambda v, arg: (str(v).strip() or None) if v is not None else None,
+    "opt_int": lambda v, arg: int(float(str(v).strip())) if str(v or "").strip() else None,
+    "opt_float": lambda v, arg: float(str(v).strip()) if str(v or "").strip() else None,
+    "csv": lambda v, arg: [x.strip() for x in str(v or "").split(",") if x.strip()] or None,
+    "csv_int": lambda v, arg: [int(x.strip()) for x in str(v or "").split(",") if x.strip().lstrip("-").isdigit()] or None,
+    "csv_id": lambda v, arg: [int(x.strip()) if x.strip().isdigit() else x.strip() for x in str(v or "").split(",") if x.strip()] or None,
+    "slice": lambda v, arg: str(v or "")[slice(*(int(x) if x else None for x in str(arg).split(",")))],
+    "pluck": lambda v, arg: [r.get(arg) for r in (v or []) if isinstance(r, dict) and arg in r],
+    "pluck_if": lambda v, arg: [
+        r.get(arg.split(",", 1)[0].strip())
+        for r in (v or [])
+        if isinstance(r, dict)
+        and arg.split(",", 1)[0].strip() in r
+        and r.get(arg.split(",", 1)[1].strip())
+    ] if "," in str(arg) else [],
+    "len": lambda v, arg: len(v) if v is not None else 0,
+    "bytes": lambda v, arg: format_bytes(v),
 }
 
 

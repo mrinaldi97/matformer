@@ -36,11 +36,6 @@ def config_open(app, page, ctx):
     _open(page, chosen)
 
 
-@handler("config_reload")
-def config_reload(app, page, ctx):
-    return _open(page, ctx.get("path") or page.data.get("config_path"))
-
-
 @handler("config_save")
 def config_save(app, page, ctx):
     sheets = _sheets(page)
@@ -213,3 +208,80 @@ def config_new(app, page, ctx):
         _named_dialog(page, "new", {"default_path": default_path})
 
     app.server.call("config.home", None, got_home)
+
+
+@handler("config_explore_data")
+def config_explore_data(app, page, ctx):
+    sec = (ctx or {}).get("section") or {}
+    label = (ctx or {}).get("label") or sec.get("section", "data")
+    path = (ctx or {}).get("path") or page.data.get("config_path") or ""
+
+    def _got(res):
+        if isinstance(res, tuple):
+            return app.toast(str(res[1]), error=True)
+        title = f"Dataset — {label}" + (f" ({res.get('variant')})" if res.get("variant") else "")
+        page.renderer.result_window(app, title, res.get("samples", res))
+
+    app.server.call("config.explore_data", {"path": path, "entry": sec.get("name"), "n": 10}, _got)
+
+
+@handler("config_edit_custom_layers")
+def config_edit_custom_layers(app, page, ctx):
+    import json as _json
+    from matformer.utils.key_templates import parse_layer_spec
+
+    entry = (ctx or {}).get("entry")
+    field_value = (ctx or {}).get("field_value")
+    set_override = (ctx or {}).get("set_override")
+    extra_overrides = (ctx or {}).get("extra_overrides") or {}
+    if not entry or not callable(field_value):
+        return
+    fields = entry["section"]["fields"]
+    layer_fields = [f for f in fields if f["name"].startswith("default_layer.")]
+    if not layer_fields:
+        return app.toast("no default_layer fields in this model", error=True)
+    base_vals = {f["name"][len("default_layer."):]: field_value(entry, f["name"]) for f in layer_fields}
+    raw_rules = extra_overrides.get("model.custom_layers")
+    if raw_rules is None:
+        raw_rules = field_value(entry, "custom_layers")
+    if isinstance(raw_rules, str):
+        try:
+            raw_rules = _json.loads(raw_rules) if raw_rules.strip() else {}
+        except ValueError:
+            raw_rules = {}
+    if not isinstance(raw_rules, dict):
+        raw_rules = {}
+
+    def _on_apply(rules):
+        if callable(set_override):
+            set_override(entry, "model.custom_layers", "custom_layers", rules)
+        app.toast(f"custom_layers updated ({len(rules)} rule(s)); click Save to write")
+
+    def _fetch_mixer(val, cb):
+        if app.server.up:
+            app.server.call(
+                "config.variant_schema", {"category": "sequence_mixer", "variant": str(val)},
+                lambda res: cb(res.get("fields") or []) if isinstance(res, dict) else None,
+            )
+
+    page.renderer.open_pattern_overrides(app, {
+        "title": "Edit custom layers",
+        "list_title": "Layer rules",
+        "item_noun": "layer",
+        "item_count": field_value(entry, "num_hidden_layers") or 12,
+        "strip_prefix": "default_layer.",
+        "selector_presets": ("0", "even", "odd", "every_2", "every_4", "every_4_offset_3", "0_4", "4_8", "range_0_6"),
+        "selector_hint": "Valid: 0, even, odd, every_N, every_N_offset_K, S_E, range_S_E",
+        "override_hint": "Tick fields to override from default_layer:",
+        "match_pattern": lambda pat, n: sorted(parse_layer_spec(str(pat or "").strip(), n)),
+        "fields": layer_fields,
+        "base_values": base_vals,
+        "initial_rules": raw_rules,
+        "dynamic_subform": {
+            "trigger": "sequence_mixer",
+            "target_prefix": "sequence_mixer_config.",
+            "target_group": "sequence_mixer_config",
+            "fetch_fields": _fetch_mixer,
+        },
+        "on_apply": _on_apply,
+    })

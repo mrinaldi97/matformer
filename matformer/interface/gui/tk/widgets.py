@@ -1,19 +1,4 @@
-# matformer/interface/gui/widgets.py
-"""Shared visual atoms, all following theme.py's design system:
-flat surfaces, hairline separators, 26px rows, right-aligned numerics,
-status signalled by a colored dot + word (never whole-row paint), text progress bars, tooltips on
-truncated content, auto-hiding slim scrollbars, and a Page base class that gives every screen the
-same header (title + subtitle + right-aligned actions).
-
-    Console      monospace text well (read-only or editor), copy/export always available
-    TableList    the table: zebra, sortable, upsert, empty-state, cell tooltips
-    ScrollBox    scrollable holder for forms
-    Page         header + body, the skeleton every screen shares
-    popup()      one context menu at a time, closes on outside click
-    tooltip()    hover captions (truncated cells, token detail)
-    show_payload Table payload -> table, prose -> console — the same rule the TUI applies to
-                 str(Table), so one command feeds both worlds.
-"""
+"""Domain-agnostic Tk widgets (Console, TableList, Form, DualList, ScrollBox, ActionHub, dialogs)."""
 import tkinter as tk
 from tkinter import ttk
 
@@ -97,7 +82,8 @@ def tooltip(text, x, y):
 def dismiss():
     if _TIP["job"] is not None:
         try:
-            _TIP["job"].after_cancel(_TIP["job"])
+            if _TIP["w"] is not None:
+                _TIP["w"].after_cancel(_TIP["job"])
         except Exception:
             pass
         _TIP["job"] = None
@@ -187,6 +173,7 @@ class Console(ttk.Frame):
         self._on_pause_change = None
         self._flush_job = None
         self._last_text = ""
+        self._mirrors = []
         self.text.bind("<MouseWheel>", self._wheel, add="+")
         self.text.bind("<Button-4>", self._wheel, add="+")
         self.text.bind("<Button-5>", self._wheel, add="+")
@@ -230,10 +217,52 @@ class Console(ttk.Frame):
         self.autoscroll = self.text.yview()[1] > 0.97
         return "break"
 
+    def _sync_mirrors(self, method_name, *args, **kwargs):
+        if not self._mirrors:
+            return
+        alive = []
+        for m in self._mirrors:
+            try:
+                if m.winfo_exists():
+                    getattr(m, method_name)(*args, **kwargs)
+                    alive.append(m)
+            except tk.TclError:
+                pass
+        self._mirrors = alive
+
+    def sync_from(self, other, *, mirror: bool = True):
+        """Copy text & tags from another Console and optionally subscribe to future updates."""
+        if other is None or other is self:
+            return
+        try:
+            other.flush()
+            self.clear()
+            self.text.configure(state="normal")
+            active_tags: list[str] = []
+            for kind, val, _idx in other.text.dump("1.0", "end-1c", text=True, tag=True):
+                if kind == "tagon":
+                    if val != "sel" and val not in active_tags:
+                        active_tags.append(val)
+                elif kind == "tagoff":
+                    if val in active_tags:
+                        active_tags.remove(val)
+                elif kind == "text" and val:
+                    self.text.insert("end", val, tuple(active_tags) if active_tags else "")
+            self._last_text = other._last_text
+            if not self._editable:
+                self.text.configure(state="disabled")
+            if self.autoscroll:
+                self.text.see("end")
+        except tk.TclError:
+            pass
+        if mirror and hasattr(other, "_mirrors") and self not in other._mirrors:
+            other._mirrors.append(self)
+
     def put(self, text, tag=None):
         """Queue a chunk and flush smoothly in batches so rapid logs/streams stay responsive."""
         if not text:
             return
+        self._sync_mirrors("put", text, tag)
         if self._paused:
             self._paused_buf.append((text, tag or ""))
             if len(self._paused_buf) > self._max_lines:
@@ -279,6 +308,7 @@ class Console(ttk.Frame):
         """Incremental update for polled consoles (e.g. job logs): no-op when unchanged,
         appends only the delta when text extends the previous snapshot, and preserves scroll."""
         text = text or ""
+        self._sync_mirrors("set_text", text, tag)
         if text == self._last_text and not self._pending:
             return
         if self._last_text and text.startswith(self._last_text):
@@ -314,6 +344,7 @@ class Console(ttk.Frame):
     line = put
 
     def clear(self):
+        self._sync_mirrors("clear")
         self._pending.clear()
         if self._flush_job is not None:
             try:
@@ -322,6 +353,7 @@ class Console(ttk.Frame):
                 pass
             self._flush_job = None
         self._last_text = ""
+        self._mirrors = []
         self.text.configure(state="normal")
         self.text.delete("1.0", "end")
         if not self._editable:
@@ -347,6 +379,7 @@ class TableList(ttk.Frame):
         self.app, self.columns, self.rows = app, [], []
         self.status_col, self.aligns = status_col, {}
         self._user_resized = set()
+        self._mirrors = []
         self._fitted = False
         self._drag_sep_cols = None
         self.tree = ttk.Treeview(
@@ -443,6 +476,16 @@ class TableList(ttk.Frame):
         if self.rows:
             self._fitted = True
 
+    def sync_from(self, other, *, mirror: bool = True):
+        if other is None or other is self:
+            return
+        if other.columns and not self.columns:
+            self.headings(list(other.columns))
+        if other.rows:
+            self.fill(list(other.rows))
+        if mirror and hasattr(other, "_mirrors") and self not in other._mirrors:
+            other._mirrors.append(self)
+
     def fill(self, rows, empty="Nothing to show."):
         self.rows = list(rows)
         if not self.columns and rows:
@@ -452,6 +495,18 @@ class TableList(ttk.Frame):
             self.tree.insert("", "end", iid=str(i), values=self._values(r), tags=self._tags_of(r, i))
         self.fit()
         self._empty_text(empty)
+        if self._mirrors:
+            alive = []
+            for m in self._mirrors:
+                try:
+                    if m.winfo_exists():
+                        if self.columns and m.columns != self.columns:
+                            m.headings(list(self.columns))
+                        m.fill(list(self.rows), empty)
+                        alive.append(m)
+                except tk.TclError:
+                    pass
+            self._mirrors = alive
 
     def _values(self, r):
         out = []
@@ -723,27 +778,6 @@ class CollapsibleSection(ttk.Frame):
                     pass
                 break
             cur = getattr(cur, "master", None)
-
-
-class DockPanel(ttk.Frame):
-    """A panel with a header strip (title left, actions right)."""
-
-    def __init__(self, app, parent, title):
-        super().__init__(parent)
-        self.strip = tk.Frame(self, height=22, bd=0, highlightthickness=0)
-        self.strip.pack(fill="x")
-        self.label = tk.Label(self.strip, text=title, bd=0, font=("TkDefaultFont", 9, "bold"))
-        self.label.pack(side="left", padx=6)
-        self.tools = ttk.Frame(self.strip)
-        self.tools.pack(side="right")
-        self.body = ttk.Frame(self)
-        self.body.pack(fill="both", expand=True)
-        app.register_paintable(self)
-        self.repaint(app.palette())
-
-    def repaint(self, p):
-        self.strip.configure(bg=p["sidebar"])
-        self.label.configure(bg=p["sidebar"], fg=p["text"])
 
 
 class WrapFrame(ttk.Frame):
@@ -1199,8 +1233,13 @@ def _option_items(f):
 def _text(app, parent, f):
     w = ttk.Entry(parent)
     if f.get("hint"):
-                placeholder(w, f["hint"])
-    return w, w.get, lambda v: _set_entry(w, v)
+        placeholder(w, f["hint"])
+
+    def _get():
+        val = w.get()
+        return "" if val == getattr(w, "_ph", None) else val
+
+    return w, _get, lambda v: _set_entry(w, v)
 
 
 def _fmt_float_display(name: str, v):
@@ -1321,6 +1360,7 @@ def _paths(app, parent, f):
     holder = ttk.Frame(parent)
     box = tk.Listbox(holder, height=f.get("rows", 4), font=("TkFixedFont", 9), activestyle="none")
     box.pack(side="left", fill="both", expand=True)
+    app.register_paintable(box)
 
     def add():
         path = app.browse(f.get("root") or "", f.get("exts", ()))
@@ -1540,8 +1580,8 @@ class DualList(ttk.Frame):
         selected_set = set(self._selected)
         source = self._all
         if self._collapsed and source:
-            from matformer.utils.key_templates import collapse_template
-            source = sorted(collapse_template(source))
+            from matformer.interface.gui.core.app import collapse_items
+            source = collapse_items(source)
         pool = [item for item in source if item not in selected_set]
         query = self._query()
         if not query:
@@ -1653,6 +1693,26 @@ def _slider_field(app, parent, f):
     return holder, (lambda: _snap(scale.get())), lambda v: (scale.set(float(lo if v in (None, "") else v)), readout.configure(text=str(_snap(lo if v in (None, "") else v))))
 
 
+def _local_path(app, parent, f, *, is_dir: bool = False):
+    from tkinter import filedialog
+    holder = ttk.Frame(parent)
+    w, get, put = _text(app, holder, f)
+    w.pack(side="left", fill="x", expand=True)
+
+    def pick():
+        title = f.get("pick_title") or ("Select folder" if is_dir else "Select file")
+        init_dir = f.get("initialdir") or ""
+        kw = {"parent": parent.winfo_toplevel(), "title": title}
+        if init_dir:
+            kw["initialdir"] = init_dir
+        chosen = filedialog.askdirectory(**kw) if is_dir else filedialog.askopenfilename(**kw)
+        if chosen:
+            put(chosen)
+
+    ttk.Button(holder, text="Browse…", style="Ghost.TButton", command=pick).pack(side="left", padx=(4, 0))
+    return holder, get, put
+
+
 def _dual_list_field(app, parent, f):
     items = [v for v, _l, _d in _option_items(f)]
     w = DualList(app, parent, available=items, height=f.get("height", 8),
@@ -1664,7 +1724,10 @@ def _dual_list_field(app, parent, f):
 KINDS = {"text": _text, "int": lambda a, p, f: _num(a, p, f, True),
          "bigint": lambda a, p, f: _num(a, p, f, True), "float": lambda a, p, f: _num(a, p, f, False),
          "sci": _sci, "bool": _bool, "choice": _choice, "radio": _radio, "slider": _slider_field,
-         "json": _json, "path": _path, "paths": _paths, "multi": _multi, "mapping": _mapping,
+         "json": _json, "path": _path, "paths": _paths,
+         "local_file": lambda a, p, f: _local_path(a, p, f, is_dir=False),
+         "local_dir": lambda a, p, f: _local_path(a, p, f, is_dir=True),
+         "multi": _multi, "mapping": _mapping,
          "tasks": _tasks, "textarea": _textarea, "dual_list": _dual_list_field}
 
 
@@ -1681,27 +1744,33 @@ class Form(ttk.Frame):
     `run(method)` is handed to every command button the spec declares."""
 
     def __init__(self, app, parent, fields, on_change=None, on_field_change=None,
-                 label_minsize=150, on_lookup=None):
+                 label_minsize=150, on_lookup=None, context=None):
         super().__init__(parent)
         self.app = app
         self.on_change = on_change
         self.on_field_change = on_field_change
         self.on_lookup = on_lookup
+        self._context = dict(context or {})
         self._loading = False
         self._last_values = {}
         self.entries, self.widgets, self.r = {}, {}, 0
+        self._when_rows = []
         self.columnconfigure(0, minsize=label_minsize)
         self.columnconfigure(2, weight=1)
         for f in fields:
             self._add(f)
+        if self._when_rows:
+            self._update_visibility()
 
     def _add(self, f):
+        row_widgets = []
         if f.get("section"):
             hdr = ttk.Frame(self)
             hdr.grid(row=self.r, column=0, columnspan=3, sticky="ew", pady=(8, 3))
             ttk.Label(hdr, text=_format_section_title(f["section"]),
                       style="Muted.TLabel").pack(side="left", padx=(0, 8))
             ttk.Separator(hdr, orient="horizontal").pack(side="left", fill="x", expand=True)
+            row_widgets.append(hdr)
             self.r += 1
         kind = f.get("kind") or f.get("type")
         if kind not in KINDS:
@@ -1731,20 +1800,37 @@ class Form(ttk.Frame):
         lbl_text = f.get("label", f["name"].replace("_", " ").capitalize())
         if f.get("required"):
             lbl_text += " *"
-        ttk.Label(self, text=lbl_text + ":"
-                  ).grid(row=self.r, column=0, sticky="w", padx=(0, 10), pady=2)
+        lbl_w = ttk.Label(self, text=lbl_text + ":")
+        lbl_w.grid(row=self.r, column=0, sticky="w", padx=(0, 10), pady=2)
         outer.grid(row=self.r, column=1, columnspan=2, sticky="ew", pady=2)
+        row_widgets.extend([lbl_w, outer])
         self.r += 1
         if f.get("doc"):
-            ttk.Label(self, text=f["doc"], style="Muted.TLabel",
-                      wraplength=320, justify="left").grid(row=self.r, column=1, columnspan=2, sticky="w")
+            doc_w = ttk.Label(self, text=f["doc"], style="Muted.TLabel",
+                              wraplength=320, justify="left")
+            doc_w.grid(row=self.r, column=1, columnspan=2, sticky="w")
+            row_widgets.append(doc_w)
             self.r += 1
+        if f.get("when"):
+            self._when_rows.append((f["when"], row_widgets))
         self.entries[f["name"]] = (get, put, tog)
         self.widgets[f["name"]] = w
         if "default" in f and f["default"] is not None:
             self.load({f["name"]: f["default"]})
-        if self.on_change is not None or self.on_field_change is not None:
+        if self.on_change is not None or self.on_field_change is not None or self._when_rows or f.get("when"):
             self._wire(outer, f["name"])
+
+    def _update_visibility(self):
+        from matformer.interface.gui.core import expr
+        vals = self.values()
+        ctx = {**self._context, "data": vals, "value": vals, "answers": vals}
+        for cond, widgets_list in self._when_rows:
+            show = expr.test(cond, ctx)
+            for w in widgets_list:
+                if show:
+                    w.grid()
+                else:
+                    w.grid_remove()
 
     def set_field_options(self, name, options):
         """Dynamically populate a Combobox/Entry field's dropdown options in place."""
@@ -1778,6 +1864,8 @@ class Form(ttk.Frame):
             self._last_values[name] = value
         else:
             value = None
+        if self._when_rows:
+            self._update_visibility()
         if self.on_change is not None:
             self.on_change()
         if self.on_field_change is not None and name in self.entries:
@@ -1916,22 +2004,394 @@ class ColumnsDialog(tk.Toplevel):
         self.destroy()
 
 
-class DiffDialog(tk.Toplevel):
-    """Two dicts, field by field, only the differing rows."""
+class ActionHub(ttk.Frame):
+    """Generic card-grid / action-hub widget driven purely by declarative spec dicts."""
 
-    def __init__(self, app, title, cfg_a, cfg_b):
-        super().__init__(app)
+    def __init__(self, app, parent, spec=None, on_action=None):
+        super().__init__(parent)
+        self.app = app
+        self.on_action = on_action
+        self._spec = {}
+        self._cards = []
+        self._panel_width = 620
+        self._build_shell()
+        app.register_paintable(self)
+        if spec:
+            self.set_spec(spec)
+        else:
+            self.repaint(app.palette())
+
+    def _build_shell(self):
+        self.canvas = tk.Canvas(self, bd=0, highlightthickness=0)
+        self.vbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=self.vbar.set)
+        self.vbar.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
+
+        self.outer = tk.Frame(self.canvas, bd=0, highlightthickness=0)
+        self._win_id = self.canvas.create_window((0, 0), window=self.outer, anchor="nw")
+
+        self.panel = tk.Frame(self.outer, bd=0, highlightthickness=1, padx=32, pady=28)
+        self.panel.pack(pady=36)
+
+        self.title_lbl = tk.Label(self.panel, text="", font=("TkDefaultFont", 17, "bold"), anchor="w")
+        self.title_lbl.pack(fill="x")
+        self.sub_lbl = tk.Label(self.panel, text="", font=("TkDefaultFont", 10), anchor="w", justify="left")
+        self.sub_lbl.pack(fill="x", pady=(4, 18))
+
+        self.cards_frame = tk.Frame(self.panel, bd=0, highlightthickness=0)
+        self.cards_frame.pack(fill="both", expand=True)
+
+        self.footer_row = tk.Frame(self.panel, bd=0, highlightthickness=0)
+        self.footer_row.pack(fill="x", pady=(16, 0))
+        self.note_lbl = tk.Label(self.footer_row, text="", font=("TkDefaultFont", 9), anchor="w")
+        self.note_lbl.pack(side="left")
+        self.footer_btns = tk.Frame(self.footer_row, bd=0, highlightthickness=0)
+        self.footer_btns.pack(side="right")
+
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
+        self.outer.bind("<Configure>", self._sync_scrollregion)
+        self.canvas.bind("<Enter>", lambda _e: self._wheel_bind(True))
+        self.canvas.bind("<Leave>", lambda _e: self._wheel_bind(False))
+
+    def _wheel(self, e):
+        if not self.winfo_exists() or not getattr(self, "_wheel_active", False):
+            return
+        self.canvas.yview_scroll(-1 if getattr(e, "num", 0) == 4 or e.delta > 0 else 1, "units")
+
+    def _wheel_bind(self, active: bool):
+        self._wheel_active = active
+        if active and not getattr(self, "_wheel_bound", False):
+            self._wheel_bound = True
+            self.canvas.bind_all("<MouseWheel>", self._wheel, add="+")
+            self.canvas.bind_all("<Button-4>", self._wheel, add="+")
+            self.canvas.bind_all("<Button-5>", self._wheel, add="+")
+
+    def _relayout_panel(self, width=None):
+        try:
+            w = max(int(width or self.canvas.winfo_width() or 0), 320)
+            self.canvas.itemconfigure(self._win_id, width=w)
+            panel_w = min(self._panel_width, max(360, w - 64))
+            self.panel.configure(width=panel_w)
+            self.sub_lbl.configure(wraplength=max(260, panel_w - 64))
+            self._sync_scrollregion()
+        except tk.TclError:
+            pass
+
+    def _on_canvas_configure(self, event):
+        self._relayout_panel(event.width)
+
+    def _sync_scrollregion(self, _event=None):
+        try:
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        except tk.TclError:
+            pass
+
+    def _dispatch(self, steps, ctx=None):
+        if callable(self.on_action):
+            self.on_action(steps, ctx or {})
+        elif hasattr(self.app, "shell") and steps:
+            self.app.shell.run(steps, ctx or {})
+
+    def set_spec(self, spec: dict):
+        self._spec = dict(spec or {})
+        self.title_lbl.configure(text=self._spec.get("title", ""))
+        self.sub_lbl.configure(text=self._spec.get("subtitle", ""))
+        for child in self.cards_frame.winfo_children():
+            child.destroy()
+        self._cards = []
+
+        cards = list(self._spec.get("cards") or [])
+        cols = int(self._spec.get("columns") or (2 if len(cards) >= 5 else 1))
+        self._panel_width = int(self._spec.get("width") or (780 if cols == 2 else 600))
+        for c in range(4):
+            self.cards_frame.columnconfigure(c, weight=0, uniform="", minsize=0)
+        for c in range(cols):
+            self.cards_frame.columnconfigure(c, weight=1, uniform="hub_card")
+        self.after_idle(self._relayout_panel)
+
+        wrap = 240 if cols == 2 else 390
+        for idx, item in enumerate(cards):
+            r, c = divmod(idx, cols)
+            steps = item.get("do") or []
+            ctx = dict(item.get("ctx") or {})
+            self._add_card(
+                title=item.get("title", ""),
+                subtitle=item.get("subtitle", ""),
+                action_label=item.get("action_label") or ("Launch" if item.get("primary") else "Open"),
+                primary=bool(item.get("primary", False)),
+                command=lambda s=steps, cx=ctx: self._dispatch(s, cx),
+                row=r, col=c, cols=cols, wrap=wrap,
+            )
+
+        for child in self.footer_btns.winfo_children():
+            child.destroy()
+        for idx, item in enumerate(list(self._spec.get("footer") or [])):
+            steps = item.get("do") or []
+            ctx = dict(item.get("ctx") or {})
+            ttk.Button(
+                self.footer_btns, text=item.get("text", ""), style="Ghost.TButton",
+                command=lambda s=steps, cx=ctx: self._dispatch(s, cx),
+            ).pack(side="right", padx=(6 if idx else 0, 0))
+
+        if "note" in self._spec:
+            self.set_note(self._spec.get("note", ""))
+        self.repaint(self.app.palette())
+        try:
+            w = max(self.canvas.winfo_width(), 640)
+            self.panel.configure(width=min(self._panel_width, max(360, w - 64)))
+        except tk.TclError:
+            pass
+        self.after_idle(self._sync_scrollregion)
+
+    def _add_card(self, *, title: str, subtitle: str, action_label: str, primary: bool,
+                  command, row: int, col: int, cols: int, wrap: int):
+        card = tk.Frame(self.cards_frame, bd=0, highlightthickness=1, padx=14, pady=10, cursor="hand2")
+        padx = (0, 6) if (cols == 2 and col == 0) else ((6, 0) if cols == 2 else 0)
+        card.grid(row=row, column=col, sticky="nsew", padx=padx, pady=5)
+
+        left = tk.Frame(card, bd=0, highlightthickness=0, cursor="hand2")
+        left.pack(side="left", fill="both", expand=True)
+        t_lbl = tk.Label(left, text=title, font=("TkDefaultFont", 10, "bold"), anchor="w", cursor="hand2")
+        t_lbl.pack(fill="x")
+        s_lbl = tk.Label(left, text=subtitle, font=("TkDefaultFont", 9), anchor="w",
+                         justify="left", wraplength=wrap, cursor="hand2")
+        if subtitle:
+            s_lbl.pack(fill="x", pady=(2, 0))
+
+        ttk.Button(
+            card, text=action_label, style="Accent.TButton" if primary else "Ghost.TButton",
+            width=9, command=command,
+        ).pack(side="right", padx=(10, 0))
+
+        for widget in (card, left, t_lbl, s_lbl):
+            widget.bind("<Button-1>", lambda _e, fn=command: fn())
+            widget.bind("<Enter>", lambda _e, c=card, lf=left, tl=t_lbl, sl=s_lbl: self._hover(c, lf, tl, sl, True))
+            widget.bind("<Leave>", lambda _e, c=card, lf=left, tl=t_lbl, sl=s_lbl: self._hover(c, lf, tl, sl, False))
+        self._cards.append((card, left, t_lbl, s_lbl))
+
+    def _hover(self, card, left, t_lbl, s_lbl, entering: bool):
+        p = self.app.palette()
+        bg = p["hover"] if entering else p["surface"]
+        for w in (card, left, t_lbl, s_lbl):
+            try:
+                w.configure(bg=bg)
+            except tk.TclError:
+                pass
+
+    def set_note(self, text: str):
+        try:
+            self.note_lbl.configure(text=str(text or ""))
+        except tk.TclError:
+            pass
+
+    def show(self, payload):
+        if isinstance(payload, dict):
+            if "cards" in payload or "title" in payload:
+                self.set_spec(payload)
+            elif "note" in payload:
+                self.set_note(payload["note"])
+        elif payload is not None:
+            self.set_note(str(payload))
+
+    def repaint(self, p):
+        try:
+            self.canvas.configure(bg=p["bg"])
+            self.outer.configure(bg=p["bg"])
+            self.panel.configure(bg=p["surface"], highlightbackground=p["border"], highlightcolor=p["border"])
+            self.title_lbl.configure(bg=p["surface"], fg=p["text"])
+            self.sub_lbl.configure(bg=p["surface"], fg=p["muted"])
+            self.cards_frame.configure(bg=p["surface"])
+            self.footer_row.configure(bg=p["surface"])
+            self.footer_btns.configure(bg=p["surface"])
+            self.note_lbl.configure(bg=p["surface"], fg=p["faint"])
+            for card, left, t_lbl, s_lbl in self._cards:
+                card.configure(bg=p["surface"], highlightbackground=p["border"])
+                left.configure(bg=p["surface"])
+                t_lbl.configure(bg=p["surface"], fg=p["text"])
+                s_lbl.configure(bg=p["surface"], fg=p["muted"])
+        except tk.TclError:
+            pass
+
+
+class StreamingCommandDialog(tk.Toplevel):
+    """Generic non-blocking command runner dialog taking a `runner(on_step, on_line, cancel)` callback."""
+
+    def __init__(self, parent, app, title: str, runner, on_finish=None):
+        import shlex
+        import threading
+        super().__init__(parent)
+        self.app = app
+        self._runner = runner
+        self.on_finish = on_finish
+        self._shlex = shlex
+        self._cancel = threading.Event()
+        self._running = True
+        self._backgrounded = False
+
         self.title(title)
-        self.geometry("860x560")
-        self.transient(app)
-        ttk.Button(self, text="Close", command=self.destroy).pack(side="bottom", anchor="e",
-                                                                 padx=8, pady=8)
-        self.table = TableList(app, self, height=18)
-        self.table.pack(fill="both", expand=True, padx=8, pady=8)
-        keys = sorted(set(cfg_a) | set(cfg_b))
-        self.table.headings(["field", "value a", "value b"])
-        self.table.fill([{"field": key, "value a": str(cfg_a.get(key, "")),
-                          "value b": str(cfg_b.get(key, ""))}
-                         for key in keys if str(cfg_a.get(key)) != str(cfg_b.get(key))],
-                        "no differences")
-        self.bind("<Escape>", lambda e: self.destroy())
+        self.transient(parent)
+        self.minsize(620, 380)
+
+        footer = ttk.Frame(self)
+        footer.pack(side="bottom", fill="x", padx=12, pady=(4, 10))
+        self.state_lbl = ttk.Label(footer, text="Starting…", style="Muted.TLabel")
+        self.state_lbl.pack(side="left", fill="x", expand=True)
+        self.stop_btn = ttk.Button(footer, text="Stop", style="Danger.TButton", command=self._stop)
+        self.stop_btn.pack(side="right", padx=(6, 0))
+        self.bg_btn = ttk.Button(footer, text="Background", style="Ghost.TButton", command=self._background)
+        self.bg_btn.pack(side="right", padx=(6, 0))
+        ttk.Button(footer, text="Close", command=self._close).pack(side="right")
+
+        body = ttk.Frame(self)
+        body.pack(fill="both", expand=True, padx=12, pady=(10, 4))
+        if app is not None and hasattr(app, "palette"):
+            self.console = Console(app, body, height=18)
+            self.console.pack(fill="both", expand=True)
+        else:
+            self.console = None
+            self.text = tk.Text(body, height=18, wrap="word", state="disabled")
+            self.text.pack(fill="both", expand=True)
+
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        fit_dialog(self, 680, 420)
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _emit(self, line: str, tag: str | None = None):
+        if not self.winfo_exists():
+            return
+        if self.console is not None:
+            self.console.put(line, tag)
+        else:
+            self.text.configure(state="normal")
+            self.text.insert("end", line)
+            self.text.see("end")
+            self.text.configure(state="disabled")
+
+    def _set_status(self, text: str):
+        if self.winfo_exists():
+            self.state_lbl.configure(text=text)
+
+    def _stop(self):
+        self._cancel.set()
+        self._set_status("Stopping…")
+
+    def _schedule(self, fn):
+        target = self if self.winfo_exists() else self.app
+        if target is not None:
+            try:
+                target.after(0, fn)
+            except tk.TclError:
+                pass
+
+    def _background(self):
+        self._backgrounded = True
+        if self.app is not None and hasattr(self.app, "toast"):
+            self.app.toast(f"{self.title()} moved to background (see Log)")
+        if self.winfo_exists():
+            self.destroy()
+
+    def _close(self):
+        if self._running:
+            self._background()
+            return
+        if self.winfo_exists():
+            self.destroy()
+
+    def _run(self):
+        def _on_step(idx, total, label, cmd):
+            header = f"[{idx}/{total}] {label}\n$ {self._shlex.join(cmd)}\n"
+            self._schedule(lambda s=label: self._set_status(f"{s}…"))
+            self._schedule(lambda h=header: self._emit(h, "meta"))
+            if self.app is not None and hasattr(self.app, "log"):
+                self._schedule(lambda s=label, c=cmd[0]: (
+                    self.app.log("CMD", f"{s}: {c}"),
+                    self.app.status(f"[{idx}/{total}]: {s}…") if self._backgrounded else None,
+                ))
+
+        def _on_line(raw):
+            if self._backgrounded and self.app is not None and hasattr(self.app, "log"):
+                self._schedule(lambda ln=raw.rstrip(): self.app.log("CMD", ln) if ln else None)
+            else:
+                self._schedule(lambda ln=raw: self._emit(ln))
+
+        res = self._runner(_on_step, _on_line, self._cancel)
+        ok = bool((res or {}).get("ok"))
+        last_error = str((res or {}).get("error") or "")
+
+        def done():
+            self._running = False
+            if self.winfo_exists():
+                self.stop_btn.configure(state="disabled")
+                self.bg_btn.configure(state="disabled")
+                if ok:
+                    self._set_status("Complete.")
+                    self._emit("\nDone.\n", "meta")
+                else:
+                    self._emit(f"\nError: {last_error}\n", "err")
+                    self._set_status(last_error or "Failed.")
+            elif self.app is not None and hasattr(self.app, "toast"):
+                if ok:
+                    self.app.toast(f"{self.title()}: complete")
+                else:
+                    self.app.toast(f"{self.title()} failed: {last_error}", error=True)
+            if callable(self.on_finish):
+                self.on_finish(ok, last_error)
+
+        self._schedule(done)
+
+
+class ItemPickerDialog(tk.Toplevel):
+    """Generic modal table picker with optional secondary action button."""
+
+    def __init__(self, app, parent=None, *, title: str = "Select item",
+                 columns: list[str] = ("name",), rows_fn=None,
+                 accept_label: str = "Select", empty: str = "No items.",
+                 extra_button: tuple[str, callable] | None = None, on_pick=None):
+        super().__init__(parent or app)
+        self.app = app
+        self._rows_fn = rows_fn
+        self._empty = empty
+        self._on_pick = on_pick
+        self.chosen = None
+        self.title(title)
+        self.transient(parent or app)
+
+        footer = ttk.Frame(self)
+        footer.pack(side="bottom", fill="x", padx=14, pady=(6, 12))
+        if extra_button is not None:
+            btn_lbl, btn_cb = extra_button
+            ttk.Button(footer, text=btn_lbl, style="Ghost.TButton",
+                       command=lambda: btn_cb(self)).pack(side="left")
+        ttk.Button(footer, text=accept_label, style="Accent.TButton",
+                   command=self._accept).pack(side="right", padx=(6, 0))
+        ttk.Button(footer, text="Cancel", style="Ghost.TButton",
+                   command=self.destroy).pack(side="right")
+
+        body = ttk.Frame(self)
+        body.pack(fill="both", expand=True, padx=14, pady=(12, 6))
+        self.table = TableList(app, body, on_double=lambda _r=None: self._accept(), height=8)
+        self.table.headings(list(columns))
+        self.table.pack(fill="both", expand=True)
+        self.refresh()
+        self.bind("<Return>", lambda _e: self._accept())
+        self.bind("<Escape>", lambda _e: self.destroy())
+        fit_dialog(self, 560, 320)
+
+    def refresh(self):
+        rows = list(self._rows_fn() or []) if callable(self._rows_fn) else []
+        self.table.fill(rows, self._empty)
+        if rows:
+            try:
+                self.table.tree.selection_set("0")
+            except tk.TclError:
+                pass
+
+    def _accept(self):
+        row = self.table.selected()
+        if not row:
+            return
+        self.chosen = row
+        if callable(self._on_pick):
+            self._on_pick(row)
+        self.destroy()

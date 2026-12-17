@@ -6,12 +6,15 @@ the server (`params`, `args`) is opaque here: that vocabulary belongs to the ser
 
     python3 tools/speccheck.py
 """
+import ast
 import glob
 import os
+import re
 import sys
 import tomllib
+from pathlib import Path
 
-sys.path.insert(0, "/home/matteo/Ricerca/miei_progetti/matformer")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("MATFORMER_SERVER", "0")
 
 from matformer.interface.gui.core import page as core_page  # noqa: E402
@@ -95,17 +98,19 @@ def walk(node, where, ids, sources, dialogs):
 
 
 def main():
-    from matformer.interface.gui.core.spec import normalize_panel_spec
+    from matformer.interface.gui.core.spec import load_spec_file, normalize_panel_spec
     paths = sorted(glob.glob("matformer/interface/gui/toml/pages/*.toml"))
     panel_paths = sorted(glob.glob("matformer/**/gui_panels/*.toml", recursive=True))
     all_paths = [(p, False) for p in paths] + [(p, True) for p in panel_paths]
     for path, is_panel in all_paths:
         name = os.path.relpath(path)
         try:
-            spec = tomllib.loads(open(path, encoding="utf-8").read())
             if is_panel:
+                raw = tomllib.loads(open(path, encoding="utf-8").read())
                 pid = os.path.splitext(os.path.basename(path))[0]
-                spec = normalize_panel_spec(spec, pid)
+                spec = normalize_panel_spec(raw, pid)
+            else:
+                spec = load_spec_file(Path(path))
         except Exception as problem:
             problems.append(f"{name}: TOML: {problem}")
             continue
@@ -119,6 +124,9 @@ def main():
                     problems.append(f"{name}: {name_key} names unknown source '{source_name}'")
         walk(spec.get("view", []), name, ids, sources, dialogs)
         walk(spec.get("page", {}).get("actions", []), name, ids, sources, dialogs)
+        for v_entry in spec.get("page", {}).get("views") or []:
+            if isinstance(v_entry, dict) and isinstance(v_entry.get("do"), list):
+                check_steps(v_entry, "do", f"{name}:page.views.{v_entry.get('id', '?')}", ids, dialogs)
         for dname, dspec in (spec.get("dialog") or {}).items():
             if isinstance(dspec, dict) and isinstance(dspec.get("do"), list):
                 check_steps(dspec, "do", f"{name}:dialog.{dname}", ids, dialogs)
@@ -143,8 +151,8 @@ def main():
     for dname, dspec in (app_cfg.get("dialog") or {}).items():
         if isinstance(dspec, dict) and isinstance(dspec.get("do"), list):
             check_steps(dspec, "do", f"app.toml:dialog.{dname}", set(), set())
-    # Enforce 3-layer separation: ZERO tkinter imports in gui/core/
-    import ast
+    # Enforce 3-layer separation:
+    # 1) ZERO tkinter imports in gui/core/
     for path in sorted(glob.glob("matformer/interface/gui/core/*.py")):
         tree = ast.parse(open(path, encoding="utf-8").read())
         for node in ast.walk(tree):
@@ -155,12 +163,83 @@ def main():
             elif isinstance(node, ast.ImportFrom):
                 if (node.module or "").startswith("tkinter"):
                     problems.append(f"{path}: forbidden tkinter import '{node.module}' in gui/core")
-    print(f"checked {len(all_paths)} specs ({len(paths)} pages, {len(panel_paths)} plugin panels) + app.toml + 3-layer gate")
+
+    # 2) Layer-3 purity gate on gui/tk/ (HARD-FAIL by default)
+    l3_violations = _audit_layer3()
+    problems.extend(l3_violations)
+
+    # 3) YAML i18n key check (every i18n.t("a.b") and @t:a.b must resolve in i18n/en/*.yaml)
+    i18n_missing = _audit_i18n()
+    problems.extend(i18n_missing)
+
+    print(
+        f"checked {len(all_paths)} specs ({len(paths)} pages, {len(panel_paths)} plugin panels) "
+        f"+ app.toml + 3-layer gate (L3 violations: {len(l3_violations)}, i18n missing: {len(i18n_missing)})"
+    )
     if problems:
         print("\n".join(problems))
         return 1
     print("clean")
     return 0
+
+
+_FORBIDDEN_TK_IMPORTS = (
+    "matformer.matformer_registry",
+    "matformer.utils.key_templates",
+    "matformer.interface.server.fleet",
+    "matformer.interface.server.client",
+    "matformer.logging.run_db",
+)
+_DOMAIN_RPC_RE = re.compile(
+    r"^(task|model|plugin|param|steer|store|vectors|runs|mdat|fs|fav|checkpoints|train|config|wizard|catalog|jobs|collect|server)\.[a-z0-9_]+$"
+)
+_FORBIDDEN_TK_CLASS_RE = re.compile(
+    r"^(Task|Plugin|Mdat|ChannelEditor|ClusterMap|RunDataset|Masking|CustomLayers|ServerSetup|ServerPicker|LocalSetup|Matformer)"
+)
+
+
+def _audit_layer3():
+    found = []
+    for path in sorted(glob.glob("matformer/interface/gui/tk/*.py")):
+        src = open(path, encoding="utf-8").read()
+        tree = ast.parse(src)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef) and _FORBIDDEN_TK_CLASS_RE.match(node.name):
+                found.append(f"{path}:{node.lineno}: forbidden domain class '{node.name}' in gui/tk")
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                for bad in _FORBIDDEN_TK_IMPORTS:
+                    if node.module == bad or node.module.startswith(bad + "."):
+                        found.append(f"{path}:{node.lineno}: forbidden domain import '{node.module}' in gui/tk")
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    for bad in _FORBIDDEN_TK_IMPORTS:
+                        if alias.name == bad or alias.name.startswith(bad + "."):
+                            found.append(f"{path}:{node.lineno}: forbidden domain import '{alias.name}' in gui/tk")
+            elif isinstance(node, ast.FunctionDef):
+                for dec in node.decorator_list:
+                    if isinstance(dec, ast.Call) and isinstance(dec.func, ast.Name) and dec.func.id == "handler":
+                        found.append(f"{path}:{node.lineno}: @handler defined in gui/tk")
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr in ("call", "call_async", "send_command", "rpc") and node.args:
+                    arg0 = node.args[0]
+                    if isinstance(arg0, ast.Constant) and isinstance(arg0.value, str) and _DOMAIN_RPC_RE.match(arg0.value):
+                        found.append(f"{path}:{node.lineno}: hardcoded domain RPC '{arg0.value}' in gui/tk")
+    return found
+
+
+def _audit_i18n():
+    from matformer.interface.gui.core import i18n
+    missing = []
+    pat = re.compile(r"""(?:i18n\.t\s*\(\s*["']|@t:)([a-z0-9_]+\.[a-z0-9_.]+)""")
+    for path in sorted(glob.glob("matformer/interface/gui/**/*.py", recursive=True)
+                       + glob.glob("matformer/interface/gui/**/*.toml", recursive=True)):
+        if path.endswith("core/i18n.py"):
+            continue
+        txt = open(path, encoding="utf-8").read()
+        for key in pat.findall(txt):
+            if i18n.t(key) == key:
+                missing.append(f"{path}: unresolved i18n key '{key}'")
+    return missing
 
 
 def _tabs(spec):

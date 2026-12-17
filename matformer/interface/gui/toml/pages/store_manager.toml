@@ -16,7 +16,7 @@ children = [
   { type = "combo", id = "sm_backend", values = ["lmdb", "duckdb"], default = "lmdb", width = 8, layout = { pad = [2, 0] } },
   { type = "button", text = "Inspect", variant = "primary", layout = { pad = [4, 0] }, do = [{ handler = "sm_inspect" }] },
   { type = "button", text = "Export Subset…", variant = "ghost", layout = { pad = [2, 0] }, do = [{ dialog = "export_subset" }] },
-  { type = "button", text = "Open in Explorer", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "sm_open_in_activations" }] },
+  { type = "button", text = "Open in Explorer", variant = "ghost", layout = { pad = [2, 0] }, do = [{ call = "open_store", args = ["{value.sm_path}", "activations"], require = { expr = "{value.sm_path}", error = "choose a store path first" } }] },
 ]
 
 # ── Main Paned Layout: Left (Overview / Databanks / Clusters) · Right (Rows + Detail) ────
@@ -25,38 +25,46 @@ type = "paned"
 orient = "horizontal"
 layout = { stretch = "both", grow = true }
 children = [
-  { type = "tabs", id = "sm_left_tabs", weight = 2, children = [
-    { tab = "Databanks", type = "box", children = [
+  { type = "tabs", id = "sm_left_tabs", weight = 2, closable = true, panel_title = "Databanks & Clusters", children = [
+    { tab = "Databanks", type = "box", detachable = true, closable = true, children = [
       { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
         { type = "head", text = "Databanks" },
         { type = "button", text = "Refresh", variant = "ghost", right = true, do = [{ handler = "sm_inspect" }] },
       ] },
       { type = "table", id = "sm_banks_table", columns = ["name", "row_count", "addresses", "has_clusters"], height = 10, empty = "Choose a store above and click Inspect.", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "sm_select_bank" }], on_double = [{ handler = "sm_select_bank" }], menu = [
         { label = "Browse rows", do = [{ handler = "sm_select_bank" }] },
-        { label = "Open in Activations Explorer", do = [{ handler = "sm_open_in_activations" }] },
+        { label = "Open in Activations Explorer", do = [{ call = "open_store", args = ["{value.sm_path}", "activations"], require = { expr = "{value.sm_path}", error = "choose a store path first" } }] },
         { label = "Export this databank to new store…", do = [{ dialog = "export_subset" }] },
         { sep = true },
-        { label = "Delete databank", do = [{ handler = "sm_delete_bank" }] },
+        { label = "Delete databank", do = [
+          { confirm = "Permanently delete entire databank '{row.name ?? value.sm_databank}'?", do = [
+            { rpc = "store.delete_bank", params = { path = "{value.sm_path}", backend = "{value.sm_backend}", databank = "{row.name ?? value.sm_databank}" }, omit_empty = true, toast = "deleted databank '{row.name ?? value.sm_databank}'", then = [{ handler = "sm_inspect" }] },
+          ] },
+        ] },
       ] },
       { type = "head", text = "Store Info", layout = { stretch = "x", pad = [0, [6, 2]] } },
       { type = "table", id = "sm_info_table", columns = ["property", "value"], height = 6, empty = "No store inspected yet.", layout = { stretch = "x" } },
     ] },
-    { tab = "Saved Clusters", type = "box", children = [
+    { tab = "Saved Clusters", type = "box", detachable = true, closable = true, children = [
       { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
         { type = "head", text = "Cluster Catalogs" },
-        { type = "button", text = "Refresh", variant = "ghost", right = true, do = [{ handler = "sm_refresh_catalogs" }] },
+        { type = "button", text = "Refresh", variant = "ghost", right = true, do = [{ rpc = "store.cluster_list", params = { path = "{value.sm_path}", backend = "{value.sm_backend}" }, omit_empty = true, into_table = { target = "sm_catalogs_table", at = "catalogs", empty = "no saved cluster catalogs" } }] },
       ] },
-      { type = "table", id = "sm_catalogs_table", columns = ["uuid", "databank", "address", "method", "algorithm", "cluster_count"], height = 14, empty = "No saved cluster catalogs in this store.", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ handler = "sm_catalog_inspect" }], menu = [
-        { label = "Inspect catalog", do = [{ handler = "sm_catalog_inspect" }] },
+      { type = "table", id = "sm_catalogs_table", columns = ["uuid", "databank", "address", "method", "algorithm", "cluster_count"], height = 14, empty = "No saved cluster catalogs in this store.", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ rpc = "store.cluster_get", params = { path = "{value.sm_path}", backend = "{value.sm_backend}", catalog_uuid = "{row.uuid}" }, omit_empty = true, at = "catalog", window = "Cluster Catalog {row.uuid:slice(0,8)}" }], menu = [
+        { label = "Inspect catalog", do = [{ rpc = "store.cluster_get", params = { path = "{value.sm_path}", backend = "{value.sm_backend}", catalog_uuid = "{row.uuid}" }, omit_empty = true, at = "catalog", window = "Cluster Catalog {row.uuid:slice(0,8)}" }] },
         { label = "Export cluster examples…", do = [{ dialog = "export_catalog" }] },
         { label = "Export catalog rows to new store…", do = [{ dialog = "export_subset" }] },
         { sep = true },
         { label = "Copy catalog UUID", do = [{ copy = "{row.uuid}" }] },
-        { label = "Delete catalog", do = [{ handler = "sm_catalog_delete" }] },
+        { label = "Delete catalog", do = [
+          { confirm = "Delete cluster catalog '{row.uuid:slice(0,8)}'?", do = [
+            { rpc = "store.cluster_delete", params = { path = "{value.sm_path}", backend = "{value.sm_backend}", catalog_uuid = "{row.uuid}" }, omit_empty = true, toast = "deleted catalog {row.uuid:slice(0,8)}", then = [{ handler = "sm_inspect" }] },
+          ] },
+        ] },
       ] },
     ] },
   ] },
-  { type = "box", weight = 3, children = [
+  { type = "box", weight = 3, detachable = true, panel_title = "Activation Rows", children = [
     { type = "row", layout = { stretch = "x", pad = [0, [2, 2]] }, children = [
       { type = "label", text = "Bank:" },
       { type = "combo", id = "sm_databank", width = 10, readonly = false, layout = { pad = [2, 0] }, do = [{ handler = "sm_browse_rows" }] },
@@ -73,20 +81,28 @@ children = [
       { type = "button", text = ">", width = 3, variant = "ghost", do = [{ handler = "sm_step_offset", mode = "next" }] },
       { type = "combo", id = "sm_page_size", values = [50, 100, 200, 500], default = 100, width = 4, layout = { pad = [3, 0] }, do = [{ handler = "sm_browse_rows" }] },
       { type = "button", text = "Export...", variant = "ghost", right = true, layout = { pad = [2, 0] }, do = [{ handler = "sm_export_selected_rows" }] },
-      { type = "button", text = "Delete", variant = "danger", right = true, layout = { pad = [2, 0] }, do = [{ handler = "sm_delete_rows" }] },
+      { type = "button", text = "Delete", variant = "danger", right = true, from_table = "sm_rows_table", layout = { pad = [2, 0] }, do = [
+        { confirm = "Permanently delete selected row(s) from '{value.sm_databank}'?", do = [
+          { rpc = "store.delete_rows", params = { path = "{value.sm_path}", backend = "{value.sm_backend}", databank = "{value.sm_databank}", row_ids = "{rows:pluck(id)}" }, require = { expr = "{rows:pluck(id)}", error = "select at least one row to delete" }, omit_empty = true, toast = true, then = [{ handler = "sm_inspect" }] },
+        ] },
+      ] },
     ] },
     { type = "paned", orient = "vertical", layout = { stretch = "both", grow = true }, children = [
-      { type = "table", id = "sm_rows_table", multi = true, columns = ["id", "label", "num_tokens", "addresses", "text_preview"], height = 10, weight = 3, empty = "Select a databank to browse stored activation rows.", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "sm_row_detail" }], on_double = [{ handler = "sm_row_detail_window" }], menu = [
-        { label = "Inspect full row details…", do = [{ handler = "sm_row_detail_window" }] },
+      { type = "table", id = "sm_rows_table", multi = true, columns = ["id", "label", "num_tokens", "addresses", "text_preview"], height = 10, weight = 3, empty = "Select a databank to browse stored activation rows.", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "sm_row_detail" }], on_double = [{ show_data = { from = "sm_last_detail", title = "Row #{item.id} ({item.databank})", empty = "select a row first" } }], menu = [
+        { label = "Inspect full row details…", do = [{ show_data = { from = "sm_last_detail", title = "Row #{item.id} ({item.databank})", empty = "select a row first" } }] },
         { label = "Export selected row(s) to new store…", do = [{ handler = "sm_export_selected_rows" }] },
         { sep = true },
         { label = "Copy row id", do = [{ copy = "{row.id}" }] },
-        { label = "Delete selected row(s)", do = [{ handler = "sm_delete_rows" }] },
+        { label = "Delete selected row(s)", do = [
+          { confirm = "Permanently delete selected row(s) from '{value.sm_databank}'?", do = [
+            { rpc = "store.delete_rows", params = { path = "{value.sm_path}", backend = "{value.sm_backend}", databank = "{value.sm_databank}", row_ids = "{rows:pluck(id)}" }, require = { expr = "{rows:pluck(id)}", error = "select at least one row to delete" }, omit_empty = true, toast = true, then = [{ handler = "sm_inspect" }] },
+          ] },
+        ] },
       ] },
       { type = "box", weight = 2, children = [
         { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
           { type = "head", text = "Row Detail (Text, Metadata & Tensors)" },
-          { type = "button", text = "Open in window…", variant = "ghost", right = true, do = [{ handler = "sm_row_detail_window" }] },
+          { type = "button", text = "Open in window…", variant = "ghost", right = true, do = [{ show_data = { from = "sm_last_detail", title = "Row #{item.id} ({item.databank})", empty = "select a row first" } }] },
         ] },
         { type = "console", id = "sm_detail", rows = 8, layout = { stretch = "both", grow = true } },
       ] },
@@ -109,7 +125,8 @@ fields = [
   { name = "include_clusters", label = "Copy & remap matching cluster catalogs", kind = "bool", default = true },
 ]
 require = ["target_path"]
-do = [{ handler = "sm_export_subset" }]
+explicit = true
+do = [{ rpc = "store.export_subset", params = { path = "{value.sm_path}", backend = "{value.sm_backend}", target_path = "{answers.target_path}", databanks = "{answers.databanks:csv}", addresses = "{answers.addresses:csv}", labels = "{answers.labels:csv}", row_ids = "{answers.row_ids:csv_id}", catalog_uuid = "{answers.catalog_uuid:opt}", cluster_ids = "{answers.cluster_ids:csv_int}", include_clusters = "{answers.include_clusters}" }, omit_empty = true, toast = "exported {result.total_rows} row(s) -> {result.path} ({result.file_size_bytes:bytes})" }]
 
 [dialog.export_catalog]
 title = "Export Cluster Examples for Annotation"
@@ -121,4 +138,4 @@ fields = [
   { name = "destination", label = "Destination", kind = "choice", default = "textarea", options = ["textarea", "local", "remote"] },
   { name = "remote_path", label = "Remote path (if destination = remote)", kind = "text" },
 ]
-do = [{ handler = "sm_catalog_export" }]
+do = [{ handler = "cluster_export", source_table = "sm_catalogs_table" }]

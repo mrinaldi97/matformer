@@ -10,8 +10,8 @@ from . import expr, exports
 from .render import Var
 
 PRIMARY = ["pick", "ask", "wizard", "dialog", "window_view", "confirm", "rpc", "cmd", "export", "export_text", "handler", "python", "clear",
-           "select_tab", "tab_refresh", "nav", "set_server", "open", "copy", "copy_row", "set",
-           "push", "pull", "move", "file", "call", "refresh", "toast"]
+           "select_tab", "tab_refresh", "nav", "set_server", "open", "copy", "copy_row", "set", "step",
+           "set_value", "insert_text", "widget_call", "show_data", "push", "pull", "move", "file", "call", "refresh", "toast"]
 
 ACTIONS = {}
 HANDLERS = {}
@@ -97,6 +97,9 @@ def local_servers(page):
         elif info.get("state") == "failed":
             err = (info.get("error") or "").splitlines()[0][:60]
             state = f"✗ failed: {err}" if err else "✗ failed"
+        elif spec.get("local_instance") and not getattr(app, "_local_instance_port", None):
+            state = "○ not running"
+            target = "auto (127.0.0.1)"
         else:
             state = "○ disconnected"
         disp = app._display_server_name(n) if hasattr(app, "_display_server_name") else n
@@ -129,78 +132,6 @@ def train_summary(page):
 
 def store_banks(page):
     return [{"databank": name} for name in (page.data.get("banks") or [])]
-
-
-def runs_rows(page):
-    """The run table as the page shows it: tick glyph and focus/baseline marks on top of the row."""
-    ticked = page.data.get("ticked") or set()
-    focus, baseline = page.data.get("focus"), page.data.get("baseline")
-    project = page.data.get("project")
-    rows = []
-    for row in page.data.get("runs") or []:
-        if project not in (None, "", "all projects") and row.get("project") != project:
-            continue
-        rid = row.get("id")
-        mark = ("★" if rid == focus else "") + ("◆" if rid == baseline else "")
-        rows.append({**row,
-                     "run": ("☑ " if rid in ticked else "☐ ") + str(row.get("run", "")),
-                     "mark": mark})
-    return rows
-
-
-def runs_projects(page):
-    rows = page.data.get("runs") or []
-    return [{"project": p} for p in sorted({r.get("project") for r in rows if r.get("project")})]
-
-
-def runs_metrics(page):
-    keys = {key for (_run, key) in (page.data.get("series") or {})}
-    return [{"metric": key} for key in sorted(keys)]
-
-
-def runs_panels(page):
-    return [{"index": index, "title": spec.get("title") or spec.get("metrics", "panel"),
-             "kind": spec.get("kind", "line"), "visible": spec.get("visible", True)}
-            for index, spec in enumerate(page.data.get("panels") or [])]
-
-
-def _last(series, run, key):
-    points = series.get((run, key))
-    return points[-1][1] if points else None
-
-
-def runs_wide(page):
-    series = page.data.get("series") or {}
-    meta = page.data.get("meta") or {}
-    configs = page.data.get("configs") or {}
-    focus, baseline = page.data.get("focus"), page.data.get("baseline")
-    keys = sorted({key for (_run, key) in series})
-    base = {key: _last(series, baseline, key) for key in keys} if baseline else {}
-    columns = ["run", "project", "steps", "server", "started"] + [f"last {k}" for k in keys] \
-        + ([f"Δ last {k}" for k in keys] if baseline else []) \
-        + sorted({field for cfg in configs.values() for field in cfg})
-    page.data["wide_columns_available"] = columns
-    if not page.data.get("wide_columns"):
-        page.data["wide_columns"] = columns[:8]
-    rows = []
-    for rid, run in meta.items():
-        values = {"run": ("★ " if rid == focus else "") + str(run.get("run", "")),
-                  "project": run.get("project", ""), "steps": run.get("steps") or 0,
-                  "server": run.get("server", ""), "started": run.get("started", "")}
-        for key in keys:
-            value = _last(series, rid, key)
-            if value is not None:
-                values[f"last {key}"] = value
-                if key in base:
-                    values[f"Δ last {key}"] = round(value - base[key], 6)
-        for field, value in (configs.get(rid) or {}).items():
-            values[field] = value
-        rows.append(values)
-    return rows
-
-
-def runs_marks(page):
-    return f"focus: {page.data.get('focus') or '—'}   baseline: {page.data.get('baseline') or '—'}"
 
 
 def local_server_summary(page):
@@ -237,9 +168,7 @@ LOCALS = {"catalog": local_catalog, "registry": local_registry, "servers": local
           "registry.categories": registry_categories, "registry.detail": registry_detail,
           "train.configs": train_config_rows, "train.overrides": train_override_rows,
           "train.summary": train_summary,
-          "store.banks": store_banks,
-          "runs.rows": runs_rows, "runs.projects": runs_projects, "runs.metrics": runs_metrics,
-          "runs.panels": runs_panels, "runs.wide": runs_wide, "runs.marks": runs_marks}
+          "store.banks": store_banks}
 
 
 _DIALOG_METHODS = {
@@ -305,29 +234,92 @@ def _handle_rpc_answer(host, method, payload, step, ctx, server=None):
                                       "err" if isinstance(payload, tuple) else step.get("tag"))
     if step.get("as") and not isinstance(payload, tuple) and hasattr(host, "got"):
         host.got(step["as"], payload)
+    if step.get("set_value") and not isinstance(payload, tuple):
+        sv = step["set_value"]
+        res_ctx = {**ctx, "result": payload}
+        for tid, tmpl in (sv.items() if isinstance(sv, dict) else ()):
+            host.set_value(tid, expr.resolve(tmpl, res_ctx))
+    if step.get("into_table") and not isinstance(payload, tuple):
+        spec_t = step["into_table"]
+        rows = payload.get(spec_t["at"]) if (spec_t.get("at") and isinstance(payload, dict)) else payload
+        host.renderer.set_rows(host.refs.get(spec_t["target"]), list(rows or []), spec_t.get("empty", "(empty)"))
     if step.get("window") and not isinstance(payload, tuple):
         shown = payload
         if step.get("at") and isinstance(payload, dict):
             shown = payload.get(step["at"])
-        host.renderer.result_window(host.app,
-                                    expr.resolve(step["window"], {**ctx, "result": payload}),
-                                    shown)
-    if step.get("on_answer") and not isinstance(payload, tuple):
-        fn = HANDLERS.get(step["on_answer"])
-        if fn is not None:
-            fn(host.app, host, {**ctx, "result": payload})
+        host.renderer.result_window(
+            host.app,
+            expr.resolve(step["window"], {**ctx, "result": payload}),
+            shown,
+            exportable=bool(step.get("exportable", True)),
+            copyable=bool(step.get("copyable", True)),
+        )
     host.after_steps(payload, step, ctx)
+    if step.get("then") and not isinstance(payload, tuple):
+        host.run(step["then"], {**ctx, "result": payload, "method": method})
 
 
-class DeclarativePage:
+class ActionHost:
+    """Shared declarative step-execution runtime for pages, dialogs, and shell surfaces."""
+
+    def rpc_answer(self, method, payload, step, ctx, server=None):
+        _handle_rpc_answer(self, method, payload, step, ctx, server=server)
+
+    def run(self, steps, extra=None):
+        if not steps:
+            return
+        self.run_steps(steps if isinstance(steps, list) else [steps], extra or {})
+
+    def run_steps(self, steps, extra):
+        for step in steps:
+            self.run_one(step, extra)
+
+    def run_one(self, step, extra):
+        if not step:
+            return
+        ctx = self.context(extra)
+        if not expr.test(step.get("when"), ctx):
+            return
+        req = step.get("require")
+        if isinstance(req, dict):
+            val = expr.resolve(req.get("expr", ""), ctx)
+            if not val:
+                self.app.toast(expr.resolve(req.get("error", "required value missing"), ctx), error=True)
+                return
+        for verb in PRIMARY:
+            if verb in step and verb in ACTIONS:
+                ACTIONS[verb](self, step, ctx)
+                return
+        self.app.log("DSL", f"unknown action in {self.page_id}: {step}")
+
+    def after_steps(self, payload, node, extra):
+        if isinstance(payload, tuple):
+            return self.app.toast(str(payload[1]), error=True)
+        if node.get("toast"):
+            self.app.toast(str(payload) if not isinstance(payload, dict) else
+                           expr.message(payload) or "done")
+        if node.get("refresh"):
+            self.fetch(node["refresh"] if isinstance(node["refresh"], list) else None)
+
+    def fetch(self, names=None, extra=None):
+        pass
+
+    def paint(self, _name=None):
+        pass
+
+
+class DeclarativePage(ActionHost):
     """A page built from a spec. Its whole surface is sources, views, actions and events."""
 
-    def __init__(self, app, renderer, parent, spec):
+    def __init__(self, app, renderer, parent, spec, *, fallback_page=None):
         self.app, self.renderer, self.spec = app, renderer, spec
+        self._fallback_page = fallback_page
         self.page_id = spec["page"]["id"]
         self.view = renderer.make_page(self, parent, spec["page"])
-        self.data, self.refs, self.getters, self.vars = {}, {}, {}, {}
-        self.row, self.row_index, self.enablers = {}, 0, []
+        self.data = fallback_page.data if fallback_page is not None else {}
+        self.refs, self.getters, self.vars = {}, {}, {}
+        self._panel_slots = {}
+        self.row, self.rows, self.row_index, self.enablers = {}, [], 0, []
         self.rows_by_table = {}
         self._timer = None
         self._want_row = None
@@ -356,9 +348,10 @@ class DeclarativePage:
         view = self.refs.get(node.get("from_table") or getattr(self, "table_of", None))
         return view.row_context() if hasattr(view, "row_context") else {"row": {}}
 
-    def remember(self, table_id, row):
+    def remember(self, table_id, row, rows=None):
         self.rows_by_table[table_id] = row or {}
         self.row, self.row_index = row or {}, 0
+        self.rows = list(rows) if rows is not None else ([row] if row else [])
         for widget, spec, source in self.enablers:
             ctx = self.context({"row": self.rows_by_table.get(source or getattr(self, "table_of", None), {})})
             self.renderer.set_enabled(widget, bool(expr.resolve(spec, ctx)))
@@ -367,8 +360,14 @@ class DeclarativePage:
         self.fetch(names if isinstance(names, list) else [names])
 
     def context(self, extra=None):
-        ctx = {"data": self.data, "var": {k: v.get() for k, v in self.vars.items()},
-               "value": {name: getter() for name, getter in self.getters.items()},
+        fb = self._fallback_page
+        var_map = {k: v.get() for k, v in (fb.vars.items() if fb is not None else ())}
+        var_map.update({k: v.get() for k, v in self.vars.items()})
+        val_map = {name: getter() for name, getter in (fb.getters.items() if fb is not None else ())}
+        val_map.update({name: getter() for name, getter in self.getters.items()})
+        ctx = {"data": self.data, "var": var_map,
+               "rows": self.rows,
+               "value": val_map,
                "count": {name: len(expr.rows_of(payload)) for name, payload in self.data.items()},
                "row": self.row, "index": self.row_index,
                "server": self.app.server_name, "app": self.app,
@@ -389,7 +388,12 @@ class DeclarativePage:
         return getattr(view, "rows", []) if view is not None else []
 
     def ref(self, node):
-        return self.refs.get(node) if isinstance(node, str) else node
+        if not isinstance(node, str):
+            return node
+        found = self.refs.get(node)
+        if found is None and self._fallback_page is not None:
+            return self._fallback_page.ref(node)
+        return found
 
     # ── dataflow ──────────────────────────────────────────────────────────────
     def fetch(self, names=None, extra=None):
@@ -470,11 +474,19 @@ class DeclarativePage:
                 return
             self.app.toast(f"{name}: {msg}", error=True)
             return
-        at = self.spec["source"].get(name, {}).get("at")
+        src_spec = self.spec["source"].get(name, {})
+        at = src_spec.get("at")
         if at and isinstance(payload, dict):
             payload = payload.get(at)
         self.data[name] = payload
         self.paint(name)
+        if self._fallback_page is not None:
+            self._fallback_page.paint(name)
+        fanout = src_spec.get("fanout")
+        if isinstance(fanout, dict) and isinstance(payload, dict):
+            for target_name, path_key in fanout.items():
+                self.data[target_name] = expr._lookup(payload, path_key) if path_key else payload
+                self.paint(target_name)
         hook = self.spec["source"].get(name, {}).get("on_answer")
         if hook:
             if isinstance(hook, list):
@@ -506,27 +518,6 @@ class DeclarativePage:
             self.view.set_subtitle(expr.resolve(template, self.context()))
 
     # ── actions ───────────────────────────────────────────────────────────────
-    def run(self, steps, extra=None):
-        if not steps:
-            return
-        self.run_steps(steps if isinstance(steps, list) else [steps], extra or {})
-
-    def run_steps(self, steps, extra):
-        for step in steps:
-            self.run_one(step, extra)
-
-    def run_one(self, step, extra):
-        if not step:
-            return
-        ctx = self.context(extra)
-        if not expr.test(step.get("when"), ctx):
-            return
-        for verb in PRIMARY:
-            if verb in step and verb in ACTIONS:
-                ACTIONS[verb](self, step, ctx)
-                return
-        self.app.log("DSL", f"unknown action in {self.page_id}: {step}")
-
     def after_steps(self, payload, node, extra):
         if isinstance(payload, tuple):
             return self.app.toast(str(payload[1]), error=True)
@@ -649,9 +640,24 @@ class DeclarativePage:
         return None
 
     def set_value(self, view_id, text):
+        if view_id in self.vars:
+            self.vars[view_id].set(text)
+            return
         view = self.refs.get(view_id)
         if view is not None:
             self.renderer.set_value(view, text)
+
+    def val(self, name, default=""):
+        getter = self.getters.get(name)
+        if getter is None:
+            if self._fallback_page is not None:
+                return self._fallback_page.val(name, default)
+            return default
+        try:
+            v = getter()
+            return default if v is None else v
+        except Exception:
+            return default
 
     def set_subtitle(self, text):
         self.view.set_subtitle(text)
@@ -701,12 +707,26 @@ def _each_line(spec, payload, context):
     return spec.get("join", "\n").join(lines) + "\n"
 
 
+def _omit_empty(obj, keep=()):
+    keep_set = set(keep or ())
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if k not in keep_set and (v is None or (isinstance(v, str) and not v.strip()) or (isinstance(v, list) and not v)):
+                continue
+            out[k] = _omit_empty(v) if isinstance(v, dict) else v
+        return out
+    return obj
+
+
 @action("rpc")
 def _a_rpc(page, step, ctx):
     method, params = expr.transport(step, ctx, expr.via_of(page))
     method = expr.resolve(method, ctx) if isinstance(method, str) else method
     if not method:
         return page.app.log("DSL", f"rpc step with no method: {step}")
+    if step.get("omit_empty") and isinstance(params, dict):
+        params = _omit_empty(params, step.get("keep"))
     server = page.app.server
     if step.get("server"):
         server = page.app.server_of(expr.resolve(step["server"], ctx)) or server
@@ -738,7 +758,89 @@ def _a_call(page, step, ctx):
 
 @action("nav")
 def _a_nav(page, step, ctx):
-    page.app.select_page(expr.resolve(step["nav"], ctx))
+    spec = step["nav"]
+    if isinstance(spec, dict):
+        target_id = expr.resolve(spec.get("page") or spec.get("id"), ctx)
+        tab = spec.get("tab")
+        params = expr.resolve(spec.get("params") or {}, ctx)
+    else:
+        target_id = expr.resolve(spec, ctx)
+        tab = step.get("tab")
+        params = expr.resolve(step.get("params") or {}, ctx)
+    if not target_id:
+        return
+    page.app.select_page(target_id)
+    target = page.app.pages.get(target_id)
+    if target is not None:
+        if params and isinstance(params, dict):
+            target.data.update(params)
+            if hasattr(target, "on_params") and callable(target.on_params):
+                target.on_params(params)
+            else:
+                on_p = target.spec.get("on", {}).get("params")
+                if on_p:
+                    target.run(on_p, {"params": params})
+        if tab is not None:
+            tabs_id = (spec.get("tabs_view") if isinstance(spec, dict) else step.get("tabs_view")) or None
+            tabs_w = target.refs.get(tabs_id) if tabs_id else next(
+                (w for w in target.refs.values() if getattr(w, "node", {}).get("type") == "tabs"), None
+            )
+            if tabs_w is not None:
+                target.renderer.select_tab(tabs_w, tab)
+
+
+@action("widget_call")
+def _a_widget_call(page, step, ctx):
+    spec = step["widget_call"]
+    target = page.refs.get(spec.get("target"))
+    method = spec.get("method")
+    if target is None or not method:
+        return
+    fn = getattr(target, method, None)
+    if callable(fn):
+        args = expr.resolve(spec.get("args", []), ctx)
+        fn(*args) if isinstance(args, list) else fn(**args)
+
+
+@action("show_data")
+def _a_show_data(page, step, ctx):
+    spec = step["show_data"]
+    data = page.data.get(spec.get("from"))
+    if data is None:
+        return page.app.toast(spec.get("empty", "nothing to show"), error=True)
+    shown = data.get(spec["at"]) if (spec.get("at") and isinstance(data, dict)) else data
+    title = expr.resolve(spec.get("title", "Details"), {**ctx, "item": data})
+    page.renderer.result_window(
+        page.app, title, shown,
+        exportable=bool(spec.get("exportable", True)),
+        copyable=bool(spec.get("copyable", True)),
+    )
+
+
+@action("set_value")
+def _a_set_value(page, step, ctx):
+    spec = step["set_value"]
+    if isinstance(spec, dict) and "target" in spec:
+        page.set_value(spec["target"], expr.resolve(spec.get("value", ""), ctx))
+    elif isinstance(spec, dict):
+        for target_id, val in spec.items():
+            page.set_value(target_id, expr.resolve(val, ctx))
+
+
+@action("insert_text")
+def _a_insert_text(page, step, ctx):
+    spec = step["insert_text"]
+    target_id = spec.get("target")
+    text = str(expr.resolve(spec.get("value", ""), ctx) or "")
+    view = page.refs.get(target_id)
+    if view is None:
+        return
+    if hasattr(page.renderer, "insert_text"):
+        page.renderer.insert_text(view, text, focus=bool(spec.get("focus", True)))
+    elif hasattr(view, "insert_text"):
+        view.insert_text(text)
+    else:
+        page.set_value(target_id, text)
 
 
 @action("set_server")
@@ -1006,7 +1108,7 @@ def _a_python(page, step, ctx):
     target(page.app, page, {**ctx, "step": step})
 
 
-class PageHost:
+class PageHost(ActionHost):
     """Runs page actions from a dialog, which has no page of its own."""
 
     def __init__(self, app, spec, window, page=None):
@@ -1028,9 +1130,6 @@ class PageHost:
         if self.page is not None and hasattr(self.page, "set_value"):
             return self.page.set_value(name, value)
 
-    def rpc_answer(self, method, payload, step, ctx, server=None):
-        _handle_rpc_answer(self, method, payload, step, ctx, server=server)
-
     def context(self, extra=None):
         ctx = {"data": self.data, "var": {}, "value": {}, "row": {},
                "count": {name: len(expr.rows_of(payload)) for name, payload in self.data.items()},
@@ -1038,31 +1137,6 @@ class PageHost:
         if extra:
             ctx.update(extra)
         return ctx
-
-    def run(self, steps, extra=None):
-        self.run_steps(steps if isinstance(steps, list) else [steps], extra or {})
-
-    def run_steps(self, steps, extra):
-        for step in steps:
-            self.run_one(step, extra)
-
-    def run_one(self, step, extra):
-        ctx = self.context(extra)
-        if not expr.test(step.get("when"), ctx):
-            return
-        for verb in PRIMARY:
-            if verb in step and verb in ACTIONS:
-                ACTIONS[verb](self, step, ctx)
-                return
-        self.app.log("DSL", f"unknown dialog action: {step}")
-
-    def after_steps(self, payload, node, extra):
-        if isinstance(payload, tuple):
-            return self.app.toast(str(payload[1]), error=True)
-        if node.get("toast"):
-            self.app.toast(expr.message(payload) if isinstance(payload, dict) else str(payload))
-        if node.get("refresh") and self.page is not None:
-            self.page.fetch(node["refresh"] if isinstance(node["refresh"], list) else None)
 
     def fetch(self, names=None, extra=None):
         if self.page is not None:
@@ -1073,9 +1147,8 @@ class PageHost:
             self.page.paint(name)
 
 
-class AppHost:
-    """Runs declarative steps for a surface that is not a page: the menu bar, the toolbar, the
-    dock. Same verbs, same templates, same handlers as a page."""
+class AppHost(ActionHost):
+    """Runs declarative steps for shell surfaces (menus, toolbar, dock)."""
 
     def __init__(self, app):
         self.app, self.renderer = app, app.renderer
@@ -1084,9 +1157,6 @@ class AppHost:
         self.row, self.row_index = {}, 0
         self.page_id = "shell"
 
-    def rpc_answer(self, method, payload, step, ctx, server=None):
-        _handle_rpc_answer(self, method, payload, step, ctx, server=server)
-
     def context(self, extra=None):
         ctx = {"data": self.data, "var": {}, "value": {}, "row": {},
                "count": {name: len(expr.rows_of(payload)) for name, payload in self.data.items()},
@@ -1094,35 +1164,6 @@ class AppHost:
         if extra:
             ctx.update(extra)
         return ctx
-
-    def run(self, steps, extra=None):
-        self.run_steps(steps if isinstance(steps, list) else [steps], extra or {})
-
-    def run_steps(self, steps, extra):
-        for step in steps:
-            self.run_one(step, extra)
-
-    def run_one(self, step, extra):
-        ctx = self.context(extra)
-        if not expr.test(step.get("when"), ctx):
-            return
-        for verb in PRIMARY:
-            if verb in step and verb in ACTIONS:
-                ACTIONS[verb](self, step, ctx)
-                return
-        self.app.log("DSL", f"unknown shell action: {step}")
-
-    def after_steps(self, payload, node, extra):
-        if isinstance(payload, tuple):
-            return self.app.toast(str(payload[1]), error=True)
-        if node.get("toast"):
-            self.app.toast(expr.message(payload) if isinstance(payload, dict) else str(payload))
-
-    def fetch(self, names=None, extra=None):
-        pass
-
-    def paint(self, _name=None):
-        pass
 
 
 def _target_server(app, ctx):
@@ -1206,7 +1247,6 @@ def forget_run(app, page, ctx):
 
 from . import runs as _runs  # noqa: E402,F401  (registers the shared run verbs)
 from . import train as _train  # noqa: E402,F401  (registers the training verbs)
-from . import schema as _schema  # noqa: E402,F401  (registers the method-dialog verbs)
 from . import store as _store  # noqa: E402,F401  (registers the store and vector verbs)
 from . import config as _config  # noqa: E402,F401  (registers the config-editor verbs)
 from . import task as _task  # noqa: E402,F401  (registers the task verbs)
@@ -1217,4 +1257,5 @@ from . import interp as _interp  # noqa: E402,F401  (registers clustering, live,
 from . import nav as _nav  # noqa: E402,F401  (registers navigation / section hub verbs)
 from . import checkpoints as _checkpoints  # noqa: E402,F401  (registers checkpoint-manager verbs)
 from . import server as _server  # noqa: E402,F401  (registers server version & sync verbs)
+from . import services as _services  # noqa: E402,F401  (registers dialog/view/watch handlers)
 from . import prompts as _prompts  # noqa: E402,F401  (registers prompt history & library verbs)

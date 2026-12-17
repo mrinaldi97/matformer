@@ -46,6 +46,8 @@ layout = { stretch = "both", grow = true }
 [[view.children]]
 tab = "MDAT Corpus"
 type = "box"
+detachable = true
+closable = true
 
 [[view.children.children]]
 type = "row"
@@ -78,6 +80,8 @@ layout = { stretch = "both", grow = true }
 type = "tabs"
 id = "corpus_tabs"
 weight = 2
+closable = true
+panel_title = "Datasets & Views"
 children = [
   { tab = "Datasets", type = "box", children = [
     { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
@@ -128,6 +132,8 @@ children = [
 [[view.children]]
 tab = "Lazy Dataset Explorer"
 type = "box"
+detachable = true
+closable = true
 
 [[view.children.children]]
 type = "row"
@@ -165,7 +171,7 @@ type = "paned"
 orient = "horizontal"
 layout = { stretch = "both", grow = true }
 children = [
-  { type = "box", weight = 1, children = [ { type = "row", layout = { stretch = "x", pad = [0, [2, 2]] }, children = [ { type = "head", text = "Schema & Stats" }, { type = "button", text = "Refresh", variant = "ghost", right = true, tip = "Refresh dataset info", do = [ { refresh = ["lazy_info"] } ] } ] }, { type = "table", id = "lazy_summary", source = "lazy_info", columns = ["property", "value"], height = 14, empty = "Choose a file or hf:// URI and click Inspect.", layout = { stretch = "both", grow = true }, menu = [ { label = "Copy row", do = [ { copy_row = true } ] } ] } ] },
+  { type = "box", weight = 1, closable = true, detachable = true, panel_title = "Schema & Stats", children = [ { type = "row", layout = { stretch = "x", pad = [0, [2, 2]] }, children = [ { type = "head", text = "Schema & Stats" }, { type = "button", text = "Refresh", variant = "ghost", right = true, tip = "Refresh dataset info", do = [ { refresh = ["lazy_info"] } ] } ] }, { type = "table", id = "lazy_summary", source = "lazy_info", columns = ["property", "value"], height = 14, empty = "Choose a file or hf:// URI and click Inspect.", layout = { stretch = "both", grow = true }, menu = [ { label = "Copy row", do = [ { copy_row = true } ] } ] } ] },
   { type = "paned", orient = "vertical", weight = 3, children = [ { type = "table", id = "lazy_docs", source = "lazy_docs", columns = ["row", "bytes", "text", "label", "fields"], height = 10, weight = 3, empty = "Click Inspect to preview records.", on_select = [ { cmd = "lazy_doc", args = { path = "{value.lazy_path}", row = "{row.row}", file_format = "{value.lazy_format|auto}", split = "{value.lazy_split|train}", text_column = "{value.lazy_text_col|text}", label_column = "{value.lazy_label_col}" }, into = "lazy_doc", replace = true, line = "{result}" } ], on_double = [ { cmd = "lazy_doc", args = { path = "{value.lazy_path}", row = "{row.row}", file_format = "{value.lazy_format|auto}", split = "{value.lazy_split|train}", text_column = "{value.lazy_text_col|text}", label_column = "{value.lazy_label_col}", full = true }, window = "Record #{row.row}" } ], menu = [ { label = "Inspect record", do = [ { cmd = "lazy_doc", args = { path = "{value.lazy_path}", row = "{row.row}", file_format = "{value.lazy_format|auto}", split = "{value.lazy_split|train}", text_column = "{value.lazy_text_col|text}", label_column = "{value.lazy_label_col}" }, into = "lazy_doc", replace = true, line = "{result}" } ] }, { label = "View full document (untruncated)…", do = [ { python = "matformer.interface.gui.core.mdat:open_full_doc", mode = "lazy" } ] }, { label = "Run in Task", do = [ { python = "matformer.interface.gui.core.mdat:run_in_task", mode = "lazy" } ] }, { sep = true }, { label = "Copy row", do = [ { copy_row = true } ] } ] }, { type = "box", weight = 2, children = [ { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [ { type = "head", text = "Record Detail" }, { type = "button", text = "Full doc…", variant = "ghost", right = true, do = [ { python = "matformer.interface.gui.core.mdat:open_full_doc", mode = "lazy" } ] }, { type = "button", text = "Open in window…", variant = "ghost", right = true, layout = { pad = [2, 0] }, do = [ { python = "matformer.interface.gui.core.mdat:open_reader", from = "lazy_doc", title = "Dataset Record Reader" } ] }, { type = "button", text = "Export", variant = "ghost", right = true, layout = { pad = [2, 0] }, do = [ { export_text = true, from = "lazy_doc", filename = "lazy_record.txt" } ] }, { type = "button", text = "Clear", variant = "ghost", right = true, do = [ { clear = "lazy_doc" } ] } ] }, { type = "console", id = "lazy_doc", font = "serif", rows = 8, layout = { stretch = "both", grow = true } } ] } ] },
 ]
 

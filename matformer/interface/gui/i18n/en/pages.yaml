@@ -1,0 +1,59 @@
+# Domain/page-specific messages, toasts, and subtitles (English)
+runs:
+  no_runs: "no runs"
+  no_metrics: "no metrics to export"
+  no_run_selected: "no run selected"
+  select_run_first: "select a run first"
+  not_in_sweep: "selected run is not part of a sweep"
+  focused_sweep: "focused sweep '{sweep}' ({count} run(s))"
+  hires_failed: "hi-res fetch failed: {error}"
+  exporting_jsonl: "Exporting JSONL on server…"
+  exported_jsonl: "exported {runs} run(s) -> {path}"
+  export_status: "exported {runs} run(s) ({lines} lines)"
+
+config:
+  no_config_open: "no config open"
+  open_title: "Open a config"
+  save_prompt: "Config has unsaved changes. Save before closing?"
+  saved: "config saved to {path}"
+
+task:
+  boundaries: "Boundaries"
+  send: "Send"
+  start_paused: "Start paused"
+  auto_apply: "Auto-apply"
+  advanced: "Advanced"
+  panels: "Panels ▾"
+  parameters: "Parameters"
+  model_tab: "Model"
+  no_active_task: "No active task"
+
+inspector:
+  no_plugins: "no plugins (attach, load, or import a folder / loader:// URI)"
+  attach_plugin_title: "Attach Plugin"
+  run_dataset_title: "Run Dataset"
+  channel_editor_title: "Channel Editor — {layer}"
+  cluster_map_title: "Whole Model Cluster Map"
+  weights_edited_banner: "Model weights have been modified in memory."
+
+store:
+  no_store_open: "open a store file above or mount one in Inspector"
+  select_store_first: "select or open a store first"
+  no_selection: "no points selected"
+
+checkpoints:
+  no_checkpoints: "no checkpoints found"
+  select_checkpoint: "select a checkpoint first"
+
+mdat:
+  no_datasets: "no datasets loaded"
+  select_dataset: "select a dataset first"
+
+wizard:
+  back: "← Back"
+  next: "Next →"
+  finish: "Finish"
+  step_of: "Step {current} of {total}"
+
+cluster_grid:
+  title: "Block Map"

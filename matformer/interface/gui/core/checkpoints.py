@@ -6,17 +6,6 @@ from . import runs as core_runs
 from .page import handler
 
 
-def _val(page, name, default=""):
-    getter = page.getters.get(name)
-    if getter is None:
-        return default
-    try:
-        v = getter()
-        return default if v is None else v
-    except Exception:
-        return default
-
-
 def _selected_ckpt(page, ctx) -> dict | None:
     row = (ctx or {}).get("row")
     if isinstance(row, dict) and row.get("path"):
@@ -62,12 +51,12 @@ def filter_checkpoints(entries: list, *, project: str = "all", run_name: str = "
 def _render_filtered(page):
     info = page.data.get("ckpt_info") or {}
     all_rows = info.get("checkpoints") or []
-    project = str(_val(page, "ckpt_project_filter", "all") or "all").strip()
-    run_name = str(_val(page, "ckpt_run_filter", "all") or "all").strip()
-    model = str(_val(page, "ckpt_model_filter", "all") or "all").strip()
-    sweep = str(_val(page, "ckpt_sweep_filter", "all") or "all").strip()
-    version = str(_val(page, "ckpt_version_filter", "all") or "all").strip()
-    raw_n = str(_val(page, "ckpt_every_n", "") or "").strip()
+    project = str(page.val("ckpt_project_filter", "all") or "all").strip()
+    run_name = str(page.val("ckpt_run_filter", "all") or "all").strip()
+    model = str(page.val("ckpt_model_filter", "all") or "all").strip()
+    sweep = str(page.val("ckpt_sweep_filter", "all") or "all").strip()
+    version = str(page.val("ckpt_version_filter", "all") or "all").strip()
+    raw_n = str(page.val("ckpt_every_n", "") or "").strip()
     try:
         every_n = max(0, int(raw_n)) if raw_n else 0
     except ValueError:
@@ -148,7 +137,7 @@ def populate_checkpoint_page(page, info: dict):
 def ckpt_inspect(app, page, ctx):
     if not app.server.up:
         return app.toast("connect to a server first", error=True)
-    path = str((ctx or {}).get("path") or _val(page, "ckpt_path", "") or "").strip()
+    path = str((ctx or {}).get("path") or page.val("ckpt_path", "") or "").strip()
     if not path:
         return app.toast("choose a checkpoint folder first", error=True)
 
@@ -164,20 +153,6 @@ def ckpt_inspect(app, page, ctx):
 @handler("ckpt_apply_filters")
 def ckpt_apply_filters(app, page, ctx):
     _render_filtered(page)
-
-
-@handler("ckpt_load")
-def ckpt_load(app, page, ctx):
-    row = _selected_ckpt(page, ctx)
-    if not row or not row.get("path"):
-        return app.toast("select a checkpoint first", error=True)
-    if hasattr(app, "open_model"):
-        app.open_model(row["path"])
-    else:
-        app.server.call("checkpoints.load", {"path": row["path"]}, lambda r: (
-            app.toast(str(r[1]), error=True) if isinstance(r, tuple)
-            else app.toast(f"loaded {row.get('filename') or row['path']}")
-        ))
 
 
 @handler("ckpt_inspect_config")
@@ -203,71 +178,14 @@ def ckpt_open_in_training(app, page, ctx):
     app.toast(f"checkpoint set for Training: {row.get('filename') or row['path']}")
 
 
-@handler("ckpt_export_submit")
-def ckpt_export_submit(app, page, ctx):
-    if not app.server.up:
-        return app.toast("connect to a server first", error=True)
-    row = _selected_ckpt(page, ctx)
-    if not row or not row.get("path"):
-        return app.toast("select a checkpoint to export", error=True)
-    ans = dict((ctx or {}).get("answers") or {})
-    output = str(ans.get("output") or "").strip()
-    if not output:
-        return app.toast("output path is required", error=True)
-    params = {
-        "path": row["path"],
-        "output": output,
-        "weights_only": bool(ans.get("weights_only", False)),
-        "strip_training_state": bool(ans.get("strip_training_state", True)),
-    }
-
-    def _done(res):
-        if isinstance(res, tuple):
-            return app.renderer.show_error(app, "Export failed", str(res[1]))
-        msg = (res or {}).get("msg") if isinstance(res, dict) else "exported"
-        app.toast(msg or "exported checkpoint")
-
-    app.server.call("checkpoints.export", params, _done)
-
-
-@handler("ckpt_resume_submit")
-def ckpt_resume_submit(app, page, ctx):
-    if not app.server.up:
-        return app.toast("connect to a server first", error=True)
-    row = _selected_ckpt(page, ctx)
-    if not row or not row.get("path"):
-        return app.toast("select a checkpoint to resume from", error=True)
-    ans = dict((ctx or {}).get("answers") or {})
-    params = {
-        "path": row["path"],
-        "config": ans.get("config") or None,
-        "reset": ans.get("reset") or None,
-        "overrides": ans.get("overrides") or None,
-        "name": (ans.get("name") or "").strip() or None,
-        "project": (ans.get("project") or "gui").strip() or "gui",
-        "gpus": (ans.get("gpus") or "").strip() or None,
-    }
-
-    def _done(res):
-        if isinstance(res, tuple):
-            return app.renderer.show_error(app, "Cannot queue training", str(res[1]))
-        msg = (res or {}).get("msg") if isinstance(res, dict) else "training queued"
-        app.toast(msg or "training queued")
-        if isinstance(res, dict) and res.get("blocked_by_session"):
-            app.renderer.show_warning(app, "Training waiting on live session",
-                                      res.get("warning") or "Unload the live model to start training.")
-
-    app.server.call("checkpoints.resume_train", params, _done)
-
-
 def _current_sweep_filter_params(page) -> dict:
-    path = str(_val(page, "ckpt_path", "") or "").strip()
-    project = str(_val(page, "ckpt_project_filter", "all") or "all").strip()
-    run_name = str(_val(page, "ckpt_run_filter", "all") or "all").strip()
-    model = str(_val(page, "ckpt_model_filter", "all") or "all").strip()
-    sweep = str(_val(page, "ckpt_sweep_filter", "all") or "all").strip()
-    version = str(_val(page, "ckpt_version_filter", "all") or "all").strip()
-    raw_n = str(_val(page, "ckpt_every_n", "") or "").strip()
+    path = str(page.val("ckpt_path", "") or "").strip()
+    project = str(page.val("ckpt_project_filter", "all") or "all").strip()
+    run_name = str(page.val("ckpt_run_filter", "all") or "all").strip()
+    model = str(page.val("ckpt_model_filter", "all") or "all").strip()
+    sweep = str(page.val("ckpt_sweep_filter", "all") or "all").strip()
+    version = str(page.val("ckpt_version_filter", "all") or "all").strip()
+    raw_n = str(page.val("ckpt_every_n", "") or "").strip()
     out = {"path": path}
     if project not in ("", "all"):
         out["project"] = project
@@ -311,7 +229,7 @@ def ckpt_sweep_preview(app, page, ctx):
 def ckpt_sweep_submit(app, page, ctx):
     if not app.server.up:
         return app.toast("connect to a server first", error=True)
-    path = str(_val(page, "ckpt_path", "") or "").strip()
+    path = str(page.val("ckpt_path", "") or "").strip()
     if not path:
         return app.toast("open a checkpoint folder first", error=True)
     ans = dict((ctx or {}).get("answers") or {})

@@ -22,6 +22,11 @@ on_answer = "state_answer"
 [source.fields]
 rpc = "task.fields"
 
+[source.mounted_plugins]
+at = "plugins"
+rpc = "plugin.list"
+when_model = true
+
 [source.saved_prompts]
 local = "prompts.saved"
 
@@ -65,7 +70,7 @@ text = "Batch ▾"
 variant = "ghost"
 layout = { side = "left", pad = [2, 0] }
 items = [
-  { label = "Run on dataset…", do = [{ handler = "run_dataset_dialog" }] },
+  { label = "Run on dataset…", do = [{ dialog = "run_dataset" }] },
   { label = "Annotate dataset…", do = [{ wizard = "annotate" }] },
 ]
 
@@ -88,8 +93,10 @@ items = [
 ]
 
 [[page.actions]]
-type = "chat_menu"
+type = "dynamic_menu"
 id = "chat"
+text = "Chat"
+provider = "chat_menu_provider"
 layout = { side = "left", pad = [2, 0] }
 
 [[page.actions]]
@@ -101,8 +108,8 @@ items = [
   { label = "Transcript…", do = [{ export_text = true, from = "transcript", title = "Export the transcript", filename = "{task}-transcript.txt", heading = "{page_title} transcript" }] },
   { label = "Table…", do = [{ export = true, from = "result_table", title = "Export the table", filename = "{task}-table.csv", heading = "{page_title} table" }] },
   { label = "Generation tokens…", do = [{ handler = "export_tokens" }] },
-  { label = "Summary…", do = [{ handler = "save_summary" }] },
-  { label = "Analysis…", do = [{ handler = "export_analysis" }] },
+  { label = "Summary…", do = [{ widget_call = { target = "analysis", method = "save_summary" } }] },
+  { label = "Analysis…", do = [{ widget_call = { target = "analysis", method = "export" } }] },
 ]
 
 [[view]]
@@ -134,12 +141,19 @@ children = [
         ] },
       ] },
     ] },
-    { type = "masking_bar", id = "masking_bar", fields_source = "fields", layout = { side = "bottom", stretch = "x" } },
+    { type = "row", id = "masking_bar", when = { field = "spec.page.task_type", is = "masking" }, layout = { side = "bottom", stretch = "x", pad = [0, 2] }, children = [
+      { type = "label", text = "Masking:", role = "heading", layout = { pad = [[0, 6], 0] } },
+      { type = "combo", id = "masking_mode", default = "auto", values = ["auto", "manual", "maskerator"], width = 12, do = [{ rpc = "task.set", params = { path = "mode", value = "{value.masking_mode}" }, refresh = ["fields"] }] },
+      { type = "button", text = "Insert [MASK]", variant = "ghost", layout = { pad = [6, 0] }, do = [{ insert_text = { target = "prompt", value = " [MASK] ", focus = true } }] },
+      { type = "label", text = "Auto uses [MASK] if present, otherwise runs Maskerator", role = "muted" },
+    ] },
     { type = "tabs", id = "center_tabs", layout = { stretch = "both", grow = true }, children = [
-      { tab = "Transcript", type = "task_stream", id = "stream", table = "result_table", banner = "banner", send = "send_btn", info = "model_info", analysis = "analysis", tabs = "center_tabs", analysis_index = 2 },
-      { tab = "Table", type = "table", id = "result_table", height = 10, empty = "no result yet", columns = ["token", "prediction", "probability", "candidates"], on_double = [{ handler = "table_detail" }] },
-      { tab = "Analysis", type = "analysis", id = "analysis" },
-      { tab = "Prompts", type = "box", fetch = ["saved_prompts", "prompt_history", "prompt_categories"], children = [
+      { tab = "Transcript", type = "task_stream", id = "stream", detachable = true, table = "result_table", banner = "banner", send = "send_btn", info = "model_info", analysis = "analysis", tabs = "center_tabs", analysis_index = 2, on_activate = [{ handler = "task_activated" }], toggles = [
+        { id = "all_token_probs", text = "All-token probs", when = { field = "spec.page.task_type", is = "masking" }, on_change = [{ rpc = "task.set", params = { path = "all_token_probs", value = "{value}" }, refresh = ["fields"] }] },
+      ], export_do = [{ export_text = true, from = "transcript", title = "Export transcript", filename = "{task}-transcript.txt", heading = "{page_title} transcript" }] },
+      { tab = "Table", type = "table", id = "result_table", detachable = true, closable = true, height = 10, empty = "no result yet", columns = ["token", "prediction", "probability", "candidates"], on_double = [{ handler = "table_detail" }] },
+      { tab = "Analysis", type = "analysis", id = "analysis", detachable = true, closable = true },
+      { tab = "Prompts", type = "box", detachable = true, closable = true, fetch = ["saved_prompts", "prompt_history", "prompt_categories"], children = [
         { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
           { type = "label", text = "Search:" },
           { type = "entry", id = "prompt_search", width = 22, layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] }, keys = "return", do = [{ handler = "prompt_refresh" }] },
@@ -192,7 +206,27 @@ children = [
     ] },
   ] },
 
-  { type = "task_inspector", id = "inspector", slot = "task_inspector", fields_source = "fields", weight = 2 },
+  { type = "panel_slot", id = "inspector", panel_title = "Task Inspector", closable = true, detachable = true, rpc = "plugin.gui_panels", slot = "task_inspector", menu_label = "Panels ▾", empty_label = "No plugin panels registered", refresh_label = "Refresh panels", show_refresh_btn = false, weight = 2, static_tabs = [
+    { tab = "Parameters", children = [
+      { type = "live_form", id = "param_fields", fields_source = "fields", sync_target = "stream", apply_handler = "apply_params", change_rpc = "task.set", refresh_on = ["learning_signal", "mode", "all_token_probs"], group_fields = ["presentation", "topk_present"], group_title = "Presentation & display", section_aliases = { "single batch related configs" = "Presentation & display", "summary-related configs" = "Summary & metrics", "summary related configs" = "Summary & metrics" }, non_live_title = "Batch / dataset only", empty = "No parameters for this task.", layout = { stretch = "both", grow = true, pad = [4, 4] } },
+    ] },
+    { tab = "Model", on_select = [{ handler = "refresh_model_tab" }], children = [
+      { type = "row", layout = { stretch = "x", pad = [4, 4] }, children = [
+        { type = "button", text = "Refresh", variant = "ghost", do = [{ handler = "refresh_model_tab" }] },
+        { type = "button", text = "Open Inspector", variant = "ghost", layout = { pad = [4, 0] }, do = [{ nav = "internals" }] },
+      ] },
+      { type = "label", text = "Model info", role = "muted", layout = { pad = [6, 2] } },
+      { type = "console", id = "model_info", height = 6, layout = { stretch = "both", grow = true, pad = [4, [0, 6]] } },
+      { type = "label", text = "Mounted plugins", role = "muted", layout = { pad = [6, 2] } },
+      { type = "table", id = "inspector_plugins", source = "mounted_plugins", columns = ["state", "kind", "socket", "id"], height = 6, empty = "no plugin mounted", layout = { stretch = "both", grow = true, pad = [4, [0, 4]] }, menu = [
+        { label = "Enable / Mount", when = { field = "can_enable", truthy = true }, do = [{ rpc = "plugin.enable", params = { id = "{row.id}" }, toast = true, refresh = ["mounted_plugins"] }, { handler = "refresh_model_tab" }] },
+        { label = "Disable (keep available)", when = { field = "can_disable", truthy = true }, do = [{ rpc = "plugin.disable", params = { id = "{row.id}" }, toast = true, refresh = ["mounted_plugins"] }, { handler = "refresh_model_tab" }] },
+        { label = "Detach / Remove", do = [{ rpc = "plugin.detach", params = { id = "{row.id}" }, toast = true, refresh = ["mounted_plugins"] }, { handler = "refresh_model_tab" }] },
+        { sep = true },
+        { label = "Copy plugin id", do = [{ copy = "{row.id}" }] },
+      ] },
+    ] },
+  ] },
 ]
 
 [on.event.task_state]
@@ -277,3 +311,19 @@ fields = [
 ]
 require = ["text"]
 do = [ { handler = "prompt_upsert" } ]
+
+[dialog.run_dataset]
+title = "Run {spec.page.task_type|task} on dataset"
+accept = "Run"
+min_width = 560
+explicit = true
+fields = [
+  { name = "input", label = "Dataset (jsonl/csv/conll/mdat)", kind = "path", exts = [".jsonl", ".json", ".csv", ".conll", ".conllu", ".mdat"] },
+  { name = "column", label = "Text column", kind = "text", default = "text" },
+  { name = "label", label = "Label column (optional)", kind = "text" },
+  { name = "dataset", label = "MDAT dataset (optional)", kind = "text" },
+  { name = "limit", label = "Sample limit (optional)", kind = "int", optional = true },
+  { name = "batch_size", label = "Batch size (optional)", kind = "int", default = 8, optional = true },
+  { name = "per_token_stats", label = "Compute per-token perplexity statistics", kind = "bool", default = false, when = { field = "spec.page.task_type", in = ["evaluation", "masking"] } },
+]
+do = [ { handler = "run_dataset_submit" } ]

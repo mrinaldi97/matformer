@@ -9,8 +9,9 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from matformer.interface.gui.core import expr
-from matformer.interface.gui.core.page import PageHost
+from matformer.interface.gui.core import expr, i18n
+from matformer.interface.gui.core.page import DeclarativePage, PageHost
+from matformer.interface.gui.core.panel_manager import panel_id_for, panel_title_for
 from matformer.interface.gui.core.render import Renderer, Var
 from matformer.interface.gui.core.wizard import WizardSession, split as wizard_split
 from matformer.interface.gui.tk import components, panels, theme, widgets
@@ -26,6 +27,8 @@ class TkRenderer(Renderer):
 
     # ── construction ───────────────────────────────────────────────────────────
     def create(self, node, page, parent, siblings=None):
+        if node.get("when") and not expr.test(node["when"], page.context()):
+            return None
         kind = node.get("type")
         build = BUILDERS.get(kind)
         if build is None:
@@ -62,6 +65,68 @@ class TkRenderer(Renderer):
     def set_page_server(self, page, name):
         page.set_server(name)
 
+    # ── panel docking & detachment ─────────────────────────────────────────────
+    def set_panel_visible(self, page, panel_id: str, visible: bool) -> bool:
+        slots = getattr(page, "_panel_slots", None) or {}
+        slot = slots.get(panel_id)
+        if not slot:
+            return False
+        kind = slot["kind"]
+        widget = slot["widget"]
+        container = slot["container"]
+        try:
+            if kind == "paned":
+                panes = list(container.panes())
+                wname = str(widget)
+                if not visible:
+                    if wname in panes:
+                        if len(panes) <= 1:
+                            return False
+                        container.forget(widget)
+                    return True
+                if wname not in panes:
+                    siblings = slot.get("siblings") or []
+                    pos = sum(1 for s in siblings[:slot["index"]] if str(s) in panes)
+                    weight = slot.get("weight", 1)
+                    if pos < len(panes):
+                        container.insert(pos, widget, weight=weight)
+                    else:
+                        container.add(widget, weight=weight)
+                return True
+            if kind == "tabs":
+                if not visible:
+                    vis = [t for t in container.tabs() if container.tab(t, "state") == "normal"]
+                    if str(widget) in vis:
+                        if len(vis) <= 1:
+                            return False
+                        container.hide(widget)
+                    return True
+                container.add(widget, text=slot.get("text", ""))
+                return True
+            if kind == "pack":
+                if not visible:
+                    widget.pack_forget()
+                else:
+                    _place(widget, slot["node"])
+                return True
+        except tk.TclError:
+            return False
+        return False
+
+    def open_detached_panel(self, app, parent_page, spec, *, title: str, size=None,
+                            mode: str = "detach", on_redock=None, on_close=None):
+        return DetachedPanelWindow(
+            app, parent_page, spec, title=title, size=size,
+            mode=mode, on_redock=on_redock, on_close=on_close,
+        )
+
+    def focus_detached_panel(self, handle) -> bool:
+        return bool(handle and handle.focus())
+
+    def close_detached_panel(self, handle):
+        if handle is not None:
+            handle.close()
+
     # ── scheduling ─────────────────────────────────────────────────────────────
     def schedule(self, widget, ms, fn):
         return widget.after(ms, fn)
@@ -90,6 +155,16 @@ class TkRenderer(Renderer):
             widget.configure(text=text)
         except (tk.TclError, AttributeError):
             pass
+
+    def insert_text(self, widget, text: str, focus: bool = True):
+        text = str(text or "")
+        inner = getattr(widget, "text", None) or getattr(widget, "entry", None) or widget
+        if isinstance(inner, tk.Text):
+            inner.insert("insert", text)
+        elif hasattr(inner, "insert"):
+            inner.insert("insert", text)
+        if focus and hasattr(inner, "focus_set"):
+            inner.focus_set()
 
     def set_value(self, widget, text):
         target = getattr(widget, "widget", widget)
@@ -225,11 +300,18 @@ class TkRenderer(Renderer):
     def open_wizard(self, app, wizard_id, initial=None):
         return open_wizard(app, wizard_id, initial)
 
-    def result_window(self, app, title, payload):
-        _result_window(app, title, payload)
+    def result_window(self, app, title, payload, *, exportable=True, copyable=True, columns=None, width=0.55, height=0.62):
+        return _result_window(app, title, payload, exportable=exportable, copyable=copyable,
+                              columns=columns, width=width, height=height)
 
     def properties_window(self, app, title, rows):
-        _properties_window(app, title, rows)
+        data = list(rows or [])
+        return _result_window(
+            app, title or "Properties",
+            {"__table__": True, "columns": ["property", "value"], "rows": data},
+            exportable=False, copyable=False,
+            width=560, height=min(480, max(240, 120 + len(data) * 26)),
+        )
 
     def tree_table_window(self, app, title, nodes, columns=("Key", "Value"),
                           actions=None, subtitle="", empty="(empty)"):
@@ -274,9 +356,16 @@ class TkRenderer(Renderer):
         return filedialog.askopenfilename(
             title=title, filetypes=[*formats, ("All files", "*.*")])
 
+    def open_item_picker(self, app, parent=None, **kwargs):
+        return widgets.ItemPickerDialog(app, parent=parent, **kwargs)
+
     def run_remote_commands(self, app, title, steps, on_finish=None):
-        from matformer.interface.gui.tk.server_setup import InstallOutputDialog
-        return InstallOutputDialog(app, app, title, steps, on_finish=on_finish)
+        from matformer.interface.gui.core.app import run_command_steps
+        return widgets.StreamingCommandDialog(
+            app, app, title,
+            runner=lambda on_step, on_line, cancel: run_command_steps(steps, on_step=on_step, on_line=on_line, cancel=cancel),
+            on_finish=on_finish,
+        )
 
     def action_dialog(self, app, title, body_text, actions=None):
         dlg = tk.Toplevel(app)
@@ -302,11 +391,48 @@ class TkRenderer(Renderer):
                 command=(lambda f=fn, d=dlg: f(d)) if callable(fn) else dlg.destroy,
             ).pack(side=side, padx=(0, 4) if side == "left" else (4, 0))
         ttk.Button(btns, text="Close", style="Ghost.TButton", command=dlg.destroy).pack(side="right")
-        widgets.fit_dialog(dlg, min_width=520, min_height=260)
+        widgets.fit_dialog(dlg, 520, 260)
 
     def open_cluster_map(self, app, spec):
-        from matformer.interface.gui.tk.components import ClusterMapDialog
-        return ClusterMapDialog(app, spec)
+        from matformer.interface.gui.tk.cell_grid import BlockMapDialog
+        return BlockMapDialog(app, spec)
+
+    def open_paged_editor(self, app, spec):
+        from matformer.interface.gui.tk.cell_grid import PagedTableMapEditor
+        return PagedTableMapEditor(app, spec)
+
+    def open_pattern_overrides(self, app, spec):
+        from matformer.interface.gui.tk.workbook import PatternOverridesDialog
+        return PatternOverridesDialog(app, spec)
+
+    def open_spec_dialog(self, parent, title, fields, spec, on_save):
+        return widgets.SpecDialog(parent, title, fields, spec, on_save)
+
+    def open_columns_dialog(self, parent, available, current, on_save):
+        return widgets.ColumnsDialog(parent, available, current, on_save)
+
+    def open_view_menu(self, app, page, keys):
+        from tkinter.simpledialog import askstring
+        from matformer.interface.gui.core import services as svc
+        menu = tk.Menu(page.view, tearoff=0, **theme.menu_colors(app.palette()))
+
+        def _save():
+            name = askstring("Save view", "Name:", parent=page.view)
+            if name:
+                svc.save_view_state(page, keys, name)
+
+        def _load():
+            options = svc.list_saved_views()
+            if not options:
+                return app.toast("no saved views yet")
+            choice = askstring("Load view", f"saved views: {', '.join(options)}", parent=page.view)
+            if choice:
+                svc.load_view_state(page, keys, choice)
+
+        menu.add_command(label="Save view…", command=_save)
+        menu.add_command(label="Load view…", command=_load)
+        menu.add_command(label="Reset view", command=lambda: svc.reset_view_state(page, keys))
+        widgets.popup(menu, page.view.winfo_pointerx(), page.view.winfo_pointery())
 
     def detach_table(self, app, title, rows, on_select=None, on_reload=None):
         win = tk.Toplevel(app)
@@ -378,9 +504,86 @@ def _place(widget, node):
 
 
 # ── builders ─────────────────────────────────────────────────────────────────────────────────
+def _resolve_slot_id(page, node):
+    pid = node.get("_panel_id") or panel_id_for(node)
+    slots = getattr(page, "_panel_slots", None) or {}
+    if pid in slots:
+        base, idx = pid, 2
+        while f"{base}_{idx}" in slots:
+            idx += 1
+        pid = f"{base}_{idx}"
+    return pid
+
+
+def _register_panel_slot(page, node, slot, pid=None):
+    if not (node.get("closable") or node.get("detachable")):
+        return None
+    if not hasattr(page, "_panel_slots"):
+        page._panel_slots = {}
+    pid = pid or _resolve_slot_id(page, node)
+    page._panel_slots[pid] = slot
+    return pid
+
+
+def _build_panel_bar(parent, page, node, panel_id: str, *, show_title: bool = True):
+    """Render an ultra-compact micro-bar with tiny close/detach/duplicate icons for a panel."""
+    closable = bool(node.get("closable"))
+    detachable = bool(node.get("detachable"))
+    if not (closable or detachable) or node.get("panel_bar") is False:
+        return None
+    bar = ttk.Frame(parent)
+    bar.pack(side="top", fill="x", padx=2, pady=(1, 0))
+    if show_title:
+        ttk.Label(bar, text=panel_title_for(node), style="Faint.TLabel").pack(side="left", padx=(2, 4))
+
+    def _micro_btn(glyph: str, tooltip_text: str, cmd):
+        lbl = tk.Label(
+            bar, text=glyph, cursor="hand2", padx=4, pady=0,
+            font=("TkDefaultFont", 8),
+            bg=page.app.palette()["bg"], fg=page.app.palette()["muted"],
+        )
+        lbl.pack(side="right", padx=(1, 0))
+
+        def _enter(_e, w=lbl):
+            p = page.app.palette()
+            w.configure(fg=p["accent"], bg=p["surface"])
+
+        def _leave(_e, w=lbl):
+            p = page.app.palette()
+            w.configure(fg=p["muted"], bg=p["bg"])
+
+        def _repaint(p, w=lbl):
+            w.configure(bg=p["bg"], fg=p["muted"])
+
+        lbl.bind("<Enter>", _enter)
+        lbl.bind("<Leave>", _leave)
+        lbl.bind("<Button-1>", lambda _e: cmd())
+        lbl.repaint = _repaint
+        page.app.register_paintable(lbl)
+        tip(lbl, tooltip_text)
+
+    if closable:
+        _micro_btn(
+            "✕", i18n.t("shell.view_menu.panel_tip_close"),
+            lambda pid=panel_id: getattr(page.app, "panel_manager", None)
+            and page.app.panel_manager.set_visible(page.page_id, pid, False),
+        )
+    if detachable:
+        _micro_btn(
+            "↗", i18n.t("shell.view_menu.panel_tip_detach"),
+            lambda pid=panel_id: getattr(page.app, "panel_manager", None)
+            and page.app.panel_manager.open_detached(page.page_id, pid, hide_docked=True),
+        )
+        _micro_btn(
+            "⧉", i18n.t("shell.view_menu.panel_tip_duplicate"),
+            lambda pid=panel_id: getattr(page.app, "panel_manager", None)
+            and page.app.panel_manager.duplicate_panel(page.page_id, pid),
+        )
+    return bar
+
+
 def _box(self, page, parent, node, _siblings):
     frame = ttk.Frame(parent)
-    children = []
     for child in node.get("children", []):
         holder = child
         if node["type"] == "row":
@@ -388,8 +591,11 @@ def _box(self, page, parent, node, _siblings):
             layout = dict(holder.get("layout") or {})
             layout.setdefault("side", "right" if holder.get("right") else "left")
             holder["layout"] = layout
-        children.append(holder)
-    page.build(frame, children)
+        made = page.build(frame, [holder])
+        if made:
+            _register_panel_slot(page, child, {
+                "kind": "pack", "container": frame, "widget": made[0], "node": holder,
+            })
     return frame
 
 
@@ -397,12 +603,30 @@ def _paned(self, page, parent, node, _siblings):
     orient = node.get("orient", "horizontal")
     pan = ttk.PanedWindow(parent, orient=orient)
     weights = []
+    pane_widgets = []
     for child in node.get("children", []):
-        made = page.build(pan, [{**child, "layout": None}])
-        if made:
-            w = child.get("weight", 1)
-            weights.append(max(1, int(w or 1)))
-            pan.add(made[0], weight=w)
+        has_panel_ctrl = bool(child.get("closable") or child.get("detachable"))
+        if has_panel_ctrl and child.get("panel_bar") is not False:
+            pid = _resolve_slot_id(page, child)
+            wrapper = ttk.Frame(pan)
+            _build_panel_bar(wrapper, page, child, pid, show_title=True)
+            page.build(wrapper, [{**child, "layout": {"stretch": "both", "grow": True}}])
+            widget = wrapper
+        else:
+            pid = None
+            made = page.build(pan, [{**child, "layout": None}])
+            if not made:
+                continue
+            widget = made[0]
+        w = child.get("weight", 1)
+        weights.append(max(1, int(w or 1)))
+        idx = len(pane_widgets)
+        pane_widgets.append(widget)
+        pan.add(widget, weight=w)
+        _register_panel_slot(page, child, {
+            "kind": "paned", "container": pan, "widget": widget,
+            "index": idx, "weight": w, "siblings": pane_widgets,
+        }, pid=pid)
     ratio = node.get("sash_ratio")
     if ratio is not None and len(weights) >= 2:
         state = {"applied": False}
@@ -443,11 +667,175 @@ def _tabs(self, page, parent, node, _siblings):
     nb.bind("<<NotebookTabChanged>>", changed)
     for child in node.get("children", []):
         holder = ttk.Frame(nb)
+        pid = _resolve_slot_id(page, child) if (child.get("closable") or child.get("detachable")) else None
+        if pid:
+            _build_panel_bar(holder, page, child, pid, show_title=False)
         page.build(holder, [{**child, "layout": child.get("layout", {"stretch": "both", "grow": True})}])
+        idx = len(nb.dsl_nodes)
         nb.add(holder, text=child.get("tab", ""))
         nb.dsl_nodes.append(child)
+        _register_panel_slot(page, child, {
+            "kind": "tabs", "container": nb, "widget": holder,
+            "index": idx, "text": child.get("tab", ""),
+        }, pid=pid)
     page.active_tab = node.get("children", [{}])[0]
     return nb
+
+
+class DetachedPanelWindow:
+    """Toolkit-pure floating window hosting one declarative panel slice from any page."""
+
+    def __init__(self, app, parent_page, spec, *, title: str, size=None,
+                 mode: str = "detach", on_redock=None, on_close=None):
+        self.app = app
+        self.parent_page = parent_page
+        self.mode = mode
+        self._on_close = on_close
+        self._closed = False
+
+        win = tk.Toplevel(app)
+        self.win = win
+        win.title(title)
+        sw, sh = app.winfo_screenwidth(), app.winfo_screenheight()
+        dw = int(size[0]) if size else min(960, int(sw * 0.72))
+        dh = int(size[1]) if size else min(640, int(sh * 0.72))
+        win.geometry(f"{dw}x{dh}")
+        win.minsize(min(480, dw), min(320, dh))
+        win.configure(bg=app.palette()["bg"])
+
+        hdr = ttk.Frame(win, padding=(8, 4))
+        hdr.pack(side="top", fill="x")
+        ttk.Label(hdr, text=title, style="Head.TLabel").pack(side="left")
+        if callable(on_redock):
+            ttk.Button(
+                hdr, text=i18n.t("shell.view_menu.redock_btn"), style="Ghost.TButton",
+                command=on_redock,
+            ).pack(side="right", padx=(4, 0))
+        ttk.Button(
+            hdr, text=i18n.t("common.refresh"), style="Ghost.TButton",
+            command=self.refresh,
+        ).pack(side="right")
+        ttk.Separator(win, orient="horizontal").pack(side="top", fill="x")
+
+        body = ttk.Frame(win)
+        body.pack(side="top", fill="both", expand=True)
+        self.page = DeclarativePage(app, app.renderer, body, spec, fallback_page=parent_page)
+        if mode == "duplicate":
+            # Independent data copy so changing address/method/filters here never overwrites the original,
+            # while keeping fallback_page for read-only parent fields not cloned into this window.
+            cloned_data = {}
+            for k, v in (parent_page.data or {}).items():
+                try:
+                    cloned_data[k] = copy.deepcopy(v)
+                except Exception:
+                    cloned_data[k] = v.copy() if hasattr(v, "copy") else v
+            self.page.data = cloned_data
+        self.page.view.pack(fill="both", expand=True)
+        self._sync_initial_controls()
+        self._sync_initial_widgets(mirror=(mode == "detach"))
+        self.page.paint()
+        if getattr(app, "server", None) and app.server.up:
+            on_open = list(spec.get("page", {}).get("on_open") or ())
+            missing = [s for s in on_open if s not in self.page.data]
+            if missing:
+                self.page.fetch(missing)
+            self.page._forward("activated")
+
+        win.protocol("WM_DELETE_WINDOW", self._handle_close)
+        win.bind("<Destroy>", self._handle_destroy, add="+")
+
+    def _sync_initial_controls(self):
+        """Copy current control values and dropdown options from parent_page into cloned controls."""
+        src_refs = getattr(self.parent_page, "refs", None) or {}
+        src_getters = getattr(self.parent_page, "getters", None) or {}
+        for ref_id, dst in self.page.refs.items():
+            src = src_refs.get(ref_id)
+            if src is None:
+                continue
+            src_w = getattr(src, "widget", src)
+            dst_w = getattr(dst, "widget", dst)
+            if isinstance(src_w, ttk.Combobox) and isinstance(dst_w, ttk.Combobox):
+                try:
+                    vals = src_w.cget("values")
+                    if vals:
+                        dst_w.configure(values=vals)
+                except tk.TclError:
+                    pass
+        for name, getter in src_getters.items():
+            if name in self.page.getters or name in self.page.refs or name in self.page.vars:
+                try:
+                    val = getter()
+                except Exception:
+                    continue
+                if val is not None:
+                    if name in self.page.vars:
+                        self.page.vars[name].set(val)
+                    elif name in self.page.refs:
+                        self.page.set_value(name, val)
+
+    def _sync_initial_widgets(self, *, mirror: bool = True):
+        src_refs = getattr(self.parent_page, "refs", None) or {}
+        for ref_id, dst in self.page.refs.items():
+            src = src_refs.get(ref_id)
+            if src is None:
+                continue
+            dst_w = getattr(dst, "widget", dst)
+            src_w = getattr(src, "widget", src)
+            if hasattr(dst_w, "sync_from"):
+                try:
+                    dst_w.sync_from(src_w, mirror=mirror)
+                except TypeError:
+                    dst_w.sync_from(src_w)
+                except Exception:
+                    pass
+                if isinstance(dst, Bound) and isinstance(src, Bound) and getattr(src, "rows", None):
+                    dst.rows = list(src.rows)
+            elif isinstance(dst, Bound) and isinstance(dst.widget, TableList) \
+                    and isinstance(src, Bound) and getattr(src, "rows", None):
+                dst.rows = list(src.rows)
+                dst.widget.fill(dst.rows)
+
+    def refresh(self):
+        on_open = list(self.page.spec.get("page", {}).get("on_open") or ())
+        if on_open:
+            self.page.fetch(on_open)
+        self.page.paint()
+
+    def focus(self) -> bool:
+        try:
+            if not self.win.winfo_exists():
+                return False
+            self.win.deiconify()
+            self.win.lift()
+            self.win.focus_force()
+            return True
+        except tk.TclError:
+            return False
+
+    def _notify_closed(self):
+        if self._closed:
+            return
+        self._closed = True
+        if callable(self._on_close):
+            cb = self._on_close
+            self._on_close = None
+            cb()
+
+    def _handle_close(self):
+        self._notify_closed()
+        try:
+            if self.win.winfo_exists():
+                self.win.destroy()
+        except tk.TclError:
+            pass
+
+    def _handle_destroy(self, event=None):
+        if event is not None and event.widget is not self.win:
+            return
+        self._notify_closed()
+
+    def close(self):
+        self._handle_close()
 
 
 def _label(self, page, parent, node, _siblings):
@@ -668,7 +1056,7 @@ def _table(self, page, parent, node, _siblings):
         table.tree.bind("<Double-1>", lambda e: page.run(node["on_double"], row_extra()))
 
     def chosen(_event):
-        page.remember(view_id, bound.selected())
+        page.remember(view_id, bound.selected(), bound.selected_rows())
         if node.get("on_select"):
             page.run(node["on_select"], bound.row_context())
     if node.get("on_select") or node.get("tracks") or node.get("menu"):
@@ -881,9 +1269,7 @@ def _tree_table(self, page, parent, node, _siblings):
 
 
 def _action_hub(self, page, parent, node, _siblings):
-    from matformer.interface.gui.tk.splash import ActionHub
-
-    hub = ActionHub(self.app, parent, spec=node, on_action=lambda steps, ctx: page.run(steps, ctx))
+    hub = widgets.ActionHub(self.app, parent, spec=node, on_action=lambda steps, ctx: page.run(steps, ctx))
     view_id = node.get("id") or f"hub{id(hub)}"
     if node.get("source"):
         page.refs[view_id] = Bound(page, node, hub)
@@ -1229,83 +1615,69 @@ def _payload_to_text(payload) -> str:
     return json.dumps(payload, indent=2, ensure_ascii=False, default=str)
 
 
-def _result_window(app, title, payload):
+def _result_window(app, title, payload, *, exportable=True, copyable=True, columns=None, width=0.55, height=0.62):
     top = tk.Toplevel(app)
     top.title(title or "Result")
     top.transient(app)
+    top.configure(bg=app.palette()["bg"])
     foot = ttk.Frame(top)
     foot.pack(side="bottom", fill="x", padx=8, pady=6)
     body = ttk.Frame(top)
     body.pack(fill="both", expand=True, padx=6, pady=(6, 0))
+    if columns and isinstance(payload, list):
+        payload = {"__table__": True, "columns": list(columns), "rows": payload}
     show_payload(app, body, payload)
 
-    def _copy():
-        try:
-            top.clipboard_clear()
-            top.clipboard_append(_payload_to_text(payload))
-            app.toast("copied to clipboard")
-        except tk.TclError:
-            pass
+    if copyable:
+        def _copy():
+            try:
+                top.clipboard_clear()
+                top.clipboard_append(_payload_to_text(payload))
+                app.toast("copied to clipboard")
+            except tk.TclError:
+                pass
+        ttk.Button(foot, text="Copy", style="Ghost.TButton", command=_copy).pack(side="left")
 
-    def _export():
-        from matformer.interface.gui.core import exports
-        is_tbl = isinstance(payload, dict) and payload.get("__table__")
-        is_rows = isinstance(payload, list) and payload and isinstance(payload[0], dict)
-        base = exports.safe_filename(title or "export")
-        if is_tbl or is_rows:
-            rows = payload["rows"] if is_tbl else payload
-            cols = payload["columns"] if is_tbl else list(rows[0].keys())
-            dest = app.renderer.export_ask(f"Export {title}", f"{base}.csv", exports.TABLE_FORMATS)
-            if dest:
-                exports.write_rows(dest, rows, cols, title=title or "Matformer export")
-                app.toast(f"saved {dest}")
-        else:
+    if exportable:
+        def _export():
+            from matformer.interface.gui.core import exports
+            is_tbl = isinstance(payload, dict) and payload.get("__table__")
+            is_rows = isinstance(payload, list) and payload and isinstance(payload[0], dict)
+            base = exports.safe_filename(title or "export")
+            if is_tbl or is_rows:
+                rows = payload["rows"] if is_tbl else payload
+                cols = payload["columns"] if is_tbl else list(rows[0].keys())
+                dest = app.renderer.export_ask(f"Export {title}", f"{base}.csv", exports.TABLE_FORMATS)
+                if dest:
+                    exports.write_rows(dest, rows, cols, title=title or "Matformer export")
+                    app.toast(f"saved {dest}")
+            else:
+                ext = ".json" if isinstance(payload, (dict, list)) else ".txt"
+                dest = app.renderer.export_ask(f"Export {title}", f"{base}{ext}", exports.TEXT_FORMATS)
+                if dest:
+                    exports.write_text(dest, _payload_to_text(payload), title=title or "Matformer export")
+                    app.toast(f"saved {dest}")
+
+        def _export_remote():
+            from matformer.interface.gui.core import exports
+            if not getattr(app, "server", None) or not app.server.up:
+                return app.toast("not connected to server", error=True)
+            base = exports.safe_filename(title or "export")
             ext = ".json" if isinstance(payload, (dict, list)) else ".txt"
-            dest = app.renderer.export_ask(f"Export {title}", f"{base}{ext}", exports.TEXT_FORMATS)
-            if dest:
-                exports.write_text(dest, _payload_to_text(payload), title=title or "Matformer export")
-                app.toast(f"saved {dest}")
+            remote_path = simpledialog.askstring(
+                "Save on server", f"Remote path on {app.server_name}:",
+                initialvalue=f"{base}{ext}", parent=top,
+            )
+            if not remote_path:
+                return
+            from matformer.interface.gui.core.app import write_remote_text
+            write_remote_text(app, remote_path, _payload_to_text(payload))
 
-    def _export_remote():
-        from matformer.interface.gui.core import exports
-        if not getattr(app, "server", None) or not app.server.up:
-            return app.toast("not connected to server", error=True)
-        base = exports.safe_filename(title or "export")
-        ext = ".json" if isinstance(payload, (dict, list)) else ".txt"
-        remote_path = simpledialog.askstring(
-            "Save on server", f"Remote path on {app.server_name}:",
-            initialvalue=f"{base}{ext}", parent=top,
-        )
-        if not remote_path:
-            return
-        app.server.call("fs.write", {"path": remote_path.strip(), "text": _payload_to_text(payload)},
-                        lambda r: app.toast(str(r[1]), error=True) if isinstance(r, tuple)
-                        else app.toast(f"saved on {app.server_name}: {remote_path}"))
+        ttk.Button(foot, text="Export local…", style="Ghost.TButton", command=_export).pack(side="left", padx=(6, 0))
+        ttk.Button(foot, text="Save on server…", style="Ghost.TButton", command=_export_remote).pack(side="left", padx=(6, 0))
 
-    ttk.Button(foot, text="Copy", style="Ghost.TButton", command=_copy).pack(side="left")
-    ttk.Button(foot, text="Export local…", style="Ghost.TButton", command=_export).pack(side="left", padx=(6, 0))
-    ttk.Button(foot, text="Save on server…", style="Ghost.TButton", command=_export_remote).pack(side="left", padx=(6, 0))
     ttk.Button(foot, text="Close", command=top.destroy).pack(side="right")
-    fit_dialog(top, 0.55, 0.62)
-    top.bind("<Escape>", lambda e: top.destroy())
-
-
-def _properties_window(app, title, rows):
-    top = tk.Toplevel(app)
-    top.title(title or "Properties")
-    top.transient(app)
-    top.configure(bg=app.palette()["bg"])
-    foot = ttk.Frame(top)
-    foot.pack(side="bottom", fill="x", padx=10, pady=(4, 10))
-    body = ttk.Frame(top)
-    body.pack(fill="both", expand=True, padx=10, pady=(10, 4))
-    data = list(rows or [])
-    tbl = TableList(app, body, on_menu=widgets._table_menu, height=min(18, max(6, len(data) + 1)))
-    tbl.headings(["property", "value"])
-    tbl.fill(data, "(empty)")
-    tbl.pack(fill="both", expand=True)
-    ttk.Button(foot, text="Close", command=top.destroy).pack(side="right")
-    fit_dialog(top, 560, min(480, max(240, 120 + len(data) * 26)))
+    fit_dialog(top, width, height)
     top.bind("<Escape>", lambda e: top.destroy())
     return top
 
@@ -1435,16 +1807,59 @@ def open_dialog(app, spec, ctx=None, on_done=None):
         if field.get("name") in seeded and field.get("default") is None:
             field["default"] = seeded[field["name"]]
     state = {"form": None}
+    static_names = {f.get("name") for f in fields}
+    dynamic_by_src: dict[int, list[dict]] = {}
+
+    def _current_fields():
+        merged = list(fields)
+        for idx in sorted(dynamic_by_src):
+            merged.extend(dynamic_by_src[idx])
+        return merged
+
+    def _on_field_change(fname, val):
+        for idx, source in enumerate(spec.get("fields_from", [])):
+            if source.get("on_change") == fname and val not in (None, ""):
+                _fetch_dynamic_fields(idx, source, {fname: val})
 
     def build():
         raw_keep = state["form"].values() if state["form"] is not None else {}
         keep = {k: v for k, v in raw_keep.items() if v not in (None, "", [])}
         if state["form"] is not None:
             state["form"].destroy()
-        state["form"] = Form(app, scroll.inner, fields)
+        all_fields = _current_fields()
+        state["form"] = Form(app, scroll.inner, all_fields, on_field_change=_on_field_change, context=base)
         state["form"].pack(fill="x", anchor="n")
         if keep:
             state["form"].load(keep)
+
+    def _fetch_dynamic_fields(idx, source, extra_answers=None):
+        cur_vals = state["form"].values() if state["form"] is not None else {}
+        if extra_answers:
+            cur_vals.update(extra_answers)
+        params = expr.resolve(source.get("params") or {}, {**base, "answers": cur_vals})
+
+        def grown(payload, src=source, sidx=idx):
+            if not top.winfo_exists():
+                return
+            extra = payload.get("fields") if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
+            if isinstance(payload, tuple):
+                extra = []
+            extra = copy.deepcopy(extra or [])
+            if src.get("group"):
+                for field in extra:
+                    field.setdefault("group", src["group"])
+            if src.get("remember") and page is not None:
+                page.data[src["remember"]] = {field.get("name") for field in extra}
+            fresh = [field for field in extra if field.get("name") not in static_names]
+            for field in fresh:
+                if field.get("name") in seeded and field.get("default") is None:
+                    field["default"] = seeded[field["name"]]
+            dynamic_by_src[sidx] = fresh
+            build()
+            top.update_idletasks()
+            fit_dialog(top, spec.get("min_width", 420), spec.get("min_height", 0))
+
+        app.server.call(source["rpc"], params, grown)
 
     build()
     for source in spec.get("fetch", []):
@@ -1457,59 +1872,43 @@ def open_dialog(app, spec, ctx=None, on_done=None):
             rows = expr.rows_of(payload) if payload and not isinstance(payload, tuple) else []
             values = [r.get(name, r) if isinstance(r, dict) else r for r in rows] or \
                      [r.get("value", r) for r in rows if isinstance(r, dict)]
+            chosen_default = None
             for field in fields:
                 if field.get("name") == into:
                     field["options"] = values
                     if field.get("kind") != "dual_list" and field.get("default") in (None, ""):
                         field["default"] = values[0] if values else None
+                    chosen_default = field.get("default")
             build()
+            if chosen_default not in (None, ""):
+                _on_field_change(into, chosen_default)
             top.update_idletasks()
             fit_dialog(top, spec.get("min_width", 420), spec.get("min_height", 0))
         app.server.call(source["rpc"], source.get("params"), filled)
 
-    for source in spec.get("fields_from", []):
-        def grown(payload, source=source):
-            if not top.winfo_exists() or not payload or isinstance(payload, tuple):
-                return
-            extra = payload.get("fields") if isinstance(payload, dict) else payload
-            if not extra:
-                return
-            if source.get("group"):
-                for field in extra:
-                    field.setdefault("group", source["group"])
-            if source.get("remember") and page is not None:
-                page.data[source["remember"]] = {field.get("name") for field in extra}
-            known = {field["name"] for field in fields}
-            fresh = [field for field in extra if field.get("name") not in known]
-            if source.get("append"):
-                fields.extend(fresh)
-            else:
-                fields[:0] = fresh
-            for field in fields:
-                if field.get("name") in seeded and field.get("default") is None:
-                    field["default"] = seeded[field["name"]]
-            build()
-            top.update_idletasks()
-            fit_dialog(top, spec.get("min_width", 420), 0)
-        app.server.call(source["rpc"], source.get("params"), grown)
+    for idx, source in enumerate(spec.get("fields_from", [])):
+        if not source.get("on_change"):
+            _fetch_dynamic_fields(idx, source)
 
     check_var = None
     if spec.get("check"):
         check_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(bottom, text=spec["check"], variable=check_var).pack(side="left")
 
-    def accept():
+    def _collect_answers(check_require: bool = True):
         answers = dict(state["form"].values())
         for key, value in list(answers.items()):
             if isinstance(value, str) and not value.strip() and key not in (spec.get("keep") or []):
                 answers.pop(key)
-        missing = [k for k in (spec.get("require") or []) if not answers.get(k)]
-        if missing:
-            return app.toast("required: " + ", ".join(missing), error=True)
+        if check_require:
+            missing = [k for k in (spec.get("require") or []) if not answers.get(k)]
+            if missing:
+                app.toast("required: " + ", ".join(missing), error=True)
+                return None
         if check_var is not None:
             answers[spec.get("check_key", "as_job")] = bool(check_var.get())
         groups = {}
-        for field in fields:
+        for field in _current_fields():
             group = field.get("group")
             if group and field["name"] in answers:
                 groups.setdefault(group, {})[field["name"]] = answers[field["name"]]
@@ -1517,22 +1916,49 @@ def open_dialog(app, spec, ctx=None, on_done=None):
             for key in values:
                 answers.pop(key, None)
         answers.update(groups)
-        steps = []
-        for step in spec["do"]:
-            if isinstance(step, dict) and step.get("rpc") and not (
-                    step.get("explicit") or spec.get("explicit")):
-                merged = {k: v for k, v in answers.items()
-                          if k not in (step.get("params") or {})}
-                step = {**step, "params": {**(step.get("params") or {}), **merged}}
-            steps.append(step)
-        PageHost(app, spec, top, page).run_steps(
-            steps, {"answers": answers, "row": ctx.get("row") or answers})
-        if on_done:
+        return answers
+
+    def accept(action_name=None, keep_open: bool = False, check_require: bool = True):
+        answers = _collect_answers(check_require=check_require)
+        if answers is None:
+            return
+        if action_name is not None:
+            answers["__action__"] = action_name
+        on_action = ctx.get("_on_action")
+        if callable(on_action):
+            res = on_action(action_name or "accept", answers, top)
+            if res is False:
+                return
+        if spec.get("do"):
+            steps = []
+            for step in spec["do"]:
+                if isinstance(step, dict) and step.get("rpc") and not (
+                        step.get("explicit") or spec.get("explicit")):
+                    merged = {k: v for k, v in answers.items()
+                              if k not in (step.get("params") or {})}
+                    step = {**step, "params": {**(step.get("params") or {}), **merged}}
+                steps.append(step)
+            PageHost(app, spec, top, page).run_steps(
+                steps, {"answers": answers, "row": ctx.get("row") or answers})
+        if on_done and not keep_open:
             on_done(answers)
-        top.destroy()
+        if not keep_open and top.winfo_exists():
+            top.destroy()
 
     ttk.Button(bottom, text=spec.get("accept", "OK"), style="Accent.TButton",
-               command=accept).pack(side="right", padx=4)
+               command=lambda: accept(spec.get("accept_action", "accept"))).pack(side="right", padx=4)
+    for btn in (spec.get("extra_buttons") or ()):
+        side = "left" if btn.get("left") else "right"
+        ttk.Button(
+            bottom,
+            text=btn.get("text", ""),
+            style=BUTTON_STYLES.get(btn.get("variant"), "TButton"),
+            command=lambda b=btn: accept(
+                b.get("action"),
+                keep_open=bool(b.get("keep_open", False)),
+                check_require=bool(b.get("validate", not b.get("keep_open", False))),
+            ),
+        ).pack(side=side, padx=4)
     ttk.Button(bottom, text=spec.get("cancel", "Cancel"), style="Ghost.TButton",
                command=top.destroy).pack(side="right")
     top.bind("<Escape>", lambda e: top.destroy())

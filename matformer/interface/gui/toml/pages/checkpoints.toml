@@ -7,7 +7,7 @@ subtitle = "inspect versions & sweeps, resume training, export standalone models
 actions = [
   { type = "button", text = "Run Sweep Analysis…", variant = "primary", do = [ { dialog = "sweep_run" } ] },
   { type = "menubutton", text = "Actions", variant = "ghost", items = [
-    { label = "Load selected in Tasks", do = [ { handler = "ckpt_load" } ] },
+    { label = "Load selected in Tasks", do = [ { call = "open_model", args = ["{row.path ?? data.ckpt_info.latest.path}"], require = { expr = "{row.path ?? data.ckpt_info.latest.path}", error = "select a checkpoint first" } } ] },
     { label = "Inspect embedded config…", do = [ { handler = "ckpt_inspect_config" } ] },
     { sep = true },
     { label = "Continue training from selected…", do = [ { dialog = "resume_train" } ] },
@@ -62,7 +62,7 @@ layout = { stretch = "both", grow = true }
 children = [
   { type = "box", weight = 3, children = [
     { type = "table", id = "ckpt_table", columns = ["project", "run_name", "model_name", "sweep", "version", "step", "size_human", "mtime", "has_plugins", "filename"], height = 11, empty = "Choose a checkpoint folder above and click Open (or right-click a folder in File Manager).", layout = { stretch = "both", grow = true }, tracks = true, on_double = [ { handler = "ckpt_inspect_config" } ], menu = [
-      { label = "Load in Tasks", do = [ { handler = "ckpt_load" } ] },
+      { label = "Load in Tasks", do = [ { call = "open_model", args = ["{row.path ?? data.ckpt_info.latest.path}"], require = { expr = "{row.path ?? data.ckpt_info.latest.path}", error = "select a checkpoint first" } } ] },
       { label = "Inspect embedded config…", do = [ { handler = "ckpt_inspect_config" } ] },
       { sep = true },
       { label = "Continue training from here…", do = [ { dialog = "resume_train" } ] },
@@ -74,7 +74,7 @@ children = [
       { label = "Copy checkpoint path", do = [ { copy = "{row.path}" } ] },
     ] },
   ] },
-  { type = "tabs", id = "ckpt_tabs", weight = 2, children = [
+  { type = "tabs", id = "ckpt_tabs", weight = 2, closable = true, detachable = true, panel_title = "Overview & Linked Runs", children = [
     { tab = "Folder Overview", type = "box", children = [
       { type = "table", id = "ckpt_info_table", columns = ["property", "value"], height = 8, empty = "No checkpoint folder inspected yet.", layout = { stretch = "both", grow = true } },
     ] },
@@ -111,12 +111,14 @@ fields = [
   { name = "strip_training_state", label = "Strip optimizer, scheduler, and datamodule state (.ckpt)", kind = "bool", default = true },
 ]
 require = ["output"]
-do = [ { handler = "ckpt_export_submit" } ]
+explicit = true
+do = [ { rpc = "checkpoints.export", params = { path = "{row.path ?? data.ckpt_info.latest.path}", output = "{answers.output}", weights_only = "{answers.weights_only}", strip_training_state = "{answers.strip_training_state}" }, require = { expr = "{row.path ?? data.ckpt_info.latest.path}", error = "select a checkpoint to export" }, omit_empty = true, error_dialog = true, toast = true } ]
 
 [dialog.resume_train]
 title = "Continue Training from Checkpoint"
 accept = "Queue training"
 min_width = 580
+explicit = true
 fields = [
   { name = "config", label = "Training YAML config(s) (optional)", kind = "path", exts = [".yaml", ".yml"], doc = "Leave blank to rely on overrides or pick your training config." },
   { name = "reset", label = "Reset state", kind = "choice", default = "", options = ["", "optimizer,lr_scheduler,datamodule,steps", "optimizer,lr_scheduler", "steps", "optimizer", "datamodule"] },
@@ -125,7 +127,7 @@ fields = [
   { name = "project", label = "Project", kind = "text", default = "gui" },
   { name = "gpus", label = "GPU IDs (optional, e.g. 0,1)", kind = "text" },
 ]
-do = [ { handler = "ckpt_resume_submit" } ]
+do = [ { rpc = "checkpoints.resume_train", params = { path = "{row.path ?? data.ckpt_info.latest.path}", config = "{answers.config:opt}", reset = "{answers.reset:opt}", overrides = "{answers.overrides:opt}", name = "{answers.name:opt}", project = "{answers.project|gui}", gpus = "{answers.gpus:opt}" }, require = { expr = "{row.path ?? data.ckpt_info.latest.path}", error = "select a checkpoint to resume from" }, omit_empty = true, error_dialog = true, toast = true, on_answer = "train_queued", then = [] } ]
 
 [dialog.sweep_run]
 title = "Run Checkpoint Sweep (Benchmarks & Weight Drift)"

@@ -32,6 +32,10 @@ id = "sheets"
 path_combo = "config_path"
 raw_tab = "file"
 empty = "no config open"
+variant_rpc = "config.set_variant"
+raw_read_rpc = "fs.read"
+section_actions = { data = { label = "Explore dataset…", handler = "config_explore_data" }, model = { label = "Edit custom layers…", handler = "config_edit_custom_layers" } }
+dynamic_fields = [ { trigger = "default_layer.sequence_mixer", target_prefix = "default_layer.sequence_mixer_config.", target_group = "default_layer · sequence_mixer_config", rpc = "config.variant_schema", category = "sequence_mixer" } ]
 layout = { stretch = "both", grow = true }
 
 # Opening a config from anywhere (the file manager, the File menu, a double-click) arrives here.

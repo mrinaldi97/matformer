@@ -62,7 +62,7 @@ type = "tabs"
 id = "server_tabs"
 layout = { stretch = "both", grow = true }
 children = [
-  { tab = "Connections", type = "box", children = [
+  { tab = "Connections", type = "box", detachable = true, closable = true, children = [
     { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
       { type = "button", text = "Connect", variant = "primary", from_table = "connections_table", enable_if = "{row.server}", do = [{ handler = "connect_server" }] },
       { type = "button", text = "Disconnect", layout = { pad = [[4, 0], 0] }, from_table = "connections_table", enable_if = "{row.server}", do = [{ handler = "disconnect_server" }] },
@@ -80,7 +80,7 @@ children = [
       { label = "Force kill (-9)", do = [{ confirm = "Send SIGKILL (kill -9) to '{row.name}'?" }, { handler = "force_kill_row_server" }] },
     ] },
   ] },
-  { tab = "Status", type = "paned", layout = { stretch = "both", grow = true, pad = [0, 6] }, children = [
+  { tab = "Status", type = "paned", detachable = true, closable = true, layout = { stretch = "both", grow = true, pad = [0, 6] }, children = [
   { type = "box", weight = 2, children = [
     { type = "head", text = "Loaded", layout = { stretch = "x" } },
     { type = "table", source = "state", transform = "pairs", height = 5, empty = "server offline", layout = { stretch = "x" }, columns = ["property", "value"], pairs = [ { property = "model", from = "source", fallback = "none" }, { property = "active task", from = "task" }, { property = "device", from = "device" }, { property = "configured tasks", from = "tasks", join = ", " } ] },
@@ -91,23 +91,23 @@ children = [
   ] },
   { type = "box", weight = 3, children = [ { type = "head", text = "Model internals", layout = { stretch = "x" } }, { type = "table", source = "internals", height = 12, empty = "no model loaded", layout = { stretch = "both", grow = true }, columns = ["what", "name", "detail"] }, ] },
 ] },
-  { tab = "Preferences", type = "box", fetch = ["pref_entries"], children = [
+  { tab = "Preferences", type = "box", detachable = true, closable = true, fetch = ["pref_entries"], children = [
     { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
-      { type = "combo", id = "pref_file", values_source = "pref_files", value_column = "name", width = 20, do = [{ refresh = ["pref_entries"] }, { python = "matformer.interface.gui.core.preferences:raw_load" }] },
+      { type = "combo", id = "pref_file", values_source = "pref_files", value_column = "name", width = 20, do = [{ refresh = ["pref_entries"] }, { rpc = "preferences.raw_get", params = { file = "{value.pref_file|registry}" }, set_value = { pref_raw = "{result.text}" } }] },
       { type = "button", text = "Edit value…", variant = "primary", from_table = "pref_table", enable_if = "{row.key}", layout = { pad = [6, 0] }, do = [{ dialog = "pref_edit" }] },
       { type = "button", text = "Add…", layout = { pad = [4, 0] }, do = [{ dialog = "pref_edit" }] },
       { type = "button", text = "Remove override", variant = "danger", from_table = "pref_table", enable_if = "{row.key}", layout = { pad = [4, 0] }, do = [
         { confirm = "Remove {row.key} from the {value.pref_file} overrides?" },
         { rpc = "preferences.unset", params = { file = "{value.pref_file}", key = "{row.key}" }, toast = true, refresh = ["pref_entries"] },
       ] },
-      { type = "button", text = "Refresh", variant = "ghost", right = true, do = [{ refresh = ["pref_files", "pref_entries"] }, { python = "matformer.interface.gui.core.preferences:raw_load" }] },
+      { type = "button", text = "Refresh", variant = "ghost", right = true, do = [{ refresh = ["pref_files", "pref_entries"] }, { rpc = "preferences.raw_get", params = { file = "{value.pref_file|registry}" }, set_value = { pref_raw = "{result.text}" } }] },
     ] },
     { type = "paned", layout = { stretch = "both", grow = true }, children = [
       { type = "table", id = "pref_table", weight = 3, source = "pref_entries", columns = ["key", "value"], height = 16, empty = "Nothing set.", layout = { stretch = "both", grow = true }, tracks = true, on_double = [{ dialog = "pref_edit" }] },
       { type = "box", weight = 2, children = [
         { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
           { type = "head", text = "Raw file", layout = { stretch = "x" } },
-          { type = "button", text = "Save file", variant = "primary", right = true, do = [{ python = "matformer.interface.gui.core.preferences:raw_save" }, { refresh = ["pref_entries"] }] },
+          { type = "button", text = "Save file", variant = "primary", right = true, do = [{ rpc = "preferences.raw_set", params = { file = "{value.pref_file|registry}", text = "{value.pref_raw}" }, toast = true, refresh = ["pref_entries"] }] },
         ] },
         { type = "textarea", id = "pref_raw", height = 16, wrap = "none", layout = { stretch = "both", grow = true } },
       ] },
@@ -134,7 +134,7 @@ fields = [
 require = ["key"]
 do = [
   { rpc = "preferences.set", params = { file = "{value.pref_file|registry}", key = "{answers.key}", value = "{answers.value}" }, toast = true, refresh = ["pref_entries"] },
-  { python = "matformer.interface.gui.core.preferences:raw_load" },
+  { rpc = "preferences.raw_get", params = { file = "{value.pref_file|registry}" }, set_value = { pref_raw = "{result.text}" } },
 ]
 
 [on.event.task_state]

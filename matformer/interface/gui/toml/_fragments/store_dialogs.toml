@@ -1,0 +1,86 @@
+# Shared dialogs for embedding / activation / vector store explorers.
+
+[dialog.reduce_params]
+title = "Dimensionality reduction parameters"
+accept = "Apply & Recompute"
+min_width = 480
+fields = [
+  { name = "perplexity", label = "t-SNE perplexity", kind = "float", default = 30.0 },
+  { name = "n_neighbors", label = "UMAP n_neighbors", kind = "int", default = 15 },
+  { name = "min_dist", label = "UMAP min_dist", kind = "float", default = 0.1 },
+  { name = "metric", label = "Distance metric", kind = "choice", default = "euclidean", options = ["euclidean", "cosine", "manhattan"] },
+  { name = "normalize", label = "L2 normalize vectors", kind = "bool", default = false },
+  { name = "seed", label = "Random seed", kind = "int", default = 42 },
+  { name = "as_job", label = "Always run as background job (abortable)", kind = "bool", default = false },
+]
+do = [{ handler = "store_set_reduce_params" }]
+
+[dialog.project_live_text]
+title = "Project live prompt(s) onto frozen space"
+accept = "Project prompts"
+min_width = 560
+fields = [
+  { name = "texts", label = "Prompt texts (one per line)", kind = "textarea", rows = 5, doc = "Each prompt is projected as a distinct black cross without recomputing store statistics." },
+  { name = "pooling", label = "Token pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
+  { name = "socket", label = "Socket override (optional)", kind = "text", default = "{value.address}" },
+]
+require = ["texts"]
+do = [{ handler = "store_project_live" }]
+
+[dialog.project_live_dataset]
+title = "Project dataset onto frozen space"
+accept = "Project dataset"
+min_width = 580
+fields = [
+  { name = "dataset_path", label = "Lazy dataset file", kind = "path", exts = [".jsonl", ".csv", ".json"] },
+  { name = "text_column", label = "Text column", kind = "text", default = "text" },
+  { name = "label_column", label = "Label column (optional)", kind = "text" },
+  { name = "aggregate_by_label", label = "Aggregate one cross per label", kind = "bool", default = false },
+  { name = "limit", label = "Sample limit", kind = "int", default = 64 },
+  { name = "pooling", label = "Token pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
+  { name = "socket", label = "Socket override (optional)", kind = "text", default = "{value.address}" },
+]
+require = ["dataset_path"]
+do = [{ handler = "store_project_live" }]
+
+[dialog.save_reduction]
+title = "Save computed reduction on server"
+accept = "Save"
+min_width = 480
+fields = [
+  { name = "name", label = "Name", kind = "text", default = "reduction" },
+  { name = "path", label = "Custom file path (optional)", kind = "path" },
+]
+do = [{ handler = "store_save_reduction" }]
+
+[dialog.load_reduction]
+title = "Load saved reduction"
+accept = "Load"
+min_width = 480
+fields = [
+  { name = "path", label = "Saved reduction file", kind = "path", exts = [".pt", ".pkl", ".json"] },
+]
+require = ["path"]
+do = [{ handler = "store_load_reduction" }]
+
+[dialog.replay_trajectory]
+title = "Replay generation trajectory"
+accept = "Load trajectory"
+min_width = 480
+fields = [
+  { name = "generation_id", label = "Generation ID (blank = latest live)", kind = "text" },
+]
+do = [{ handler = "store_replay_trajectory" }]
+
+[dialog.export_selection]
+title = "Export selected items"
+accept = "Export"
+min_width = 540
+fields = [
+  { name = "destination", label = "Destination", kind = "choice", default = "textarea", options = ["textarea", "local", "remote"], doc = "Textarea opens immediately for copy/paste; local saves on this computer; remote saves on server." },
+  { name = "output_path", label = "Server output path", kind = "path", when = { field = "destination", is = "remote" } },
+  { name = "format", label = "Format", kind = "choice", default = "jsonl", options = ["jsonl", "csv"] },
+  { name = "assign_label", label = "Assign new label (optional)", kind = "text", doc = "Tag exported rows with a cluster label for downstream datasets." },
+  { name = "label_column", label = "Label column name", kind = "text", default = "label" },
+]
+do = [{ handler = "store_export_selection" }]

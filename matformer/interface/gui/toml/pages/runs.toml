@@ -72,6 +72,7 @@ do = [ { handler = "runs_export_progress" } ]
 # ── Top scope & filter bar ───────────────────────────────────────────────────────────────
 [[view]]
 type = "row"
+id = "runs_scope_bar"
 layout = { stretch = "x", pad = [0, [0, 6]] }
 children = [
   { type = "label", text = "Project", layout = { pad = [[0, 4], 0] } },
@@ -91,7 +92,7 @@ type = "paned"
 orient = "horizontal"
 layout = { stretch = "both", grow = true }
 children = [
-  { type = "box", weight = 2, children = [
+  { type = "box", weight = 2, closable = true, panel_title = "Runs & Controls", children = [
     { type = "tabs", layout = { stretch = "both", grow = true }, children = [
       { tab = "Runs", type = "box", children = [
         { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
@@ -158,10 +159,10 @@ children = [
   ] },
   { type = "box", weight = 4, children = [
     { type = "tabs", id = "runs_tabs", layout = { stretch = "both", grow = true }, children = [
-      { tab = "Plots", type = "box", children = [
+      { tab = "Plots", type = "box", detachable = true, closable = true, detach_controls = ["runs_scope_bar"], children = [
         { type = "plot_grid", id = "grid", source = "plot_state", default_cols = 2, layout = { stretch = "both", grow = true } },
       ] },
-      { tab = "Metrics Table", type = "box", fetch = ["metrics_table"], children = [
+      { tab = "Metrics Table", type = "box", detachable = true, closable = true, fetch = ["metrics_table"], children = [
         { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
           { type = "label", text = "Filter", layout = { pad = [[0, 6], 0] } },
           { type = "entry", id = "metrics_table_filter", filter_on = "metrics_table_view", layout = { stretch = "x", grow = true } },
@@ -171,7 +172,7 @@ children = [
           { label = "Copy row", do = [ { copy_row = true } ] },
         ] },
       ] },
-      { tab = "Runs & Configs", type = "box", fetch = ["wide"], children = [
+      { tab = "Runs & Configs", type = "box", detachable = true, closable = true, fetch = ["wide"], children = [
         { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
           { type = "label", text = "Filter", layout = { pad = [[0, 6], 0] } },
           { type = "entry", id = "wide_filter", filter_on = "wide", layout = { stretch = "x", grow = true } },
@@ -188,7 +189,7 @@ children = [
           { label = "Copy row", do = [ { copy_row = true } ] },
         ] },
       ] },
-      { tab = "Hyperparameter Explorer", type = "box", shown = [ { handler = "runs_hparam_open" } ], children = [
+      { tab = "Hyperparameter Explorer", type = "box", detachable = true, closable = true, shown = [ { handler = "runs_hparam_open" } ], children = [
         { type = "row", layout = { stretch = "x", pad = [0, [2, 4]] }, children = [
           { type = "label", text = "Param", layout = { pad = [[0, 4], 0] } },
           { type = "combo", id = "hparam_key", searchable = true, readonly = false, values_source = "hparam_keys", value_column = "key", width = 26, do = [ { handler = "runs_hparam_key_changed" } ] },

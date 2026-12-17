@@ -38,7 +38,7 @@ type = "tabs"
 id = "train_tabs"
 layout = { stretch = "both", grow = true }
 children = [
-  { tab = "Compose & Launch", type = "box", children = [
+  { tab = "Compose & Launch", type = "box", detachable = true, closable = true, children = [
     { type = "paned", orient = "horizontal", layout = { stretch = "both", grow = true, pad = [0, 4] }, children = [
       { type = "box", weight = 3, children = [
         { type = "row", layout = { stretch = "x", pad = [0, [0, 4]] }, children = [
@@ -80,7 +80,7 @@ children = [
       ] },
     ] },
   ] },
-  { tab = "Memory & Speed Probes", type = "box", fetch = ["probes"], children = [
+  { tab = "Memory & Speed Probes", type = "box", detachable = true, closable = true, fetch = ["probes"], children = [
     { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
       { type = "label", text = "Filter:" },
       { type = "entry", id = "probe_filter", filter_on = "probes_table", layout = { side = "left", stretch = "x", grow = true, pad = [6, 0] } },

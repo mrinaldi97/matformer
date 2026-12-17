@@ -279,9 +279,37 @@ def bump(page):
     page.paint("plot_state")
 
 
-def series_points(page, run, key):
-    points = (page.data.get("series") or {}).get((run, key)) or []
-    return tuple(zip(*points)) if points else ([], [])
+def _commit(page):
+    refresh(page)
+    bump(page)
+
+
+def _flatten_series(payload) -> dict:
+    return {
+        (rid, key): pts
+        for rid, mmap in ((payload or {}).get("series") or {}).items()
+        for key, pts in (mmap or {}).items()
+        if pts
+    }
+
+
+def _select_runs_and_plot(app, page, run_ids, *, delay_ms: int = 30, select_tab: bool = True, mark_auto: bool = False):
+    data = state(page)
+    ids = [rid for rid in (run_ids or ()) if rid]
+    if not ids:
+        return []
+    data["ticked"] = set(ids)
+    if mark_auto:
+        data["_auto_ticked"] = True
+    for rid in ids:
+        _fetch_config_if_missing(app, page, rid)
+    refresh(page)
+    _schedule_series_fetch(app, page, delay_ms=delay_ms)
+    if select_tab:
+        tabs = page.refs.get("runs_tabs")
+        if tabs is not None:
+            page.renderer.select_tab(tabs, 0)
+    return ids
 
 
 def panel_at(page, ctx):
@@ -343,12 +371,7 @@ def _do_fetch_series(app, page):
             if "marks" in page.spec.get("source", {}):
                 page.fetch(["marks"])
             return
-        new_series = {}
-        for rid, metrics_map in (payload.get("series") or {}).items():
-            for key, pts in (metrics_map or {}).items():
-                if pts:
-                    new_series[(rid, key)] = pts
-        data["series"] = new_series
+        data["series"] = _flatten_series(payload)
         data["summary"] = dict(payload.get("summary") or {})
         data["_known_keys"] = set(payload.get("keys") or [])
         data["rendered_ticked"] = set(expected_ticked)
@@ -813,12 +836,7 @@ def runs_fetch_hires_panel(app, page, ctx):
             if isinstance(payload, tuple):
                 app.toast(f"hi-res fetch failed: {payload[1]}", error=True)
             return
-        smap = {}
-        for rid, mmap in (payload.get("series") or {}).items():
-            for key, pts in (mmap or {}).items():
-                if pts:
-                    smap[(rid, key)] = pts
-        on_data(smap)
+        on_data(_flatten_series(payload))
 
     app.server.call("runs.series",
                     {"runs": ticked, "keys": matched, "max_points": 0,
@@ -873,20 +891,6 @@ def runs_none(app, page, ctx):
     _schedule_series_fetch(app, page, delay_ms=SERIES_DEBOUNCE_MS)
 
 
-@handler("runs_recent")
-def runs_recent(app, page, ctx):
-    data = state(page)
-    for row in filter_runs(data["runs"], project=data.get("project"),
-                           status=data.get("status_filter"),
-                           sweep=data.get("sweep_filter"))[:AUTO_TICK]:
-        rid = row.get("id")
-        if rid and not row.get("offline"):
-            data["ticked"].add(rid)
-            _fetch_config_if_missing(app, page, rid)
-    refresh(page)
-    _schedule_series_fetch(app, page, delay_ms=SERIES_DEBOUNCE_MS)
-
-
 @handler("runs_filter_changed")
 def runs_filter_changed(app, page, ctx):
     data = state(page)
@@ -921,14 +925,10 @@ def runs_focus_sweep(app, page, ctx):
     matched = filter_runs(data["runs"], sweep=sw)
     ids = [r["id"] for r in matched if r.get("id") and not r.get("offline")]
     if ids:
-        data["ticked"] = set(ids)
-        for rid in ids:
-            _fetch_config_if_missing(app, page, rid)
-    refresh(page)
-    _schedule_series_fetch(app, page, delay_ms=30)
-    tabs = page.refs.get("runs_tabs")
-    if tabs is not None:
-        page.renderer.select_tab(tabs, 0)
+        _select_runs_and_plot(app, page, ids)
+    else:
+        refresh(page)
+        _schedule_series_fetch(app, page, delay_ms=30)
     app.toast(f"focused sweep '{sw}' ({len(ids)} run(s))")
 
 
@@ -944,47 +944,32 @@ def runs_compare_ids(app, page, ctx):
         data["sweep_filter"] = "all sweeps"
         page.set_value("sweep_filter", "all sweeps")
     if wanted:
-        data["ticked"] = set(wanted)
-        data["_auto_ticked"] = True
-        for rid in wanted:
-            _fetch_config_if_missing(app, page, rid)
-    refresh(page)
-    _schedule_series_fetch(app, page, delay_ms=30)
-    tabs = page.refs.get("runs_tabs")
-    if tabs is not None:
-        page.renderer.select_tab(tabs, 0)
-
-
-@handler("runs_project")
-def runs_project(app, page, ctx):
-    runs_filter_changed(app, page, ctx)
+        _select_runs_and_plot(app, page, wanted, mark_auto=True)
+    else:
+        refresh(page)
+        _schedule_series_fetch(app, page, delay_ms=30)
 
 
 @handler("runs_focus")
 def runs_focus(app, page, ctx):
-    row = ctx.get("row") or {}
-    rid = row.get("id")
+    rid = (ctx.get("row") or {}).get("id")
     if rid:
         page.data["focus"] = rid
-        refresh(page)
-        bump(page)
+        _commit(page)
 
 
 @handler("runs_baseline")
 def runs_baseline(app, page, ctx):
-    row = ctx.get("row") or {}
-    rid = row.get("id")
+    rid = (ctx.get("row") or {}).get("id")
     if rid:
         page.data["baseline"] = rid
-        refresh(page)
-        bump(page)
+        _commit(page)
 
 
 @handler("runs_clear_marks")
 def runs_clear_marks(app, page, ctx):
     page.data["focus"] = page.data["baseline"] = None
-    refresh(page)
-    bump(page)
+    _commit(page)
 
 
 @handler("runs_config")
@@ -1052,24 +1037,21 @@ def runs_toggle_panel(app, page, ctx):
     spec = panel_at(page, ctx)
     if spec is not None:
         spec["visible"] = not spec.get("visible", True)
-        refresh(page)
-        bump(page)
+        _commit(page)
 
 
 @handler("runs_show_all_panels")
 def runs_show_all_panels(app, page, ctx):
     for spec in page.data.get("panels") or []:
         spec["visible"] = True
-    refresh(page)
-    bump(page)
+    _commit(page)
 
 
 @handler("runs_hide_all_panels")
 def runs_hide_all_panels(app, page, ctx):
     for spec in page.data.get("panels") or []:
         spec["visible"] = False
-    refresh(page)
-    bump(page)
+    _commit(page)
 
 
 @handler("runs_dup_panel")
@@ -1077,8 +1059,7 @@ def runs_dup_panel(app, page, ctx):
     spec = panel_at(page, ctx)
     if spec is not None:
         page.data.setdefault("panels", []).append(dict(spec))
-        refresh(page)
-        bump(page)
+        _commit(page)
 
 
 @handler("runs_del_panel")
@@ -1087,8 +1068,7 @@ def runs_del_panel(app, page, ctx):
     panels = page.data.setdefault("panels", [])
     if spec in panels:
         panels.remove(spec)
-        refresh(page)
-        bump(page)
+        _commit(page)
 
 
 @handler("runs_move_panel")
@@ -1101,8 +1081,7 @@ def runs_move_panel(app, page, ctx):
     target = index + int((ctx.get("step") or {}).get("delta", 0))
     if 0 <= target < len(panels):
         panels[index], panels[target] = panels[target], panels[index]
-        refresh(page)
-        bump(page)
+        _commit(page)
 
 
 @handler("runs_plot_metric")
@@ -1208,83 +1187,6 @@ def runs_compare_configs_go(app, page, ctx):
     _open_config_diff_window(app, target_page, run_a, run_b)
 
 
-@handler("runs_export_csv")
-def runs_export_csv(app, page, ctx):
-    rows = []
-    for (run, key), points in sorted((page.data.get("series") or {}).items()):
-        rows.extend({"run": run, "metric": key, "step": x, "value": y} for x, y in points)
-    if not rows:
-        return app.toast("no metrics to export", error=True)
-    path = page.renderer.export_ask("Export metrics", "metrics.csv", exports.TABLE_FORMATS)
-    if path:
-        exports.write_rows(path, rows, ["run", "metric", "step", "value"], "Matformer metrics")
-        app.toast(f"saved {path}")
-
-
-@handler("runs_export_metrics_table")
-def runs_export_metrics_table(app, page, ctx):
-    rows = _local_runs_metrics_table(page)
-    if not rows:
-        return app.toast("no metric summaries to export", error=True)
-    cols = list(rows[0].keys())
-    path = page.renderer.export_ask("Export metrics table", "metrics_summary.csv",
-                                    exports.TABLE_FORMATS)
-    if path:
-        exports.write_rows(path, rows, cols, "Matformer metrics summary")
-        app.toast(f"saved {path}")
-
-
-def _do_export_jsonl(app, page, *, run=None, project=None):
-    if not app.server.up:
-        return app.toast("connect to a server first", error=True)
-    stem = (run or project or "runs").replace("/", "_").replace(" ", "_")
-    if stem == "all_projects":
-        stem = "all_runs"
-    path = page.renderer.export_ask("Export JSONL", f"{stem}.jsonl",
-                                    [("JSON Lines", "*.jsonl"), ("All files", "*.*")])
-    if not path:
-        return
-    params = {}
-    if run:
-        params["run"] = run
-    elif project and project != "all projects":
-        params["project"] = project
-    app.status("Exporting JSONL on server…")
-    app.begin_request(app.server_name, "runs.export_jsonl")
-
-    def _done(result):
-        err = result[1] if isinstance(result, tuple) else None
-        app.end_request(app.server_name, "runs.export_jsonl", error=err)
-        if err:
-            app.status("export failed")
-            return app.toast(f"JSONL export failed: {err}", error=True)
-        chunks = (result or {}).get("chunks") or []
-        try:
-            with open(path, "w", encoding="utf-8") as handle:
-                for chunk in chunks:
-                    handle.write(chunk)
-        except OSError as exc:
-            return app.toast(f"write failed: {exc}", error=True)
-        n_runs = result.get("runs", 0)
-        n_lines = result.get("lines", 0)
-        app.status(f"exported {n_runs} run(s) ({n_lines} lines)")
-        app.toast(f"exported {n_runs} run(s) -> {path}")
-
-    app.server.call("runs.export_jsonl", params, _done)
-
-
-@handler("runs_export_jsonl")
-def runs_export_jsonl(app, page, ctx):
-    step = ctx.get("step") or {}
-    if step.get("single"):
-        rid = (ctx.get("row") or {}).get("id")
-        if not rid:
-            return app.toast("select a run first", error=True)
-        return _do_export_jsonl(app, page, run=rid)
-    project = page.data.get("project")
-    _do_export_jsonl(app, page, project=project)
-
-
 @handler("runs_export_progress")
 def runs_export_progress(app, page, ctx):
     ev = ctx.get("event") or {}
@@ -1355,8 +1257,25 @@ def runs_export(app, page, ctx):
     page_smooth = max(0.0, min(0.99, float(get(page, "smooth", 0.0) or 0.0)))
     panel_smooth = max(0.0, min(0.99, float(active_panel.get("smooth", page_smooth) or page_smooth)))
 
+    def _render_img(path, items, pspec, opts, img_smooth):
+        if not items:
+            return app.toast("no data to export", error=True)
+        try:
+            exports.render_plot_image(
+                path, items, kind=pspec.get("kind", "line"),
+                title=opts.get("title", ""), x_label=opts.get("x_label", ""),
+                y_label=opts.get("y_label", ""), logy=bool(pspec.get("logy")),
+                bins=int(pspec.get("bins", 30) or 30),
+                style=opts.get("style", "default"),
+                palette=app.palette() if hasattr(app, "palette") else None,
+                prefs=opts.get("prefs"), show_legend=bool(opts.get("show_legend", True)),
+                focus=data.get("focus"), smooth=img_smooth,
+            )
+            app.toast(f"saved {path}")
+        except Exception as exc:
+            app.toast(f"image export failed: {exc}", error=True)
+
     def _on_export_image(path, opts):
-        palette = app.palette() if hasattr(app, "palette") else None
         pspec = dict(active_panel)
         eff_smooth = panel_smooth if opts.get("apply_smooth", panel_smooth > 0.0) else 0.0
         if opts.get("hi_res") and app.server.up and selected_runs:
@@ -1367,24 +1286,7 @@ def runs_export(app, page, ctx):
                 if not payload or isinstance(payload, tuple):
                     err = payload[1] if isinstance(payload, tuple) else "empty response"
                     return app.toast(f"hi-res export failed: {err}", error=True)
-                smap = {(rid, k): pts for rid, mmap in (payload.get("series") or {}).items()
-                        for k, pts in (mmap or {}).items() if pts}
-                items = _collect_items(smap, pspec)
-                if not items:
-                    return app.toast("no data to export", error=True)
-                try:
-                    exports.render_plot_image(
-                        path, items, kind=pspec.get("kind", "line"),
-                        title=opts.get("title", ""), x_label=opts.get("x_label", ""),
-                        y_label=opts.get("y_label", ""), logy=bool(pspec.get("logy")),
-                        bins=int(pspec.get("bins", 30) or 30),
-                        style=opts.get("style", "default"), palette=palette,
-                        prefs=opts.get("prefs"), show_legend=bool(opts.get("show_legend", True)),
-                        focus=data.get("focus"), smooth=eff_smooth,
-                    )
-                    app.toast(f"saved {path}")
-                except Exception as exc:
-                    app.toast(f"image export failed: {exc}", error=True)
+                _render_img(path, _collect_items(_flatten_series(payload), pspec), pspec, opts, eff_smooth)
 
             app.server.call("runs.series",
                             {"runs": selected_runs, "keys": want_keys,
@@ -1393,40 +1295,18 @@ def runs_export(app, page, ctx):
             return
 
         custom_ctx = ctx.get("context")
-        items = panel_points(pspec, custom_ctx) if custom_ctx is not None else _collect_items(
-            data.get("series") or {}, pspec)
-        if not items:
-            return app.toast("no data to export", error=True)
+        items = panel_points(pspec, custom_ctx) if custom_ctx is not None else _collect_items(data.get("series") or {}, pspec)
         fetched_sm = float(data.get("_fetched_smooth") or 0.0)
-        img_smooth = 0.0 if (fetched_sm > 0.0 and eff_smooth > 0.0) else eff_smooth
-        try:
-            exports.render_plot_image(
-                path, items, kind=pspec.get("kind", "line"),
-                title=opts.get("title", ""), x_label=opts.get("x_label", ""),
-                y_label=opts.get("y_label", ""), logy=bool(pspec.get("logy")),
-                bins=int(pspec.get("bins", 30) or 30),
-                style=opts.get("style", "default"), palette=palette,
-                prefs=opts.get("prefs"), show_legend=bool(opts.get("show_legend", True)),
-                focus=data.get("focus"), smooth=img_smooth,
-            )
-            app.toast(f"saved {path}")
-        except Exception as exc:
-            app.toast(f"image export failed: {exc}", error=True)
+        _render_img(path, items, pspec, opts, 0.0 if (fetched_sm > 0.0 and eff_smooth > 0.0) else eff_smooth)
 
     def _deliver_data_text(path, opts, text, title_label):
         dest = opts.get("destination", "local")
         if dest == "textarea":
-            app.renderer.result_window(app, title_label, text)
-            return
+            return app.renderer.result_window(app, title_label, text)
         if dest == "remote":
-            if not app.server.up:
-                return app.toast("not connected to server", error=True)
-            app.server.call("fs.write", {"path": path, "text": text},
-                            lambda r: app.toast(str(r[1]), error=True) if isinstance(r, tuple)
-                            else app.toast(f"saved on {app.server_name}: {path}"))
-            return
-        from pathlib import Path as _P
-        _P(path).write_text(text, encoding="utf-8")
+            from .app import write_remote_text
+            return write_remote_text(app, path, text)
+        Path(path).write_text(text, encoding="utf-8")
         app.toast(f"saved {path}")
 
     def _emit_rows_or_ts(path, opts, writer_fn, title_label):
@@ -1682,18 +1562,9 @@ def runs_hparam_query(app, page, ctx):
 
 
 def _tick_and_show_plots(app, page, run_ids):
-    data = state(page)
-    ids = [rid for rid in run_ids if rid]
+    ids = _select_runs_and_plot(app, page, run_ids, delay_ms=20)
     if not ids:
         return app.toast("no matching runs to plot", error=True)
-    data["ticked"] = set(ids)
-    for rid in ids:
-        _fetch_config_if_missing(app, page, rid)
-    refresh(page)
-    _schedule_series_fetch(app, page, delay_ms=20)
-    tabs = page.refs.get("runs_tabs")
-    if tabs is not None:
-        page.renderer.select_tab(tabs, 0)
     app.toast(f"plotting {len(ids)} run(s)")
 
 
@@ -1964,55 +1835,3 @@ def run_detail_inspect_record(app, page, ctx):
     if payload is None:
         return
     page.renderer.result_window(app, f"Record #{row.get('item')} · {row.get('task', '')}", payload)
-
-
-@handler("run_detail_export_jsonl")
-def run_detail_export_jsonl(app, page, ctx):
-    rid = page.data.get("detail_run_id")
-    if not rid:
-        return app.toast("no run selected", error=True)
-    _do_export_jsonl(app, page, run=rid)
-
-
-@handler("run_detail_export_params")
-def run_detail_export_params(app, page, ctx):
-    rows = _local_detail_params(page)
-    if not rows:
-        return app.toast("no hyperparameters to export", error=True)
-    rid = (page.data.get("detail_run_id") or "run").replace("/", "_")
-    path = page.renderer.export_ask("Export hyperparameters", f"{rid}_params.csv",
-                                    exports.TABLE_FORMATS)
-    if path:
-        exports.write_rows(path, rows, ["key", "value"], f"Hyperparameters · {rid}")
-        app.toast(f"saved {path}")
-
-
-# ── saved view helpers (kept for compatibility) ──────────────────────────────────────────────
-def all_columns(page):
-    return list(page.data.get("wide_columns_available") or [])
-
-
-def view_state(page):
-    return {"panels": page.data.get("panels") or [],
-            "smooth": float(get(page, "smooth", 0.0) or 0),
-            "logy": bool(get(page, "logy", False)),
-            "xlink": bool(get(page, "xlink", True)),
-            "cols": int(get(page, "cols", 2) or 2),
-            "xaxis": get(page, "xaxis", "step"),
-            "columns": page.data.get("wide_columns"),
-            "focus": page.data.get("focus"), "baseline": page.data.get("baseline")}
-
-
-def apply_view(page, saved):
-    page.data["panels"] = saved.get("panels") or []
-    page.data["wide_columns"] = saved.get("columns")
-    page.data["focus"], page.data["baseline"] = saved.get("focus"), saved.get("baseline")
-    refresh(page)
-    bump(page)
-
-
-def reset_view(page):
-    page.data["panels"], page.data["focus"], page.data["baseline"] = [], None, None
-    page.data["wide_columns"] = None
-    refresh(page)
-    bump(page)

@@ -772,9 +772,10 @@ def spawn_server(
     if cancel is not None and cancel.is_set():
         raise InterruptedError("connection aborted by user")
     st = _initial_status if _initial_status is not None else server_status(spec_or_name, host=host, port=port, api_key=api_key, timeout=2.0, cancel=cancel)
-    if st["state"] == "running" and not force_respawn:
+    excluded = {int(p) for p in (exclude_ports or ())}
+    if st["state"] == "running" and not force_respawn and int(st.get("port") or 0) not in excluded:
         return {**st, "started": False, "already_running": True}
-    if st["state"] == "blocked" and not force_respawn:
+    if st["state"] == "blocked" and not force_respawn and int(st.get("port") or 0) not in excluded:
         return {**st, "started": False, "already_running": False,
                 "hint": "Blocked matformer.interface.server process detected; call with force_respawn=True (or kill force=True) to terminate and respawn."}
     emit = (lambda m: callable(on_status) and on_status(m))

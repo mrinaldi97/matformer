@@ -4,6 +4,7 @@
 id = "activations"
 title = "Activations"
 subtitle = "interactive 2D/3D embedding explorer, distributions and sequences"
+include = ["store_dialogs"]
 
 [source.banks]
 local = "store.banks"
@@ -48,6 +49,7 @@ children = [
 # ── Primary Workbench Bar: Prev/Next Address, Plot, Summary & Hierarchical Menus ─────────
 [[view]]
 type = "row"
+id = "act_controls"
 layout = { stretch = "x", pad = [0, [0, 4]] }
 children = [
   { type = "label", text = "Address:" },
@@ -83,14 +85,14 @@ children = [
     ] },
     { sep = true },
     { label = "Store & Vectors ▸", items = [
-      { label = "Manage Activation Store…", do = [{ handler = "store_open_manager" }] },
+      { label = "Manage Activation Store…", do = [{ call = "open_store", args = ["{value.store_filename}", "store_manager"] }] },
       { label = "Pool store into vectors (job)…", do = [{ dialog = "vectorize" }] },
       { label = "Export activations JSON…", do = [{ dialog = "export_activations" }] },
       { label = "Switch to Vectors & Steering", do = [{ nav = "steering" }] },
     ] },
   ] },
   { type = "menubutton", text = "Analysis ▾", variant = "ghost", layout = { pad = [2, 0] }, items = [
-    { label = "Geometry & Intrinsic Dimensionality", do = [{ handler = "store_geometry" }] },
+    { label = "Geometry & Intrinsic Dimensionality", do = [{ rpc = "store.geometry", params = { reduction_id = "{data.reduction_id}" }, require = { expr = "{data.reduction_id}", error = "compute a scatter plot first" }, error_dialog = true, window = "Embedding Geometry & Intrinsic Dim" }] },
     { label = "Linear Separability Probe -> Direction…", do = [{ dialog = "linear_probe" }] },
     { label = "High-D Nearest Neighbors (selected point)", do = [{ handler = "store_highd_neighbors" }] },
     { sep = true },
@@ -117,7 +119,7 @@ children = [
 type = "paned"
 layout = { stretch = "both", grow = true }
 children = [
-  { type = "box", weight = 2, children = [
+  { type = "box", weight = 2, closable = true, panel_title = "Stores & Summary", children = [
     { type = "head", text = "Stores", layout = { stretch = "x" } },
     { type = "table", id = "stores_table", source = "state", at = "stores", columns = ["store", "path", "databank", "sequences"], height = 4, empty = "open a store file above or mount one in Inspector", layout = { stretch = "x" }, on_select = [{ rpc = "store.use", params = { store = "{row.store}" }, as = "state" }], menu = [
       { label = "Use store", do = [{ rpc = "store.use", params = { store = "{row.store}" }, refresh = ["state"] }] },
@@ -138,7 +140,7 @@ children = [
     { type = "table", id = "summary_table", columns = ["property", "value"], height = 12, empty = "Click 'Summary' above to calculate norms & quantiles.", layout = { stretch = "both", grow = true, pad = [0, 2] } },
   ] },
   { type = "tabs", id = "act_tabs", weight = 4, children = [
-    { type = "box", tab = "Scatter", children = [
+    { type = "box", tab = "Scatter", detachable = true, closable = true, detach_controls = ["act_controls"], children = [
       { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
         { type = "label", text = "Color:", tone = "muted" },
         { type = "combo", id = "viz_color_by", values = ["(none)"], default = "(none)", width = 8, readonly = false, layout = { pad = [3, 0] } },
@@ -155,13 +157,13 @@ children = [
         { label = "Compute centroid (plot / steer)…", do = [{ dialog = "centroid" }] },
         { sep = true },
         { label = "High-D nearest neighbors", do = [{ handler = "store_highd_neighbors" }] },
-        { label = "Embedding geometry stats", do = [{ handler = "store_geometry" }] },
+        { label = "Embedding geometry stats", do = [{ rpc = "store.geometry", params = { reduction_id = "{data.reduction_id}" }, require = { expr = "{data.reduction_id}", error = "compute a scatter plot first" }, error_dialog = true, window = "Embedding Geometry & Intrinsic Dim" }] },
         { sep = true },
-        { label = "Clear selection", do = [{ handler = "store_scatter_clear_sel" }] },
-        { label = "Reset view", do = [{ handler = "store_scatter_reset" }] },
+        { label = "Clear selection", do = [{ set = { selected_ids = [] } }, { widget_call = { target = "scatter_plot", method = "clear_selection" } }] },
+        { label = "Reset view", do = [{ widget_call = { target = "scatter_plot", method = "reset_view" } }] },
       ] },
     ] },
-    { type = "box", tab = "Dist", children = [
+    { type = "box", tab = "Dist", detachable = true, closable = true, detach_controls = ["act_controls"], children = [
       { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
         { type = "label", text = "Metric:", tone = "muted" },
         { type = "combo", id = "dist_mode", values = ["values", "l2_norm", "cosine_mean", "sparsity"], default = "values", width = 14, layout = { pad = [4, 0] }, do = [{ refresh = ["histogram"] }] },
@@ -170,7 +172,7 @@ children = [
       { type = "label", id = "dist_desc", text = "Choose a metric (values, L2 norm, cosine-to-mean, or sparsity) and click Compute Histogram.", tone = "muted", layout = { stretch = "x", pad = [0, [0, 4]] } },
       { type = "interactive_plot", id = "dist_plot", height = 340, layout = { stretch = "both", grow = true } },
     ] },
-    { type = "box", tab = "Sequences", fetch = ["sequences"], children = [
+    { type = "box", tab = "Sequences", detachable = true, closable = true, fetch = ["sequences"], children = [
       { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
         { type = "label", text = "Filter:" },
         { type = "entry", id = "seq_filter", filter_on = "sequences_table", layout = { side = "left", stretch = "x", grow = true, pad = [4, 0] } },
@@ -182,7 +184,6 @@ children = [
           { label = "Export selected documents…", do = [{ dialog = "export_selection" }] },
         ] },
         { type = "button", text = "Reload", variant = "ghost", layout = { pad = [2, 0] }, do = [{ refresh = ["sequences"] }] },
-        { type = "button", text = "Detach", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "detach_sequences" }] },
       ] },
       { type = "table", id = "sequences_table", multi = true, source = "sequences", at = "rows", filter_by = "{value.seq_filter}", height = 14, empty = "no stored sequences", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "store_highlight_sequence" }], on_double = [{ rpc = "store.tensor", params = { address = "{value.address}", id = "{row.id}" }, window = "Tensor seq {row.id}" }], menu = [
         { label = "Highlight on scatter plot", do = [{ handler = "store_highlight_sequence" }] },
@@ -195,7 +196,7 @@ children = [
         { label = "Copy sequence id", do = [{ copy = "{row.id}" }] },
       ] },
     ] },
-    { type = "box", tab = "Clusters", children = [
+    { type = "box", tab = "Clusters", detachable = true, closable = true, children = [
       { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
         { type = "combo", id = "cluster_catalog_pick", width = 22, layout = { side = "left", stretch = "x", grow = true, pad = [[0, 4], 0] }, do = [{ handler = "cluster_load_catalog" }] },
         { type = "button", text = "Find K-Means…", variant = "primary", layout = { pad = [2, 0] }, do = [{ dialog = "cluster_kmeans" }] },
@@ -218,7 +219,7 @@ children = [
         { label = "Delete cluster", do = [{ handler = "cluster_delete" }] },
       ] },
     ] },
-    { type = "box", tab = "Live", children = [
+    { type = "box", tab = "Live", detachable = true, closable = true, children = [
       { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
         { type = "entry", id = "live_prompt_entry", width = 26, layout = { side = "left", stretch = "x", grow = true, pad = [[0, 4], 0] }, keys = "return", do = [{ handler = "live_add_prompt" }] },
         { type = "button", text = "+ Project & Keep", variant = "primary", layout = { pad = [2, 0] }, do = [{ handler = "live_add_prompt" }] },
@@ -232,14 +233,14 @@ children = [
         { label = "Copy prompt", do = [{ copy = "{row.prompt}" }] },
       ] },
     ] },
-    { type = "box", tab = "Top Act.", children = [
+    { type = "box", tab = "Top Act.", detachable = true, closable = true, children = [
       { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
         { type = "combo", id = "topact_kind", values = ["channel", "sae_latent", "vector", "direction"], default = "channel", width = 10, layout = { pad = [[0, 3], 0] } },
         { type = "entry", id = "topact_target", default = "0", width = 14, layout = { side = "left", stretch = "x", grow = true, pad = [2, 0] }, keys = "return", do = [{ handler = "store_top_activating" }] },
         { type = "combo", id = "topact_mode", values = ["max", "mean", "abs_max", "last"], default = "max", width = 8, layout = { pad = [2, 0] } },
         { type = "entry", id = "topact_k", default = "20", width = 4, layout = { pad = [2, 0] } },
         { type = "button", text = "Find Top", variant = "primary", layout = { pad = [3, 0] }, do = [{ handler = "store_top_activating" }] },
-        { type = "button", text = "Export…", variant = "ghost", layout = { pad = [2, 0] }, do = [{ handler = "topact_export" }] },
+        { type = "button", text = "Export…", variant = "ghost", layout = { pad = [2, 0] }, do = [{ show_data = { from = "topact_result", at = "top", title = "Top Activating ({item.target_desc})", empty = "run Top Activating first" } }] },
       ] },
       { type = "paned", orient = "vertical", layout = { stretch = "both", grow = true }, children = [
         { type = "table", id = "topact_table", columns = ["rank", "id", "score", "mean_score", "peak_token", "label", "text"], height = 9, weight = 3, empty = "Enter a channel index, SAE latent, vector name, or JSON direction and click Find Top.", layout = { stretch = "both", grow = true }, tracks = true, on_select = [{ handler = "topact_select_row" }] },
@@ -269,34 +270,6 @@ fields = [
 ]
 do = [{ handler = "store_set_reduce_params" }]
 
-[dialog.project_live_text]
-title = "Project live prompt(s) onto frozen space"
-accept = "Project prompts"
-min_width = 560
-fields = [
-  { name = "texts", label = "Prompt texts (one per line)", kind = "textarea", rows = 5, doc = "Each prompt is projected as a distinct black cross without recomputing store statistics." },
-  { name = "pooling", label = "Token pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
-  { name = "socket", label = "Socket override (optional)", kind = "text", default = "{value.address}" },
-]
-require = ["texts"]
-do = [{ handler = "store_project_live" }]
-
-[dialog.project_live_dataset]
-title = "Project dataset onto frozen space"
-accept = "Project dataset"
-min_width = 580
-fields = [
-  { name = "dataset_path", label = "Lazy dataset file", kind = "path", exts = [".jsonl", ".csv", ".json"] },
-  { name = "text_column", label = "Text column", kind = "text", default = "text" },
-  { name = "label_column", label = "Label column (optional)", kind = "text" },
-  { name = "aggregate_by_label", label = "Aggregate one cross per label", kind = "bool", default = false },
-  { name = "limit", label = "Sample limit", kind = "int", default = 64 },
-  { name = "pooling", label = "Token pooling", kind = "choice", default = "mean", options = ["mean", "last", "first", "max"] },
-  { name = "socket", label = "Socket override (optional)", kind = "text", default = "{value.address}" },
-]
-require = ["dataset_path"]
-do = [{ handler = "store_project_live" }]
-
 [dialog.centroid]
 title = "Compute cluster / selection centroid"
 accept = "Compute"
@@ -309,19 +282,6 @@ fields = [
   { name = "vector_store", label = "Target vector store (optional)", kind = "path", exts = [".lmdb"] },
 ]
 do = [{ handler = "store_centroid" }]
-
-[dialog.export_selection]
-title = "Export selected documents"
-accept = "Export"
-min_width = 540
-fields = [
-  { name = "destination", label = "Destination", kind = "choice", default = "textarea", options = ["textarea", "local", "remote"], doc = "Textarea opens immediately for copy/paste; local saves on this computer; remote saves on server." },
-  { name = "output_path", label = "Server output path (if remote)", kind = "path" },
-  { name = "format", label = "Format", kind = "choice", default = "jsonl", options = ["jsonl", "csv"] },
-  { name = "assign_label", label = "Assign new label (optional)", kind = "text", doc = "Tag exported rows with a cluster label for downstream datasets." },
-  { name = "label_column", label = "Label column name", kind = "text", default = "label" },
-]
-do = [{ handler = "store_export_selection" }]
 
 [dialog.cluster_kmeans]
 title = "Find Clusters (K-Means)"
@@ -395,7 +355,8 @@ fields = [
   { name = "normalize", label = "L2 normalize vectors", kind = "bool", default = false },
 ]
 require = ["output_dir"]
-do = [{ handler = "store_batch_project" }]
+explicit = true
+do = [{ rpc = "store.batch_project", params = { addresses = "{answers.addresses:csv ?? data.addresses}", methods = "{answers.methods:csv}", dims = "{answers.dims:csv_int}", poolings = "{answers.poolings:csv}", output_dir = "{answers.output_dir}", export_mode = "{answers.export_mode}", fmt = "{answers.fmt}", dpi = "{answers.dpi:int}", width_cm = "{answers.width_cm:float}", height_cm = "{answers.height_cm:float}", color_by = "{answers.color_by:opt}", normalize = "{answers.normalize}", as_job = true }, omit_empty = true, error_dialog = true, toast = true }]
 
 [dialog.fit_reference_basis]
 title = "Fit Neutral Reference PCA Basis"
@@ -425,35 +386,6 @@ fields = [
 ]
 require = ["basis_id"]
 do = [{ handler = "store_open_reference_basis" }]
-
-[dialog.save_reduction]
-title = "Save computed reduction on server"
-accept = "Save"
-min_width = 480
-fields = [
-  { name = "name", label = "Name", kind = "text", default = "reduction" },
-  { name = "path", label = "Custom file path (optional)", kind = "path" },
-]
-do = [{ handler = "store_save_reduction" }]
-
-[dialog.load_reduction]
-title = "Load saved reduction"
-accept = "Load"
-min_width = 480
-fields = [
-  { name = "path", label = "Saved reduction file", kind = "path", exts = [".pt", ".pkl", ".json"] },
-]
-require = ["path"]
-do = [{ handler = "store_load_reduction" }]
-
-[dialog.replay_trajectory]
-title = "Replay generation trajectory"
-accept = "Load trajectory"
-min_width = 480
-fields = [
-  { name = "generation_id", label = "Generation ID (blank = latest live)", kind = "text" },
-]
-do = [{ handler = "store_replay_trajectory" }]
 
 [dialog.vectorize]
 title = "Pool activation store into vectors (background job)"

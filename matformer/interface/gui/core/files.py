@@ -290,11 +290,6 @@ def _reload(page):
             return
 
 
-@handler("file_refresh")
-def file_refresh(app, page, ctx):
-    _reload(page)
-
-
 @handler("file_properties")
 def file_properties(app, page, ctx):
     path = (ctx or {}).get("path") or ""
@@ -360,9 +355,9 @@ def _notify_plugin_change(app, page=None):
         if slot is not None and hasattr(slot, "sync_panels"):
             slot.sync_panels()
     for p in getattr(app, "pages", {}).values():
-        stream = getattr(p, "refs", {}).get("stream")
-        if stream is not None and hasattr(stream, "check_plugins"):
-            stream.check_plugins()
+        ctrl = getattr(p, "_task_ctrl", None)
+        if ctrl is not None and hasattr(ctrl, "check_plugins"):
+            ctrl.check_plugins()
 
 
 @handler("plugin_sync_panels")
@@ -482,65 +477,6 @@ def plugin_open_panel(app, page, ctx):
             slot.sync_panels()
 
 
-def _selected_plugin_rows(page, ctx) -> list:
-    rows = (ctx or {}).get("rows")
-    if isinstance(rows, list) and rows:
-        return [r for r in rows if isinstance(r, dict) and r.get("id")]
-    tbl = getattr(page, "refs", {}).get("plugins_table")
-    if tbl is not None and hasattr(page.renderer, "selected_rows"):
-        got = page.renderer.selected_rows(tbl)
-        if got:
-            return [r for r in got if isinstance(r, dict) and r.get("id")]
-    row = (ctx or {}).get("row")
-    if isinstance(row, dict) and row.get("id"):
-        return [row]
-    return []
-
-
-def _run_plugin_batch(app, page, ctx, rpc_name: str, *, filter_key: str = None):
-    rows = _selected_plugin_rows(page, ctx)
-    if filter_key:
-        rows = [r for r in rows if r.get(filter_key)]
-    ids = [str(r["id"]) for r in rows if r.get("id")]
-    if not ids:
-        return app.toast("select at least one eligible plugin first", error=True)
-    srv = _target_server(app, (ctx or {}).get("server"))
-    if srv is None or not srv.up:
-        return app.toast("not connected to server", error=True)
-    params = {"ids": ids} if len(ids) > 1 else {"id": ids[0]}
-    if hasattr(app, "begin_request"):
-        app.begin_request(srv.name, rpc_name)
-
-    def _done(res):
-        err = res[1] if isinstance(res, tuple) else None
-        if hasattr(app, "end_request"):
-            app.end_request(srv.name, rpc_name, error=err)
-        if err:
-            return app.toast(str(err), error=True)
-        msg = (res or {}).get("msg") if isinstance(res, dict) else f"updated {len(ids)} plugin(s)"
-        app.toast(msg or f"updated {len(ids)} plugin(s)")
-        if page is not None and hasattr(page, "fetch"):
-            page.fetch(["plugins", "sockets", "params"])
-        _notify_plugin_change(app, page)
-
-    srv.call(rpc_name, params, _done)
-
-
-@handler("plugin_batch_enable")
-def plugin_batch_enable(app, page, ctx):
-    _run_plugin_batch(app, page, ctx, "plugin.enable", filter_key="can_enable")
-
-
-@handler("plugin_batch_disable")
-def plugin_batch_disable(app, page, ctx):
-    _run_plugin_batch(app, page, ctx, "plugin.disable", filter_key="can_disable")
-
-
-@handler("plugin_batch_remove")
-def plugin_batch_remove(app, page, ctx):
-    _run_plugin_batch(app, page, ctx, "plugin.detach")
-
-
 @handler("file_open_checkpoints")
 def file_open_checkpoints(app, page, ctx):
     path = (ctx or {}).get("path") or ""
@@ -567,41 +503,6 @@ def file_open_checkpoints(app, page, ctx):
         core_ckpts.populate_checkpoint_page(app.pages["checkpoints"], res)
 
     srv.call("checkpoints.inspect", {"path": path}, _done)
-
-
-@handler("file_open_activations")
-def file_open_activations(app, page, ctx):
-    path = (ctx or {}).get("path") or ""
-    if path and hasattr(app, "open_store"):
-        app.open_store(path, "activations")
-
-
-@handler("file_open_vectors")
-def file_open_vectors(app, page, ctx):
-    path = (ctx or {}).get("path") or ""
-    if path and hasattr(app, "open_store"):
-        app.open_store(path, "steering")
-
-
-@handler("file_open_store_manager")
-def file_open_store_manager(app, page, ctx):
-    path = (ctx or {}).get("path") or ""
-    if path and hasattr(app, "open_store"):
-        app.open_store(path, "store_manager")
-
-
-@handler("file_open_lazy")
-def file_open_lazy(app, page, ctx):
-    path = (ctx or {}).get("path") or ""
-    if path and hasattr(app, "open_lazy_dataset"):
-        app.open_lazy_dataset(path)
-
-
-@handler("file_open_generative")
-def file_open_generative(app, page, ctx):
-    path = (ctx or {}).get("path") or ""
-    if path and hasattr(app, "open_generative"):
-        app.open_generative(path)
 
 
 @handler("open_sync_files")
@@ -681,3 +582,56 @@ def sync_assets_submit(app, page, ctx):
             app.toast(f"asset sync job queued on {srv.name}" + (f" ({jid})" if jid else ""))
 
     srv.call("fs.sync_assets", params, _done)
+
+
+URI_PREFIXES = (
+    "hf://",
+    "$DATA_ASSETS/",
+    "$CHECKPOINT_ASSETS/",
+    "$CONFIG_ASSETS/",
+    "$LOG_ASSETS/",
+    "$EXPERIMENT_ASSETS/",
+    "$STORE_ASSETS/",
+    "$ASSETS/",
+)
+
+
+class RemoteFSProvider:
+    """Layer-2 filesystem/sync RPC adapter consumed by generic Layer-3 file browsers."""
+
+    @staticmethod
+    def complete(server, prefix: str, cb) -> None:
+        server.call("fs.complete", {"prefix": prefix}, cb)
+
+    @staticmethod
+    def roots(server, cb) -> None:
+        server.call("fs.roots", None, cb)
+
+    @staticmethod
+    def list_dir(server, path: str, cb) -> None:
+        server.call("fs.list", {"path": path}, cb)
+
+    @staticmethod
+    def mkdir(server, path: str, cb) -> None:
+        server.call("fs.mkdir", {"path": path}, cb)
+
+    @staticmethod
+    def rename(server, src: str, dst: str, cb) -> None:
+        server.call("fs.rename", {"path": src, "to": dst}, cb)
+
+    @staticmethod
+    def delete(server, path: str, cb) -> None:
+        server.call("fs.delete", {"path": path}, cb)
+
+    @staticmethod
+    def add_favorite(server, kind: str, item: str, cb) -> None:
+        server.call("fav.add", {"kind": kind, "item": item}, cb)
+
+    @staticmethod
+    def rsync(runner, params: dict, cb) -> None:
+        runner.call("fs.rsync", params, cb)
+
+    @staticmethod
+    def poll_job(runner, job_id: str, cb) -> None:
+        runner.call("jobs.get", {"id": job_id}, cb)
+

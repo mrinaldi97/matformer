@@ -24,42 +24,34 @@ from tkinter import filedialog, ttk
 
 os.environ.setdefault("MATFORMER_SERVER", "0")      # the GUI does not host a server
 
+from matformer.interface.gui.core import app as app_ctrl
 from matformer.interface.gui.core import nav as navmod
 from matformer.interface.gui.core import spec as specmod
+from matformer.interface.gui.core.app import (
+    AppController,
+    HIDDEN_TASKS,
+    LOCAL_INSTANCE_KEY,
+    clean_saved_servers as _clean_saved_servers,
+    friendly_activity as _friendly_activity,
+    list_servers,
+    load_gui_preferences,
+    local_task_types,
+    open_documentation,
+    open_local_setup,
+    open_server_picker,
+    open_server_setup,
+    save_gui_preferences,
+    save_servers,
+)
 from matformer.interface.gui.core.page import AppHost, DeclarativePage, HANDLERS
+from matformer.interface.gui.core.panel_manager import PanelManager
 from matformer.interface.gui.tk import theme
 from matformer.interface.gui.tk.explorer import pick
 from matformer.interface.gui.tk.theme import ICONS, icon, installed_themes
 from matformer.interface.gui.tk.render import TkRenderer
-from matformer.interface.gui.tk.server_setup import ServerSetupDialog
-from matformer.interface.gui.tk.splash import ActionHub, LocalSetupDialog, ServerPickerDialog, open_documentation
-from matformer.interface.gui.tk.widgets import Console, TableList, dismiss as widgets_dismiss, fit_dialog, popup
-from matformer.interface.server import abort as remote_abort
-from matformer.interface.server.client import Server
-from matformer.interface.server.fleet import (
-    clean_saved_servers as _clean_saved_servers,
-    connect_server,
-    kill_server,
-    list_servers,
-    load_gui_preferences,
-    respawn_server,
-    save_gui_preferences,
-    save_servers,
-    server_status,
-    spawn_server,
-)
+from matformer.interface.gui.tk.widgets import ActionHub, Console, TableList, dismiss as widgets_dismiss, fit_dialog, popup
 
 ROOT = Path(__file__).resolve().parent.parent
-HIDDEN_TASKS = {"sandbox_train"}
-LOCAL_INSTANCE_KEY = "local_instance"
-
-
-def local_task_types():
-    try:
-        from matformer.matformer_registry import registry
-        return sorted(registry.get_registry_info(category="task")["task"]["variants"])
-    except Exception:
-        return list(specmod.app_cfg().get("tasks", {}).get("fallback", []))
 
 
 # Every page is a spec in toml/pages; there is no hand-written page map any more.
@@ -82,7 +74,8 @@ def _tk_accel(spec):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.cfg = tomllib.loads((ROOT / "toml" / "app.toml").read_text("utf-8"))
+        self.cfg = specmod.app_cfg()
+        self.ctrl = AppController(self)
         self.settings = self._load_settings()
         self.title("Matformer Console")
         self.geometry(self.settings.get("geometry", "1440x880"))
@@ -100,8 +93,11 @@ class App(tk.Tk):
         self._server_models = {}
         self._model_bar_override = None     # None = auto by page, True/False = user forced
         self._local_instance_port = None
-        servers = list_servers() or list(self.cfg["server"])
-        self.server_var = tk.StringVar(value=servers[0]["name"])
+        saved_servers = list_servers() or list(self.cfg["server"])
+        local_spec = self.ctrl.build_local_instance_spec(assets=self.settings.get("local_assets") or "")
+        servers = [local_spec] + [s for s in saved_servers if s.get("name") != LOCAL_INSTANCE_KEY]
+        initial_server = saved_servers[0]["name"] if saved_servers else LOCAL_INSTANCE_KEY
+        self.server_var = tk.StringVar(value=initial_server)
         self.server_specs = servers
         self.servers = {}
         for index, spec in enumerate(servers):
@@ -112,12 +108,17 @@ class App(tk.Tk):
         self.log_console = None
         self.shell = AppHost(self)
         self._global_shortcuts_bound = False
+        self._built_menu_scope = None
+        self._base_menus_built = False
+        self._extra_menu_buttons = []
+        self._help_menu_button = None
         self._build_pages()
         self._build_shell()
         self.report_callback_exception = self._callback_error
         self.bind_all("<Control-k>", lambda _e: self.do_command_palette())
         self.bind_all("<Control-Shift-L>", lambda _e: self.do_toggle_dock())
         self._poll()
+        self.after(300, self._probe_existing_local_on_startup)
 
     # ── settings / theme ───────────────────────────────────────────────────────
     def _load_settings(self):
@@ -173,30 +174,43 @@ class App(tk.Tk):
         self.set_theme(names[(names.index(self.theme_name) + 1) % len(names)])
 
     # ── global server ──────────────────────────────────────────────────────────
-    def _make_server(self, spec: dict, index: int = 0) -> Server:
-        url = spec.get("url")
-        if not url:
-            url = f"127.0.0.1:{21000 + index}" if spec.get("ssh") else "127.0.0.1:8765"
-        resolver = None
-        if spec.get("ssh"):
-            spec_copy = dict(spec)
+    def _make_server(self, spec: dict, index: int = 0):
+        return self.ctrl.make_server(spec, index=index)
 
-            def resolver(cancel=None, on_status=None, force_start=False, _s=spec_copy):
-                conn = connect_server(_s, force_start=force_start, cancel=cancel, on_status=on_status)
-                return conn["host"], int(conn["port"])
+    def schedule_ui(self, fn):
+        try:
+            self.after(0, fn)
+        except (tk.TclError, RuntimeError):
+            pass
 
-        srv = Server(spec["name"], url, self.events, key=spec.get("key"), trace=self._trace, resolver=resolver)
-        srv.paused.set()  # NEVER autoconnect on startup; user explicitly connects
-        return srv
+    def set_model_entry(self, path: str):
+        self.model_var.set(path)
 
     @property
     def server_name(self):
         return self.server_var.get()
 
     def set_server_name(self, name):
-        if name in self.servers:
-            self.server_var.set(name)
-            self._server_changed()
+        if name not in self.servers:
+            return
+        if name == LOCAL_INSTANCE_KEY and not self.servers[LOCAL_INSTANCE_KEY].up:
+            if getattr(self, "_local_spawning", False):
+                self.toast("local server launch already in progress…")
+                return
+            if self._local_instance_port is not None:
+                self.server_var.set(name)
+                self._server_changed()
+                self.do_connect(name)
+                return
+            if self.renderer.confirm(
+                self,
+                "Local instance is not running.\n\nDo you want to launch a local Matformer server now?",
+                self,
+            ):
+                self.do_start_local_server(ask_if_missing=True)
+            return
+        self.server_var.set(name)
+        self._server_changed()
 
     @property
     def server(self):
@@ -332,13 +346,14 @@ class App(tk.Tk):
         self.main_pane = ttk.PanedWindow(outer, orient="horizontal")
         outer.add(self.main_pane, weight=1)
 
-        nav_holder = ttk.Frame(self.main_pane)
-        self.main_pane.add(nav_holder, weight=0)
-        self.nav = ttk.Treeview(nav_holder, show="tree", selectmode="browse")
+        self.nav_holder = ttk.Frame(self.main_pane)
+        self.main_pane.add(self.nav_holder, weight=0)
+        self._sidebar_open = True
+        self.nav = ttk.Treeview(self.nav_holder, show="tree", selectmode="browse")
         self.nav.pack(fill="both", expand=True)
         self.nav.column("#0", width=170)
         self.nav.bind("<<TreeviewSelect>>", self._on_nav)
-        self.nav.bind("<Double-1>", self._on_nav_double)
+        self.nav.bind("<ButtonRelease-1>", self._on_nav_click)
         self.nav.bind("<Button-3>", self._on_nav_menu)
 
         self.stack = ttk.Frame(self.main_pane)
@@ -355,6 +370,8 @@ class App(tk.Tk):
             self.pages[spec["id"]] = page
         self.section_hub = ActionHub(self, self.stack, on_action=lambda steps, ctx: self.shell.run(steps, ctx))
         self._nav_sections = {}
+        self.panel_manager = PanelManager(self)
+        self.panel_manager.discover(self.page_specs, self.pages, self.cfg.get("sections"))
 
         def _insert_nav_nodes(parent_iid, nodes, depth=0):
             for node in nodes:
@@ -406,8 +423,8 @@ class App(tk.Tk):
         self.bind_all("<Button-1>", lambda e: widgets_dismiss(), add="+")
 
     def _display_server_name(self, name: str) -> str:
-        if name == LOCAL_INSTANCE_KEY and self._local_instance_port:
-            return f"Local server: {self._local_instance_port}"
+        if name == LOCAL_INSTANCE_KEY:
+            return f"Local instance: {self._local_instance_port}" if self._local_instance_port else "Local instance"
         return str(name or "")
 
     def _sync_pill_label(self):
@@ -428,12 +445,12 @@ class App(tk.Tk):
         ui_size = int(self.appearance.get("ui", 9) or 9)
         ui_family = self.appearance.get("family") or "TkDefaultFont"
         bold_font = (ui_family, ui_size, "bold")
-        has_local = LOCAL_INSTANCE_KEY in self.servers and self._local_instance_port is not None
-        if has_local:
-            mark = "● " if self.servers[LOCAL_INSTANCE_KEY].up else "○ "
+        if LOCAL_INSTANCE_KEY in self.servers:
+            local_up = self.servers[LOCAL_INSTANCE_KEY].up
+            mark = "● " if local_up else "○ "
             chk = "✓ " if current == LOCAL_INSTANCE_KEY else "   "
             self.pill_menu.add_command(
-                label=f"{chk}{mark}Local server: {self._local_instance_port}",
+                label=f"{chk}{mark}{self._display_server_name(LOCAL_INSTANCE_KEY)}",
                 font=bold_font,
                 command=lambda: self.set_server_name(LOCAL_INSTANCE_KEY),
             )
@@ -543,9 +560,9 @@ class App(tk.Tk):
             return
         if show:
             self.disconnect_label.configure(text=message)
-            if not self.disconnect_banner.winfo_ismapped():
+            if not self.disconnect_banner.winfo_manager():
                 self.disconnect_banner.pack(fill="x", padx=8, pady=(4, 0), before=self.outer)
-        elif self.disconnect_banner.winfo_ismapped():
+        elif self.disconnect_banner.winfo_manager():
             self.disconnect_banner.pack_forget()
 
     def _docked(self):
@@ -610,14 +627,19 @@ class App(tk.Tk):
                 page.mark_server_stale()
             elif hasattr(page, "server_changed"):
                 page.server_changed()
+        for win in list(getattr(self, "_detached_windows", None) or []):
+            dpage = getattr(win, "_page", None)
+            if dpage is not None and hasattr(dpage, "set_server"):
+                dpage.set_server(sname)
+            if dpage is not None and hasattr(dpage, "server_changed"):
+                dpage.server_changed()
         cached = self._server_models.get(sname)
         if self.server.up:
             if cached is not None:
                 self._model_state(cached, server_name=sname)
             else:
                 self._model_state({"loaded": False, "source": ""}, server_name=sname)
-            self.server.call("task.state", None,
-                             lambda st, n=sname: self._model_state(st, server_name=n))
+            self.ctrl.refresh_model_state(sname)
             page = self.pages.get(self.current)
             page and page.activated()
         else:
@@ -652,7 +674,7 @@ class App(tk.Tk):
         )
         self._update_window_title()
 
-    def _menu_button(self, title):
+    def _menu_button(self, title, *, before=None, return_button=False):
         """One top-level menu as a Menubutton + popup.
 
         Tk's own menu bar (`root.configure(menu=...)`) crashes Tk on this X server with
@@ -663,7 +685,10 @@ class App(tk.Tk):
         button = ttk.Menubutton(self.menubar, text=label, style="Menu.TMenubutton")
         menu = tk.Menu(button, tearoff=0, **theme.menu_colors(self.palette()))
         button["menu"] = menu
-        button.pack(side="left", padx=(0, 2))
+        pack_kw = {"side": "left", "padx": (0, 2)}
+        if before is not None:
+            pack_kw["before"] = before
+        button.pack(**pack_kw)
         self._menus.append(menu)
         letter = label[under] if under is not None else None
         if letter:
@@ -674,7 +699,33 @@ class App(tk.Tk):
                 self.bind_all(f"<Alt-KeyPress-{letter.lower()}>", open_menu)
             except tk.TclError:
                 pass
-        return menu
+        return (menu, button) if return_button else menu
+
+    def _populate_menu_entry(self, entry, menu, *, bind_shortcuts: bool, is_extra: bool):
+        is_dynamic_view = entry.get("dynamic") == "view"
+        if is_dynamic_view:
+            menu.configure(postcommand=lambda m=menu: self._rebuild_view_menu(m))
+        for item in entry.get("items", []):
+            if item == "-" or item.get("sep"):
+                if not is_dynamic_view:
+                    menu.add_separator()
+                continue
+            label, under = _mnemonic(item["label"])
+            steps = item.get("do", [])
+            shortcut = item.get("shortcut", "")
+            if not is_dynamic_view:
+                menu.add_command(label=label, underline=under, accelerator=shortcut,
+                                 command=lambda s=steps: self.shell.run(s))
+            if shortcut and bind_shortcuts:
+                seq = _tk_accel(shortcut)
+                try:
+                    self.bind_all(seq, lambda e, s=steps: self.shell.run(s))
+                    if is_extra:
+                        self._page_shortcut_seqs.append(seq)
+                except tk.TclError:
+                    pass
+        if is_dynamic_view:
+            self._rebuild_view_menu(menu)
 
     def _page_menu_scope(self):
         cur = getattr(self, "current", None) or ""
@@ -683,36 +734,138 @@ class App(tk.Tk):
         return cur
 
     def _build_menus(self):
-        for child in self.menubar.winfo_children():
-            child.destroy()
-        self._menus = []
-        base_menus = list(self.cfg.get("menu", []))
         scope = self._page_menu_scope()
+        # Build permanent base menus ONCE so switching pages never destroys/flashes the menubar.
+        if not getattr(self, "_base_menus_built", False):
+            for child in self.menubar.winfo_children():
+                child.destroy()
+            self._menus = []
+            self._base_menus = []
+            self._extra_menu_buttons = []
+            self._extra_menus = []
+            self._page_shortcut_seqs = []
+            base_menus = list(self.cfg.get("menu", []))
+            for idx, entry in enumerate(base_menus):
+                menu, btn = self._menu_button(entry["title"], return_button=True)
+                self._base_menus.append(menu)
+                if idx == len(base_menus) - 1:
+                    self._help_menu_button = btn
+                self._populate_menu_entry(entry, menu, bind_shortcuts=True, is_extra=False)
+            self._base_menus_built = True
+            self._global_shortcuts_bound = True
+            self._built_menu_scope = None
+
+        if scope == self._built_menu_scope:
+            return
+        self._built_menu_scope = scope
+
+        for seq in getattr(self, "_page_shortcut_seqs", ()):
+            try:
+                self.unbind_all(seq)
+            except tk.TclError:
+                pass
+        self._page_shortcut_seqs = []
+        for btn in getattr(self, "_extra_menu_buttons", ()):
+            try:
+                btn.destroy()
+            except tk.TclError:
+                pass
+        self._extra_menu_buttons = []
+        self._extra_menus = []
+
         extra_menus = list((self.cfg.get("page_menus") or {}).get(scope, []))
-        # Insert contextual page menus right before Help (last menu)
-        if extra_menus and base_menus:
-            combined = base_menus[:-1] + extra_menus + [base_menus[-1]]
-        else:
-            combined = base_menus + extra_menus
-        bind_global = not getattr(self, "_global_shortcuts_bound", False)
-        for entry in combined:
-            menu = self._menu_button(entry["title"])
-            for item in entry.get("items", []):
-                if item == "-" or item.get("sep"):
-                    menu.add_separator()
-                    continue
-                label, under = _mnemonic(item["label"])
-                steps = item.get("do", [])
-                shortcut = item.get("shortcut", "")
-                menu.add_command(label=label, underline=under, accelerator=shortcut,
-                                 command=lambda s=steps: self.shell.run(s))
-                if shortcut and (bind_global or entry in extra_menus):
-                    try:
-                        self.bind_all(_tk_accel(shortcut),
-                                      lambda e, s=steps: self.shell.run(s))
-                    except tk.TclError:
-                        pass
-        self._global_shortcuts_bound = True
+        for entry in extra_menus:
+            menu, btn = self._menu_button(
+                entry["title"], before=self._help_menu_button, return_button=True,
+            )
+            self._extra_menu_buttons.append(btn)
+            self._extra_menus.append(menu)
+            self._populate_menu_entry(entry, menu, bind_shortcuts=True, is_extra=True)
+        self._menus = list(self._base_menus) + list(self._extra_menus)
+
+    def _rebuild_view_menu(self, menu):
+        if not hasattr(self, "panel_manager"):
+            return
+        try:
+            if not menu.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        menu.configure(**theme.menu_colors(self.palette()))
+        menu.delete(0, "end")
+        spec_items = self.panel_manager.build_view_menu_spec(
+            self.current,
+            sidebar_open=getattr(self, "_sidebar_open", True),
+            model_bar_open=getattr(self, "_model_bar_visible", False),
+            dock_open=getattr(self, "dock_open", False),
+        )
+        self._render_view_menu_items(menu, spec_items)
+
+    def _render_view_menu_items(self, menu, items):
+        colors = theme.menu_colors(self.palette())
+        for entry in items or ():
+            kind = entry.get("kind")
+            if kind == "sep":
+                menu.add_separator()
+            elif kind == "header":
+                menu.add_command(label=entry["label"], state="disabled")
+            elif kind == "check":
+                mark = "☑  " if entry.get("checked") else "☐  "
+                menu.add_command(
+                    label=f"{mark}{entry['label']}",
+                    accelerator=entry.get("shortcut", ""),
+                    command=lambda act=entry.get("action"): self._run_view_action(act),
+                )
+            elif kind == "command":
+                menu.add_command(
+                    label=entry["label"],
+                    accelerator=entry.get("shortcut", ""),
+                    command=lambda act=entry.get("action"): self._run_view_action(act),
+                )
+            elif kind == "cascade":
+                sub = tk.Menu(menu, tearoff=0, **colors)
+                self._render_view_menu_items(sub, entry.get("items") or ())
+                menu.add_cascade(label=entry["label"], menu=sub)
+
+    def _run_view_action(self, action):
+        if not action:
+            return
+        op = action[0]
+        if op == "toggle_sidebar":
+            self.toggle_sidebar()
+        elif op == "toggle_model_bar":
+            self.do_toggle_model_bar()
+        elif op == "toggle_dock":
+            self.toggle_dock()
+        elif op == "toggle_panel":
+            self.panel_manager.toggle_visible(action[1], action[2])
+        elif op == "detach_panel":
+            self.panel_manager.open_detached(action[1], action[2], hide_docked=True)
+        elif op == "duplicate_panel":
+            self.panel_manager.duplicate_panel(action[1], action[2])
+        elif op == "open_detached":
+            self.panel_manager.open_detached(action[1], action[2], hide_docked=False)
+        elif op == "focus_detached":
+            self.panel_manager.focus_detached(action[1], action[2])
+        elif op == "focus_duplicate":
+            self.panel_manager.focus_duplicate(action[1])
+        elif op == "close_duplicate":
+            self.panel_manager.close_duplicate(action[1])
+        elif op == "redock_panel":
+            self.panel_manager.redock(action[1], action[2])
+        elif op == "redock_all":
+            self.panel_manager.redock_all()
+        elif op == "reset_page_layout":
+            self.panel_manager.reset_page_layout(action[1])
+        elif op == "refresh_page":
+            self.do_refresh_page()
+        elif op == "console":
+            self.do_console()
+        elif op == "server_failures":
+            self.select_page("commands")
+            self.do_show_failures()
+        elif op == "toggle_theme":
+            self.do_toggle_theme()
 
     # ── navigation / dispatch ──────────────────────────────────────────────────
     def _hide_all_views(self):
@@ -743,7 +896,7 @@ class App(tk.Tk):
         self.section_hub.set_spec(spec)
         self.section_hub.place(relx=0, rely=0, relwidth=1, relheight=1)
         sec_iid = f"section:{section_key}"
-        if self.nav.exists(sec_iid):
+        if self.nav.exists(sec_iid) and self.nav.selection() != (sec_iid,):
             self.nav.selection_set(sec_iid)
             self.nav.see(sec_iid)
         self.current = sec_iid
@@ -759,14 +912,23 @@ class App(tk.Tk):
             self.nav.selection_set(page_id)
             self.nav.see(page_id)
 
-    def _on_nav_double(self, event):
+    def _on_nav_click(self, event):
+        if self.nav.identify_element(event.x, event.y) == "Treeitem.indicator":
+            return
         row_id = self.nav.identify_row(event.y)
         if row_id and row_id.startswith("section:"):
             self.show_section(row_id.split(":", 1)[1])
 
     def _on_nav(self, _e):
         sel = self.nav.selection()
-        if not sel or sel[0] not in self.pages:
+        if not sel:
+            return
+        target = sel[0]
+        if target.startswith("section:"):
+            if self.current != target:
+                self.show_section(target.split(":", 1)[1])
+            return
+        if target not in self.pages:
             return
         self._hide_all_views()
         page = self.pages[sel[0]]
@@ -818,6 +980,9 @@ class App(tk.Tk):
         srv = self.servers.get(target_name)
         if srv is None:
             return
+        if target_name == LOCAL_INSTANCE_KEY and not srv.up and self._local_instance_port is None:
+            self.do_start_local_server(ask_if_missing=True)
+            return
         self._conn_details[target_name] = {"stage": "connecting…", "error": "", "attempts": 0, "state": "connecting"}
         if target_name == self.server_var.get():
             self._show_disconnect_banner(True, f"{target_name}: connecting… (click Abort to cancel)")
@@ -831,10 +996,7 @@ class App(tk.Tk):
         if srv is None:
             return
         was_dialing = (not srv.up) and (not srv.paused.is_set())
-        try:
-            remote_abort(target_name)
-        except Exception:
-            pass
+        self.ctrl.abort_connection(target_name)
         srv.disconnect()
         self._conn_details[target_name] = {"stage": "", "error": "", "attempts": 0, "state": "disconnected"}
         if target_name == self.server_var.get():
@@ -864,36 +1026,9 @@ class App(tk.Tk):
         self.do_load_model()
 
     def do_load_model(self, path=None, task=None):
-        if not self.server.up:
-            return self.toast(f"{self.server_name} is not connected — press Connect first", error=True)
         model_path = (path if path is not None else self.model_var.get()).strip()
-        if not model_path:
-            return self.toast("enter a checkpoint path or hf:// model id", error=True)
-        self.model_var.set(model_path)
         active_task = task or (self.current.split(":", 1)[1] if (self.current or "").startswith("task:") else "generation")
-        if self._model_loaded:
-            self.status(f"unloading {self._model_source} and loading {model_path}…")
-        else:
-            self.status(f"loading {model_path}…")
-        self.log("MODEL", f"{'replacing ' + self._model_source + ' -> ' if self._model_loaded else 'loading '}{model_path}")
-        self.begin_request(self.server_name, "task.load")
-
-        def done(res):
-            err = res[1] if isinstance(res, tuple) else None
-            tb = res[2] if isinstance(res, tuple) and len(res) > 2 else None
-            self.end_request(self.server_name, "task.load", error=err)
-            if err:
-                self.toast(f"load failed: {err}", error=True)
-                self.renderer.show_error(self, "Cannot load model", str(err), detail=tb)
-                return
-            self.toast(f"loaded {model_path}")
-            sname = self.server_name
-            self.server.call("task.state", None, lambda st, n=sname: self._model_state(st, server_name=n))
-            page = self.pages.get(self.current)
-            if page is not None and hasattr(page, "refresh"):
-                page.refresh()
-
-        self.server.call("task.load", {"model": model_path, "task": active_task}, done)
+        self.ctrl.load_model(model_path, active_task)
 
     def do_preferences(self):
         PrefsDialog(self)
@@ -908,17 +1043,17 @@ class App(tk.Tk):
         self.do_start_local_server(ask_if_missing=True, on_ready=lambda: self.select_page("wizards"))
 
     def do_welcome_connect_server(self):
-        ServerPickerDialog(self, parent=self, on_pick=lambda _name: self.select_page("wizards"))
+        open_server_picker(self, parent=self, on_pick=lambda _name: self.select_page("wizards"))
 
     def do_welcome_configure_server(self):
-        dlg = ServerSetupDialog(self, app=self)
-        self.wait_window(dlg)
-        self._refresh_welcome()
-        if dlg.result and dlg.connect_after:
-            self.select_page("wizards")
+        def _saved(_spec, connect):
+            self._refresh_welcome()
+            if connect:
+                self.select_page("wizards")
+        open_server_setup(self, on_save=_saved)
 
     def do_configure_server(self):
-        ServerSetupDialog(self, app=self)
+        open_server_setup(self)
 
     def do_open_docs(self):
         open_documentation(self)
@@ -937,16 +1072,23 @@ class App(tk.Tk):
         self.server_specs = specs
         if old_name and old_name != name and old_name in self.servers:
             old_srv = self.servers.pop(old_name)
-            remote_abort(old_name)
+            self.ctrl.abort_connection(old_name)
             old_srv.shutdown()
         if name in self.servers:
             old_srv = self.servers[name]
-            remote_abort(name)
+            self.ctrl.abort_connection(name)
             old_srv.shutdown()
         srv = self._make_server(spec, index=len(self.servers))
         self.servers[name] = srv
-        self.server_names = [LOCAL_INSTANCE_KEY] + [n for n in self.servers if n != LOCAL_INSTANCE_KEY] \
-            if LOCAL_INSTANCE_KEY in self.servers else list(self.servers)
+        if LOCAL_INSTANCE_KEY in self.servers:
+            self.servers = {
+                LOCAL_INSTANCE_KEY: self.servers[LOCAL_INSTANCE_KEY],
+                **{k: v for k, v in self.servers.items() if k != LOCAL_INSTANCE_KEY},
+            }
+            self.server_specs = [s for s in self.server_specs if s.get("name") == LOCAL_INSTANCE_KEY] + [
+                s for s in self.server_specs if s.get("name") != LOCAL_INSTANCE_KEY
+            ]
+        self.server_names = list(self.servers)
         self._rebuild_server_menu()
         self._save_settings()
         self._refresh_welcome()
@@ -962,9 +1104,12 @@ class App(tk.Tk):
             self.toast(f"saved server '{name}'")
 
     def delete_server_spec(self, name: str):
+        if name == LOCAL_INSTANCE_KEY:
+            self.toast("Local instance is built-in (use Disconnect / Stop instead)")
+            return
         self.server_specs = [s for s in self.server_specs if s["name"] != name]
         srv = self.servers.pop(name, None)
-        remote_abort(name)
+        self.ctrl.abort_connection(name)
         if srv is not None:
             srv.shutdown()
         self.server_names = [LOCAL_INSTANCE_KEY] + [n for n in self.servers if n != LOCAL_INSTANCE_KEY] \
@@ -1012,13 +1157,7 @@ class App(tk.Tk):
         self.do_theme()
 
     def do_unload_model(self):
-        if not self.server.up:
-            return
-        self.status("unloading model and freeing GPU memory…")
-        def done(res):
-            self._model_state({"loaded": False, "source": ""})
-            self.toast(str((res or {}).get("msg", res) if isinstance(res, dict) else res))
-        self.server.call("task.unload", None, done)
+        self.ctrl.unload_model()
 
     def _ask_existing_local_server(self, st: dict) -> str:
         """Modal guard when a local Matformer server is already running or blocked.
@@ -1075,25 +1214,47 @@ class App(tk.Tk):
         self.wait_window(dlg)
         return choice["value"]
 
-    def _attach_local_instance(self, host: str, port: int, assets: str = ""):
+    def _attach_local_instance(self, host: str, port: int, assets: str = "", *, select: bool = True):
         self._local_instance_port = int(port)
-        spec = {
-            "name": LOCAL_INSTANCE_KEY,
-            "url": f"{host}:{int(port)}",
-            "role": "standard",
-            "local_instance": True,
-        }
-        if assets:
-            spec["assets"] = str(Path(assets).expanduser())
-        self.save_server_spec(spec, old_name=LOCAL_INSTANCE_KEY, connect=True)
+        spec = self.ctrl.build_local_instance_spec(host, port, assets=assets)
+        if select:
+            self.save_server_spec(spec, old_name=LOCAL_INSTANCE_KEY, connect=True)
+            return
+        # Background attach (e.g. startup auto-discovery): keep current active server selected
+        prev = self.server_var.get()
+        self.save_server_spec(spec, old_name=LOCAL_INSTANCE_KEY, connect=False)
+        self.do_connect(LOCAL_INSTANCE_KEY)
+        if prev in self.servers and prev != LOCAL_INSTANCE_KEY:
+            self.server_var.set(prev)
+            self._sync_pill_label()
+
+    def _probe_existing_local_on_startup(self):
+        """If a local Matformer server is already live on this machine, connect Local Instance automatically."""
+        if not self.winfo_exists():
+            return
+        exclude = self._active_local_ports()
+
+        def _got(st: dict):
+            if not self.winfo_exists():
+                return
+            if st.get("state") == "running" and int(st.get("port") or 0) not in exclude:
+                self._attach_local_instance(
+                    st.get("host") or "127.0.0.1",
+                    int(st["port"]),
+                    assets=self.settings.get("local_assets") or "",
+                    select=(self.server_var.get() == LOCAL_INSTANCE_KEY),
+                )
+
+        self.ctrl.probe_local_async(_got, lambda _e: None)
 
     def _active_local_ports(self) -> set[int]:
         ports: set[int] = set()
         for name, srv in self.servers.items():
             if name == LOCAL_INSTANCE_KEY:
                 continue
-            if srv.up and srv.host in ("127.0.0.1", "localhost", "::1") and srv.port:
-                ports.add(int(srv.port))
+            if srv.host in ("127.0.0.1", "localhost", "::1") and srv.port:
+                if srv.up or not srv.paused.is_set():
+                    ports.add(int(srv.port))
         return ports
 
     def do_start_local_server(self, ask_if_missing: bool = False, on_ready=None):
@@ -1127,11 +1288,12 @@ class App(tk.Tk):
             py = self.settings.get("local_python") or os.environ.get("MATFORMER_LOCAL_PYTHON") or ""
             assets = self.settings.get("local_assets") or ""
             if ask_if_missing and (not py or not assets):
-                dlg = LocalSetupDialog(self, py, assets)
+                dlg = open_local_setup(self, py, assets)
                 self.wait_window(dlg)
-                if not dlg.result:
+                result = dlg._result_box.get("data")
+                if not result:
                     return False, py, assets
-                self.settings.update(dlg.result)
+                self.settings.update(result)
                 self._save_settings()
                 py = self.settings.get("local_python") or ""
                 assets = self.settings.get("local_assets") or ""
@@ -1141,33 +1303,13 @@ class App(tk.Tk):
             verb = "Relaunching" if action == "respawn" else "Launching"
             self.status(f"{verb.lower()} local server…")
             self.toast(f"{verb} local server…")
-
-            def _worker():
-                try:
-                    if action == "respawn":
-                        res = respawn_server("local", force=True, python=py, assets=assets)
-                    else:
-                        res = spawn_server(
-                            "local", python=py, assets=assets,
-                            force_respawn=False, exclude_ports=exclude_ports,
-                        )
-                    if res.get("blocked"):
-                        self.after(0, lambda: _finish(False, f"blocked local server detected (pid {res.get('pid')})"))
-                        return
-                    h = res.get("host") or "127.0.0.1"
-                    p = int(res["port"])
-                    label = f"Local server relaunched: {p}" if action == "respawn" else f"Local server: {p}"
-                    self.after(0, lambda: _finish(True, host=h, port=p, msg=label))
-                except Exception as problem:
-                    self.after(0, lambda e=str(problem): _finish(False, f"cannot start local server: {e}"))
-
-            threading.Thread(target=_worker, daemon=True).start()
+            self.ctrl.launch_local_async(action, py, assets, exclude_ports, _finish)
 
         def _after_probe(st: dict):
             if not self.winfo_exists():
                 self._local_spawning = False
                 return
-            if st["state"] in ("running", "blocked"):
+            if st["state"] in ("running", "blocked") and int(st.get("port") or 0) not in exclude_ports:
                 action = self._ask_existing_local_server(st)
                 if action == "cancel":
                     return _finish(False)
@@ -1188,14 +1330,7 @@ class App(tk.Tk):
                 return _finish(False)
             _launch_bg("spawn", py, assets)
 
-        def _probe_worker():
-            try:
-                st = server_status("local", timeout=1.0)
-                self.after(0, lambda s=st: _after_probe(s))
-            except Exception as exc:
-                self.after(0, lambda e=str(exc): _finish(False, f"local server check failed: {e}"))
-
-        threading.Thread(target=_probe_worker, daemon=True).start()
+        self.ctrl.probe_local_async(_after_probe, lambda e: _finish(False, f"local server check failed: {e}"))
         return True
 
     def do_start_server(self):
@@ -1215,39 +1350,14 @@ class App(tk.Tk):
             return
         spec = next((s for s in self.server_specs if s["name"] == target_name), None)
         if not force and srv.up:
-            def _done(res):
-                if isinstance(res, tuple):
-                    self.toast(f"stop failed: {res[1]}", error=True)
-                else:
-                    self.toast(f"server '{target_name}' stopping…")
-                    self.do_disconnect(target_name)
-            srv.call("sys.stop", None, _done)
+            self.ctrl.stop_server_rpc(srv, target_name, lambda: self.do_disconnect(target_name))
             return
 
         label = "force-killing (SIGKILL)" if force else "stopping"
         self.toast(f"{label} '{target_name}'…")
         if force:
             self.do_disconnect(target_name)
-
-        def _kill_bg():
-            try:
-                target = spec if (spec and spec.get("ssh")) else (
-                    "local" if target_name in (LOCAL_INSTANCE_KEY, "local") else (spec or target_name)
-                )
-                res = kill_server(target, force=force)
-                if res.get("warning"):
-                    self.note(target_name, res["warning"], error=True)
-                elif res.get("already_stopped"):
-                    self.note(target_name, f"server '{target_name}' is not running", error=True)
-                else:
-                    pids = res.get("killed_pids") or []
-                    pid_txt = f" (pids={pids})" if pids else ""
-                    self.note(target_name, f"terminated '{target_name}' via {res.get('method')}{pid_txt}")
-                    self.after(0, lambda m=f"terminated '{target_name}' ({res.get('method')})": self.toast(m))
-            except Exception as exc:
-                self.note(target_name, f"kill failed: {exc}", error=True)
-
-        threading.Thread(target=_kill_bg, daemon=True).start()
+        self.ctrl.kill_server_async(target_name, spec, force=force)
 
     def do_force_kill_server(self, name: str = None):
         self.do_stop_server(name=name, force=True)
@@ -1257,16 +1367,11 @@ class App(tk.Tk):
         spec = next((s for s in self.server_specs if s["name"] == srv.name), {})
         if srv.up:
             sname = srv.name
-            def _done(res):
-                if isinstance(res, tuple):
-                    self.toast(f"restart failed: {res[1]}", error=True)
-                else:
-                    self.toast(f"server '{sname}' restarting…")
-                    remote_abort(sname)
-                    srv.disconnect()
-                    self._paint_pills()
-                    self.after(1500, lambda n=sname: self.do_connect(n, force_start=True))
-            srv.call("sys.restart", None, _done)
+            def _on_restarting():
+                srv.disconnect()
+                self._paint_pills()
+                self.after(1500, lambda n=sname: self.do_connect(n, force_start=True))
+            self.ctrl.restart_server_rpc(srv, sname, _on_restarting)
             return
         if spec.get("ssh"):
             self.do_connect(srv.name, force_start=True)
@@ -1323,30 +1428,7 @@ class App(tk.Tk):
         return self.do_detach_window("runs", title=f"Runs & Plots — {self.server_name}")
 
     def do_sync_catalog(self):
-        """Merge every connected server's runs into the local sqlite catalog, and push the merged
-        view back: offline laptops keep seeing all runs, servers keep knowing about each other."""
-        from matformer.logging.run_db import Catalog
-        state = {"waiting": 0, "done": 0}
-
-        def finish():
-            state["done"] += 1
-            if state["done"] < state["waiting"]:
-                return
-            rows = Catalog().as_rows()
-            for srv in self.servers.values():
-                if srv.up:
-                    srv.call("catalog.upsert", {"rows": rows})
-            self.toast(f"run catalog synced ({len(rows)} runs)")
-            self.pages["runs"].catalog_reload()
-
-        for name, srv in self.servers.items():
-            if srv.up:
-                state["waiting"] += 1
-                srv.call("runs.list", None,
-                         lambda rows, n=name: rows and not isinstance(rows, tuple)
-                         and (Catalog().replace_server(n, rows), finish()))
-        if not state["waiting"]:
-            self.toast("no server connected", error=True)
+        self.ctrl.sync_catalog()
 
     def do_command_palette(self):
         CommandPalette(self)
@@ -1354,6 +1436,25 @@ class App(tk.Tk):
     def do_about(self):
         from tkinter import messagebox
         messagebox.showinfo("Matformer Console", "Matformer Console")
+
+    def toggle_sidebar(self, force=None):
+        want = (not self._sidebar_open) if force is None else bool(force)
+        if want == self._sidebar_open:
+            return
+        self._sidebar_open = want
+        try:
+            panes = list(self.main_pane.panes())
+            if want:
+                if str(self.nav_holder) not in panes:
+                    self.main_pane.insert(0, self.nav_holder, weight=0)
+            else:
+                if str(self.nav_holder) in panes:
+                    self.main_pane.forget(self.nav_holder)
+        except tk.TclError:
+            pass
+
+    def do_toggle_sidebar(self):
+        self.toggle_sidebar()
 
     def do_toggle_dock(self):
         self.toggle_dock()
@@ -1370,21 +1471,7 @@ class App(tk.Tk):
 
     # ── cross-page actions ─────────────────────────────────────────────────────
     def open_file(self, path, server=None):
-        low = path.lower()
-        kinds = self.cfg.get("files", {})
-        if low.endswith(tuple(kinds.get("config", (".yaml", ".yml")))):
-            from matformer.interface.gui.core.files import open_config_viewer
-            open_config_viewer(self, path, server=server)
-        elif low.endswith(tuple(kinds.get("stores", (".lmdb", ".duckdb", ".db")))):
-            self.open_store(path, "store_manager", server)
-        elif low.endswith(tuple(kinds.get("weights", ()))) or "://" in path:
-            self.open_model(path, server)
-        elif low.endswith(tuple(kinds.get("generative", (".pl",)))):
-            self.open_generative(path, server)
-        elif low.endswith(tuple(kinds.get("data", ()))):
-            self.open_lazy_dataset(path, server)
-        else:
-            self.open_properties(path, server)
+        self.ctrl.open_file(path, server=server)
 
     def open_properties(self, path, server=None):
         from matformer.interface.gui.core.files import open_properties_dialog
@@ -1527,29 +1614,7 @@ class App(tk.Tk):
         self.reveal_log()
 
     def _friendly_activity(self, method: str) -> str:
-        return {
-            "task.load": "Loading model…",
-            "task.feed": "Running model…",
-            "task.run": "Running task…",
-            "task.annotate": "Annotating…",
-            "train.start": "Submitting training…",
-            "train.probe": "Probing memory…",
-            "wizard.submit": "Submitting wizard…",
-            "wizard.schema": "Reading wizard…",
-            "mdat.call": "Querying MDAT…",
-            "mdat.start": "Starting MDAT job…",
-            "config.read": "Reading config…",
-            "config.save": "Saving config…",
-            "vectors.contrastive": "Extracting steering vector…",
-            "vectors.embed": "Embedding texts…",
-            "plugin.load": "Loading plugin…",
-            "plugin.attach": "Mounting plugin…",
-            "plugin.enable": "Enabling plugin…",
-            "plugin.disable": "Disabling plugin…",
-            "plugin.detach": "Removing plugin…",
-            "plugin.import_source": "Importing plugins…",
-            "plugin.properties": "Inspecting plugin…",
-        }.get(method, f"{method}…")
+        return _friendly_activity(method)
 
     @staticmethod
     def _fmt_rate(bps: float) -> str:
@@ -1707,10 +1772,7 @@ class App(tk.Tk):
                     if data:
                         if sname == self.server_var.get():
                             self._show_disconnect_banner(False)
-                        self.servers[sname].call("jobs.watch")
-                        self.servers[sname].call(
-                            "task.state", None,
-                            lambda st, n=sname: self._model_state(st, server_name=n))
+                        self.ctrl.on_server_connected(sname)
                         if sname == self.server_var.get():
                             cur = self.pages.get(self.current)
                             if cur is not None:
@@ -1779,6 +1841,8 @@ class App(tk.Tk):
         self.jobs_badge.configure(text=text)
 
     def on_event(self, server, name, data):
+        panel_pages = self.panel_manager.detached_pages() if hasattr(self, "panel_manager") else []
+        all_pages = list(self.pages.values()) + [p for _w, p in getattr(self, "_detached_windows", [])] + panel_pages
         if name == "job":
             self.jobs.upsert("id", {"server": server, **data})
             self.log("JOB", f"{server}: {data.get('id')} {data.get('status')}"
@@ -1797,12 +1861,12 @@ class App(tk.Tk):
             self.log("SERVER", f"{server}: model {data.get('source') or 'unloaded'}"
                                f" task {data.get('task')}")
             self._model_state(data, server_name=server)
-            for page in list(self.pages.values()) + [p for _w, p in getattr(self, "_detached_windows", [])]:
+            for page in all_pages:
                 if hasattr(page, "task_state"):
                     page.task_state(data)
         elif name == "error":
             self.toast(f"{server}: {data}", error=True)
-        for page in list(self.pages.values()) + [p for _w, p in getattr(self, "_detached_windows", [])]:
+        for page in all_pages:
             if hasattr(page, "on_event"):
                 try:
                     page.on_event(server, name, data)
@@ -1820,7 +1884,7 @@ class App(tk.Tk):
         m = tk.Menu(self, tearoff=0, **theme.menu_colors(self.palette()))
         m.add_command(label="Open in Jobs", command=lambda: self._open_job(row))
         m.add_command(label="Abort job",
-                      command=lambda: self.servers[row["server"]].call("train.abort", {"id": row["id"]}))
+                      command=lambda: self.ctrl.abort_job(row["server"], row["id"]))
         m.add_command(label="Copy id", command=lambda: self.copy(row["id"]))
         popup(m, e.x_root, e.y_root)
 
@@ -1872,15 +1936,17 @@ class CommandPalette(tk.Toplevel):
     def _show(self):
         t = self.filter.get().lower()
         self.list.delete(0, "end")
+        self._shown = []
         for c in self.all:
             if t in c["name"] or t in c["doc"].lower():
+                self._shown.append(c)
                 self.list.insert("end", f"{c['name']:<26} {c['doc']}")
 
     def _run(self):
         i = self.list.curselection()
-        if not i:
+        if not i or i[0] >= len(getattr(self, "_shown", ())):
             return
-        method = self.all[i[0]]["name"]
+        method = self._shown[i[0]]["name"]
         try:
             params = json.loads(self.args.get() or "{}")
         except json.JSONDecodeError as problem:
@@ -1938,20 +2004,14 @@ class PrefsDialog(tk.Toplevel):
         return row["name"] if row else None
 
     def _add(self):
-        dlg = ServerSetupDialog(self, app=self.app)
-        self.wait_window(dlg)
-        if dlg.result:
-            self._refresh_rows()
+        open_server_setup(self.app, on_save=lambda _s, _c: self._refresh_rows())
 
     def _edit(self, *_):
         name = self._selected()
         if not name:
             return
         current = next(s for s in self._list() if s["name"] == name)
-        dlg = ServerSetupDialog(self, app=self.app, current=current)
-        self.wait_window(dlg)
-        if dlg.result:
-            self._refresh_rows()
+        open_server_setup(self.app, current=current, on_save=lambda _s, _c: self._refresh_rows())
 
     def _delete(self):
         name = self._selected()
@@ -2017,59 +2077,6 @@ class PrefsDialog(tk.Toplevel):
                    ).pack(anchor="w", padx=14, pady=4)
 
 
-class ServerDialog(tk.Toplevel):
-    """Add/edit one server: plain url or full ssh block (host, port, remote_port, python,
-    matformer root, start + tunnel flags)."""
-
-    def __init__(self, parent, current=None):
-        super().__init__(parent)
-        self.title("Server")
-        self.geometry("440x360")
-        self.transient(parent)
-        self.result = None
-        cur = current or {"name": "", "url": "127.0.0.1:8765"}
-        ssh = cur.get("ssh") or {}
-        form = ttk.Frame(self)
-        form.pack(fill="both", expand=True, padx=12, pady=12)
-        form.columnconfigure(1, weight=1)
-        fields = [("name", cur["name"]), ("url", cur.get("url", "")), ("key", cur.get("key", "")),
-                  ("ssh.host", ssh.get("host", "")), ("ssh.port", str(ssh.get("port", 22))),
-                  ("ssh.remote_port", str(ssh.get("remote_port", 8765))),
-                  ("ssh.key", ssh.get("key", "")),
-                  ("ssh.python", ssh.get("python", "python3")), ("ssh.root", ssh.get("root", "")),
-                  ("ssh.assets", ssh.get("assets", ""))]
-        self.entries = {}
-        for i, (key, value) in enumerate(fields):
-            ttk.Label(form, text=key.replace("ssh.", "ssh · ") + ":").grid(row=i, column=0, sticky="w", pady=3)
-            e = ttk.Entry(form)
-            e.insert(0, value)
-            e.grid(row=i, column=1, sticky="ew", pady=3)
-            self.entries[key] = e
-        self.start_var = tk.BooleanVar(value=ssh.get("start", True))
-        ttk.Checkbutton(form, text="start the server remotely if nothing answers",
-                        variable=self.start_var).grid(row=len(fields), column=1, sticky="w")
-        btns = ttk.Frame(self)
-        btns.pack(fill="x", padx=12, pady=8)
-        ttk.Button(btns, text="Save", style="Accent.TButton", command=self._save).pack(side="right", padx=4)
-        ttk.Button(btns, text="Cancel", command=self.destroy).pack(side="right")
-        fit_dialog(self, 460, 0)
-
-    def _save(self):
-        g = lambda k: self.entries[k].get().strip()
-        spec = {"name": g("name"), "url": g("url")}
-        if g("key"):
-            spec["key"] = g("key")
-        if g("ssh.host"):
-            spec["ssh"] = {"host": g("ssh.host"), "port": int(g("ssh.port") or 22),
-                           "remote_port": int(g("ssh.remote_port") or 8765),
-                           "key": g("ssh.key"), "python": g("ssh.python") or "python3",
-                           "root": g("ssh.root") or ".", "assets": g("ssh.assets"),
-                           "start": bool(self.start_var.get())}
-        if spec["name"]:
-            self.result = spec
-        self.destroy()
-
-
 # The menu bar and toolbar name verbs, not methods. These are the app-level ones; a page or a
 # second frontend registers its own under the same names.
 SHELL_VERBS = ("quit", "welcome", "welcome_launch_local", "welcome_connect_server",
@@ -2079,7 +2086,8 @@ SHELL_VERBS = ("quit", "welcome", "welcome_launch_local", "welcome_connect_serve
                "show_failures", "toggle_theme", "unload_model", "start_local_server",
                "start_server", "stop_server", "force_kill_server", "restart_server",
                "detach_window", "detach_activations", "detach_vectors", "detach_inspector",
-               "detach_runs", "command_palette", "about", "sync_catalog", "toggle_dock")
+               "detach_runs", "command_palette", "about", "sync_catalog", "toggle_dock",
+               "toggle_sidebar")
 for _name in SHELL_VERBS:
     HANDLERS[_name] = (lambda n: lambda app, page, ctx: getattr(app, "do_" + n)())(_name)
 

@@ -11,8 +11,11 @@ from .store import _apply_reduction_result, _show_vector_actions, _val
 
 
 def _palette_color(idx: int) -> str:
-    colors = ("#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3aed",
-              "#0891b2", "#ea580c", "#4f46e5", "#0d9488", "#be123c")
+    from .spec import ui_tokens
+    colors = (ui_tokens().get("plot") or {}).get("series_colors") or (
+        "#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3aed",
+        "#0891b2", "#ea580c", "#4f46e5", "#0d9488", "#be123c",
+    )
     return colors[idx % len(colors)]
 
 
@@ -274,7 +277,10 @@ def cluster_delete(app, page, ctx):
 
 @handler("cluster_export")
 def cluster_export(app, page, ctx):
-    uid = page.data.get("active_catalog_uuid")
+    step = (ctx or {}).get("step") or {}
+    tbl = step.get("source_table")
+    row = (ctx or {}).get("row") or (page.rows_by_table.get(tbl) if tbl else None) or {}
+    uid = row.get("uuid") or page.data.get("active_catalog_uuid")
     if not uid:
         return app.toast("no active cluster catalog", error=True)
     ans = dict((ctx or {}).get("answers") or {})
@@ -282,6 +288,15 @@ def cluster_export(app, page, ctx):
     fmt = str(ans.get("format") or "json").lower()
     dest = str(ans.get("destination") or "textarea")
     remote_path = str(ans.get("remote_path") or "").strip()
+    params = {
+        "catalog_uuid": uid,
+        "max_examples": None if max_ex <= 0 else max_ex,
+        "fmt": fmt,
+        "path": remote_path if (dest == "remote" and remote_path) else None,
+    }
+    if tbl:
+        params["store_path"] = str(page.val("sm_path", "") or "").strip() or None
+        params["backend"] = str(page.val("sm_backend", "lmdb") or "lmdb")
 
     def _done(res):
         if isinstance(res, tuple):
@@ -297,12 +312,7 @@ def cluster_export(app, page, ctx):
             return
         app.renderer.result_window(app, f"Clusters {uid[:8]} ({fmt})", text)
 
-    app.server.call(
-        "store.cluster_export",
-        {"catalog_uuid": uid, "max_examples": None if max_ex <= 0 else max_ex, "fmt": fmt,
-         "path": remote_path if (dest == "remote" and remote_path) else None},
-        _done,
-    )
+    app.server.call("store.cluster_export", params, _done)
 
 
 @handler("cluster_import")
@@ -424,19 +434,7 @@ def live_clear_all(app, page, ctx):
         plot.clear_overlays("live")
 
 
-# ── Geometry, Linear Probe & High-D Nearest Neighbors ────────────────────────────────────────
-
-@handler("store_geometry")
-def store_geometry(app, page, ctx):
-    rid = page.data.get("reduction_id")
-    if not rid:
-        return app.toast("compute a scatter plot first", error=True)
-    app.server.call(
-        "store.geometry", {"reduction_id": rid},
-        lambda r: _report_failure(app, app.server_name, "store.geometry", r[1], dialog=True)
-        if isinstance(r, tuple) else app.renderer.result_window(app, "Embedding Geometry & Intrinsic Dim", r),
-    )
-
+# ── Linear Probe & High-D Nearest Neighbors ──────────────────────────────────────────────────
 
 @handler("store_linear_probe")
 def store_linear_probe(app, page, ctx):
@@ -592,48 +590,7 @@ def topact_select_row(app, page, ctx):
     page.renderer.console_set(view, "\n".join(lines))
 
 
-@handler("topact_export")
-def topact_export(app, page, ctx):
-    res = page.data.get("topact_result")
-    if not isinstance(res, dict):
-        return app.toast("run Top Activating first", error=True)
-    app.renderer.result_window(app, f"Top Activating ({res.get('target_desc', '')})", res.get("top") or res)
-
-
-# ── Batch Projections Job & Neutral Reference PCA Basis ──────────────────────────────────────
-
-@handler("store_batch_project")
-def store_batch_project(app, page, ctx):
-    ans = dict((ctx or {}).get("answers") or {})
-    split_csv = lambda s: [x.strip() for x in str(s or "").split(",") if x.strip()]
-    addrs = split_csv(ans.get("addresses")) or list(page.data.get("addresses") or [])
-    methods = split_csv(ans.get("methods")) or ["pca"]
-    dims = [int(d) for d in split_csv(ans.get("dims")) if d.isdigit()] or [2]
-    poolings = split_csv(ans.get("poolings")) or ["mean"]
-    out_dir = str(ans.get("output_dir") or "").strip()
-    if not out_dir:
-        return app.toast("output directory is required", error=True)
-    params = {
-        "addresses": addrs,
-        "methods": methods,
-        "dims": dims,
-        "poolings": poolings,
-        "output_dir": out_dir,
-        "export_mode": str(ans.get("export_mode") or "both"),
-        "fmt": str(ans.get("fmt") or "png"),
-        "dpi": int(ans.get("dpi") or 200),
-        "width_cm": float(ans.get("width_cm") or 19.0),
-        "height_cm": float(ans.get("height_cm") or 11.5),
-        "color_by": str(ans.get("color_by") or "").strip() or None,
-        "normalize": bool(ans.get("normalize", False)),
-        "as_job": True,
-    }
-    app.server.call(
-        "store.batch_project", params,
-        lambda r: _report_failure(app, app.server_name, "store.batch_project", r[1], dialog=True)
-        if isinstance(r, tuple) else app.toast(f"batch projection job queued ({r.get('id') or r.get('job') or 'started'})"),
-    )
-
+# ── Neutral Reference PCA Basis ──────────────────────────────────────────────────────────────
 
 @handler("store_fit_reference_basis")
 def store_fit_reference_basis(app, page, ctx):
@@ -680,25 +637,174 @@ def store_open_reference_basis(app, page, ctx):
     app.server.call("store.open_reference_basis", {"basis_id": bid, "show_cloud": show_cloud}, _done)
 
 
-@handler("store_scatter_reset")
-def store_scatter_reset(app, page, ctx):
-    plot = page.refs.get("scatter_plot")
-    if plot is not None and hasattr(plot, "reset_view"):
-        plot.reset_view()
+class ParamChannelController:
+    """Builds the Layer-2 specification driving the generic Layer-3 PagedTableMapEditor."""
+
+    def __init__(self, app, page, param_name: str):
+        self.app, self.page, self.param_name = app, page, param_name
+        self.ndim = 1
+
+    def _after_edit(self, res, dlg, fallback_msg: str):
+        if isinstance(res, tuple):
+            return self.app.toast(str(res[1]), error=True)
+        self.app.toast(str((res or {}).get("msg", fallback_msg)))
+        dlg.edits.clear()
+        self.page.fetch(["params"])
+        if hasattr(self.app, "ctrl"):
+            self.app.ctrl.broadcast_task_state()
+        dlg.reload()
+
+    def _fetch_page(self, offset: int, limit: int, cb):
+        def _got(payload):
+            if isinstance(payload, tuple) or not isinstance(payload, dict):
+                return cb(payload)
+            self.ndim = int(payload.get("ndim") or 1)
+            shape = "x".join(str(x) for x in (payload.get("shape") or []))
+            cols = ["index", "value", "new_value"] if self.ndim <= 1 else [
+                "index", "mean", "norm", "min", "max", "new_value"
+            ]
+            cb({"heading": f"{self.param_name}  ({shape})", "total": int(payload.get("total") or 0),
+                "columns": cols, "rows": payload.get("rows") or []})
+        self.app.server.call("param.values", {"name": self.param_name, "offset": offset, "limit": limit}, _got)
+
+    def _zero_all(self, dlg):
+        if self.page.renderer.confirm(self.app, f"Zero ALL {dlg.total} channels of '{self.param_name}' on the live model?", dlg):
+            self.app.server.call(
+                "param.zero_all", {"name": self.param_name, "freeze_grad": bool(dlg.option_value())},
+                lambda r: self._after_edit(r, dlg, f"zeroed all channels of {self.param_name}"),
+            )
+
+    def _scale_all(self, dlg):
+        raw = self.page.renderer.ask(self.app, "Scale entire parameter", f"Scale ALL channels of '{self.param_name}' by:", dlg)
+        if raw in (None, ""):
+            return
+        try:
+            factor = float(raw)
+        except ValueError:
+            return self.app.toast("enter a valid float", error=True)
+        self.app.server.call(
+            "param.set_all", {"name": self.param_name, "scale": factor, "freeze_grad": bool(dlg.option_value())},
+            lambda r: self._after_edit(r, dlg, f"scaled {self.param_name} by {factor:g}"),
+        )
+
+    def _restore(self, dlg):
+        self.app.server.call(
+            "param.restore", {"name": self.param_name},
+            lambda r: self._after_edit(r, dlg, f"restored {self.param_name}"),
+        )
+
+    def _apply(self, edits: dict, freeze_grad: bool, dlg):
+        self.app.server.call(
+            "param.set_channels",
+            {"name": self.param_name, "edits": {str(k): v for k, v in edits.items()}, "freeze_grad": freeze_grad},
+            lambda r: self._after_edit(r, dlg, "channels updated"),
+        )
+
+    def _format_row(self, row, new_val):
+        idx = int(row["index"])
+        new_str = "" if new_val is None else f"{new_val:.6g}"
+        if self.ndim <= 1:
+            return [idx, row.get("value", ""), new_str]
+        return [idx, row.get("value", ""), row.get("norm", ""), row.get("min", ""), row.get("max", ""), new_str]
+
+    def _format_hover(self, row, edit_val):
+        idx = int(row["index"])
+        status = "" if edit_val is None else ("  [ZEROED]" if abs(float(edit_val)) < 1e-12 else f"  [EDIT={edit_val:.4g}]")
+        if self.ndim > 1:
+            return f"ch #{idx}  |  norm={row.get('norm', '')}  mean={row.get('value', '')}  min={row.get('min', '')}  max={row.get('max', '')}{status}"
+        return f"ch #{idx}  |  value={row.get('value', '')}{status}"
+
+    def _cell_color(self, row, edit_val, max_mag):
+        if edit_val is not None:
+            return "#d9363e" if abs(float(edit_val)) < 1e-12 else "#eab308"
+        raw = row.get("norm") if self.ndim > 1 else row.get("value")
+        try:
+            mag = abs(float(raw))
+        except (TypeError, ValueError):
+            mag = 0.0
+        if mag < 1e-12:
+            return "#d9363e"
+        if row.get("edited"):
+            return "#eab308"
+        f = max(0.0, min(1.0, mag / max(max_mag, 1e-12)))
+        return f"#{int(round(214 + (11 - 214) * f)):02x}{int(round(232 + (59 - 232) * f)):02x}{int(round(255 + (145 - 255) * f)):02x}"
+
+    def _context_menu(self, targets, hit_idx, dlg):
+        n = len(targets)
+        lbl = f"channel #{targets[0]}" if n == 1 else f"{n} selected channels"
+
+        def _set_prompt():
+            raw = self.page.renderer.ask(self.app, "Set channel value", f"New value for {lbl}:", dlg)
+            if raw not in (None, ""):
+                try:
+                    dlg.stage_value(targets, float(raw))
+                except ValueError:
+                    self.app.toast("enter a valid float", error=True)
+
+        def _scale_prompt():
+            raw = self.page.renderer.ask(self.app, "Scale channels", f"Scale factor for {lbl}:", dlg)
+            if raw in (None, ""):
+                return
+            try:
+                f = float(raw)
+            except ValueError:
+                return self.app.toast("enter a valid float", error=True)
+            self.app.server.call(
+                "param.set_channels",
+                {"name": self.param_name, "indices": targets, "scale": f, "freeze_grad": dlg.option_value()},
+                lambda r: self._after_edit(r, dlg, f"scaled {lbl} by {f:g}"),
+            )
+
+        items = [
+            {"label": f"Zero ablate {lbl} (apply now)", "command": lambda: dlg.stage_value(targets, 0.0, apply_now=True)},
+            {"label": f"Set value for {lbl}…", "command": _set_prompt},
+            {"label": f"Scale {lbl}…", "command": _scale_prompt},
+        ]
+        if hit_idx is not None:
+            items.extend([{"sep": True}, {"label": f"Inspect stats & edit #{hit_idx}…", "command": lambda i=hit_idx: dlg.open_item_inspector(i)}])
+        items.extend([
+            {"sep": True},
+            {"label": "Zero entire weight (all channels)", "command": lambda: self._zero_all(dlg)},
+            {"label": "Restore original weight", "command": lambda: self._restore(dlg)},
+        ])
+        return items
+
+    def spec(self) -> dict:
+        return {
+            "title": f"Edit channels - {self.param_name}",
+            "loading_text": f"Loading {self.param_name}…",
+            "item_plural": "channels",
+            "page_size": 512,
+            "fetch_page": self._fetch_page,
+            "format_row": self._format_row,
+            "format_hover": self._format_hover,
+            "cell_color": self._cell_color,
+            "item_stats": lambda row, ev: [
+                ("Mean / Value", row.get("value", "")), ("Norm", row.get("norm", "")),
+                ("Min", row.get("min", "")), ("Max", row.get("max", "")),
+                *([] if ev is None else [("Pending edit", f"{ev:.6g}")]),
+            ],
+            "legend": [
+                ("#d6e8ff", "Low norm"), ("#3b82f6", "Mid norm"), ("#0b3b91", "High norm"),
+                ("#d9363e", "Zero-ablated"), ("#eab308", "Edited (non-zero)"), ("#22c55e", "Selected"),
+            ],
+            "map_hint": "Click, Ctrl+click, Shift+click, or drag a box to select neurons",
+            "toolbar_actions": [
+                {"label": "Zero entire weight", "variant": "danger", "command": self._zero_all},
+                {"label": "Scale weight…", "variant": "ghost", "command": self._scale_all},
+                {"label": "Restore weight", "variant": "ghost", "command": self._restore},
+            ],
+            "bottom_option": {"label": "Freeze gradient after edit", "default": True},
+            "context_menu": self._context_menu,
+            "on_apply": self._apply,
+        }
 
 
-@handler("store_scatter_clear_sel")
-def store_scatter_clear_sel(app, page, ctx):
-    page.data["selected_ids"] = []
-    plot = page.refs.get("scatter_plot")
-    if plot is not None and hasattr(plot, "clear_selection"):
-        plot.clear_selection()
-
-
-@handler("store_open_manager")
-def store_open_manager(app, page, ctx):
-    path = str(_val(page, "store_filename", "") or "").strip()
-    if hasattr(app, "open_store") and path:
-        app.open_store(path, "store_manager")
-    elif hasattr(app, "select_page"):
-        app.select_page("store_manager")
+@handler("param_edit_channels")
+def param_edit_channels(app, page, ctx):
+    name = (ctx.get("row") or {}).get("name")
+    if not name:
+        return app.toast("select a parameter first", error=True)
+    if "N" in name.split("."):
+        return app.toast("uncheck 'Collapse layers' to edit channels of a specific weight", error=True)
+    page.renderer.open_paged_editor(app, ParamChannelController(app, page, name).spec())

@@ -145,16 +145,14 @@ items = [
   { label = "All wizards…", do = [{ nav = "wizards" }] },
 ]
 [[menu]]
-title = "&Window"
+title = "&View"
+dynamic = "view"
 items = [
-  { label = "Detach &Activation Visualization", shortcut = "Ctrl+Shift+a", do = [{ handler = "detach_activations" }] },
-  { label = "Detach &Vectors & Steering", do = [{ handler = "detach_vectors" }] },
-  { label = "Detach Model &Inspector", shortcut = "Ctrl+Shift+i", do = [{ handler = "detach_inspector" }] },
-  { label = "Detach &Runs & Plots", do = [{ handler = "detach_runs" }] },
+  { label = "Left &sidebar", shortcut = "Ctrl+b", do = [{ handler = "toggle_sidebar" }] },
+  { label = "Toggle &model bar", do = [{ handler = "toggle_model_bar" }] },
+  { label = "Toggle &dock", shortcut = "Ctrl+j", do = [{ handler = "toggle_dock" }] },
   { sep = true },
   { label = "&Refresh page", shortcut = "F5", do = [{ handler = "refresh_page" }] },
-  { label = "Toggle &dock", shortcut = "Ctrl+j", do = [{ handler = "toggle_dock" }] },
-  { label = "Toggle &model bar", do = [{ handler = "toggle_model_bar" }] },
   { label = "&Console", shortcut = "Ctrl+Shift+c", do = [{ handler = "console" }] },
   { label = "Server &failures", do = [{ nav = "commands" }, { handler = "show_failures" }] },
   { sep = true },
@@ -304,43 +302,70 @@ fields = [
 require = ["remote_host", "remote_assets"]
 do = [{ handler = "sync_assets_submit" }]
 
-# Tokens read by theme.py. Add a table and Ctrl+T cycles through it.
-[themes.classic]
-bg = "#f4f4f2"
-sidebar = "#ecebe8"
-surface = "#ffffff"
-hover = "#eae9e5"
-zebra = "#fafaf9"
-border = "#d9d7d2"
-border_strong = "#bdbab3"
-text = "#1d1c1a"
-muted = "#6a6760"
-faint = "#9b988f"
-accent = "#2f5fd0"
-accent_hover = "#3a6fe0"
-accent_soft = "#e4ebfb"
-accent_fg = "#ffffff"
-ok = "#1f8a4c"
-warn = "#b7791f"
-err = "#c0392b"
-err_soft = "#fbeceb"
-[themes.dark]
-bg = "#1e1f22"
-sidebar = "#191a1d"
-surface = "#26272b"
-sunken = "#212226"
-hover = "#2f3136"
-zebra = "#232428"
-border = "#3a3c42"
-border_strong = "#4a4d55"
-text = "#e4e4e6"
-muted = "#9b9da5"
-faint = "#6a6c74"
-accent = "#6b9bf5"
-accent_hover = "#84adff"
-accent_soft = "#2b3a57"
-accent_fg = "#0d0e10"
-ok = "#4cc38a"
-warn = "#e0a93b"
-err = "#f0716a"
-err_soft = "#3a2527"
+[dialog.local_setup]
+title = "Local instance setup"
+accept = "Save & Launch"
+min_width = 560
+fields = [
+  { name = "local_python", label = "Python / venv", kind = "local_file", pick_title = "Select Python executable" },
+  { name = "local_assets", label = "Assets directory", kind = "local_dir", pick_title = "Select assets folder" },
+]
+require = ["local_python", "local_assets"]
+
+[dialog.server_setup]
+title = "{title}"
+accept = "Save & Connect"
+accept_action = "save_connect"
+min_width = 660
+min_height = 680
+extra_buttons = [
+  { text = "Save", action = "save", variant = "default" },
+  { text = "Install now…", action = "install", variant = "ghost", left = true, keep_open = true, validate = false },
+]
+fields = [
+  { name = "name", label = "Name", kind = "text", section = "Connection" },
+  { name = "address", label = "Address", kind = "text", doc = "host, user@host, or host:port" },
+  { name = "remote_port", label = "Remote port", kind = "int", default = 8765 },
+
+  { name = "auth_mode", label = "Authentication", kind = "radio", section = "Authentication", default = "ssh_default", options = [
+    { value = "ssh_default", label = "SSH key already in ~/.ssh" },
+    { value = "ssh_key", label = "Provide a private key" },
+    { value = "password", label = "Login with user and password" },
+    { value = "advanced", label = "Advanced login (OAuth / custom SSH command)" },
+    { value = "direct", label = "Direct TCP (no SSH)" },
+  ] },
+  { name = "key_path", label = "Private key", kind = "local_file", pick_title = "Select SSH private key", when = { field = "auth_mode", is = "ssh_key" } },
+  { name = "user", label = "Username", kind = "text", doc = "Password is prompted when connecting via SSH (not saved to disk).", when = { field = "auth_mode", is = "password" } },
+  { name = "ssh_command", label = "SSH / OAuth command", kind = "text", when = { field = "auth_mode", is = "advanced" } },
+  { name = "ssh_port", label = "SSH port", kind = "int", default = 22, when = { field = "auth_mode", in = ["ssh_default", "ssh_key", "password"] } },
+
+  { name = "setup_mode", label = "Remote setup", kind = "radio", section = "Matformer remote setup", default = "manual", options = [
+    { value = "manual", label = "Manually choose matformer_root and default venv" },
+    { value = "auto", label = "Automatically install Matformer and prepare environment" },
+  ], when = { field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] } },
+  { name = "root", label = "Matformer root", kind = "text", default = "~/matformer", when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "manual" }] } },
+  { name = "python", label = "Default venv / Python", kind = "text", default = "python3", when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "manual" }] } },
+  { name = "install_path", label = "Install path", kind = "text", when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "auto" }] } },
+  { name = "install_method", label = "Install method", kind = "radio", default = "rsync", options = [
+    { value = "rsync", label = "Copy local matformer_root via rsync" },
+    { value = "git", label = "Clone from GitHub (git clone)" },
+  ], when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "auto" }] } },
+  { name = "git_url", label = "Git URL", kind = "text", when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "auto" }, { field = "install_method", is = "git" }] } },
+  { name = "venv_mode", label = "Python environment", kind = "radio", default = "create", options = [
+    { value = "create", label = "Create / manage .venv automatically" },
+    { value = "existing", label = "Use existing remote Python / environment" },
+  ], when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "auto" }] } },
+  { name = "auto_python", label = "Remote Python / venv", kind = "text", default = "python3", when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "auto" }, { field = "venv_mode", is = "existing" }] } },
+  { name = "pip_install", label = "Install Matformer into this environment (pip/uv install -e)", kind = "bool", default = true, when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "auto" }, { field = "venv_mode", is = "existing" }] } },
+  { name = "extras", label = "Component groups", kind = "multi", default = ["full"], when = { all = [{ field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] }, { field = "setup_mode", is = "auto" }, { any = [{ field = "venv_mode", is = "create" }, { field = "pip_install", truthy = true }] }] } },
+  { name = "start", label = "Start server remotely if nothing answers", kind = "bool", default = true, when = { field = "auth_mode", in = ["ssh_default", "ssh_key", "password", "advanced"] } },
+
+  { name = "role", label = "Server role", kind = "radio", section = "Server role", default = "standard", options = [
+    { value = "standard", label = "Standard server" },
+    { value = "cluster", label = "Login-node of a cluster (SLURM)" },
+  ] },
+  { name = "assets", label = "matformer_assets folder", kind = "text", section = "Assets & options" },
+  { name = "api_key", label = "API key (optional)", kind = "text" },
+]
+
+# Theme palettes and UI spacing/typography tokens live in toml/ui_tokens.toml.

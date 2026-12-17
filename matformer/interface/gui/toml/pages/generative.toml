@@ -98,9 +98,9 @@ children = [
 type = "tabs"
 layout = { stretch = "both", grow = true }
 children = [
-  { type = "box", tab = "Explore & Sample", children = [
+  { type = "box", tab = "Explore & Sample", detachable = true, closable = true, children = [
     { type = "paned", orient = "horizontal", layout = { stretch = "both", grow = true }, children = [
-      { type = "box", weight = 4, children = [
+      { type = "box", weight = 4, closable = true, panel_title = "Generator Options", children = [
         { type = "head", text = "Generator Options (@var)", layout = { stretch = "x", pad = [0, [4, 2]] } },
         { type = "scrollbox", width = 380, layout = { stretch = "both", grow = true }, children = [
           { type = "fields", id = "gen_var_form", fields_source = "gen_schema", load = "{data.gen_schema.defaults}", label_minsize = 115, layout = { stretch = "x", pad = [6, 4] }, do = [ { python = "matformer.interface.gui.core.mdat:gen_auto_sample" } ] },
@@ -125,7 +125,7 @@ children = [
           ] },
           { type = "table", id = "gen_samples", source = "gen_samples", columns = ["sample", "text", "fields"], height = 16, empty = "Pick a Program, click Open from server…, or switch to Program Editor.", layout = { stretch = "both", grow = true }, on_select = [ { python = "matformer.interface.gui.core.mdat:gen_show_sample" } ], menu = [ { label = "Run in Task", do = [ { python = "matformer.interface.gui.core.mdat:gen_run_in_task" } ] }, { label = "Copy row", do = [ { copy_row = true } ] } ] },
         ] },
-        { type = "box", weight = 2, children = [
+        { type = "box", weight = 2, closable = true, detachable = true, panel_title = "Sample Detail", children = [
           { type = "row", layout = { stretch = "x", pad = [0, [4, 2]] }, children = [
             { type = "head", text = "Sample / Status Detail" },
             { type = "button", text = "Clear", variant = "ghost", right = true, do = [ { clear = "gen_detail" } ] },
@@ -135,7 +135,7 @@ children = [
       ] },
     ] },
   ] },
-  { type = "box", tab = "Program Editor", children = [
+  { type = "box", tab = "Program Editor", detachable = true, closable = true, children = [
     { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
       { type = "head", text = "Program Source" },
       { type = "button", text = "Parse @vars & Sample", variant = "primary", layout = { pad = [[10, 0], 0] }, tip = "Parse % @var / # @var annotations from this buffer and refresh samples", do = [ { python = "matformer.interface.gui.core.mdat:gen_load", mode = "editor" } ] },

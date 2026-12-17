@@ -14,7 +14,7 @@ from matformer.dataclasses.model_dataclasses import TokenizerConfig
 from matformer.dataclasses.tensors_dataclasses import NormalTensor, PaddedTensor, UnpaddedTensor
 from matformer.dataclasses.training_dataclasses import TrainingConfig
 from matformer.interface.gui.core import exports
-from matformer.interface.gui.tk.components import parse_flat
+from matformer.interface.gui.core.analysis import parse_flat
 from matformer.matformer_configs import MatformerConfigs
 from matformer.matformer_module import ParameterEditor
 from matformer.matformer_registry import registry

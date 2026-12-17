@@ -21,7 +21,7 @@ type = "tabs"
 id = "reg_tabs"
 layout = { stretch = "both", grow = true }
 children = [
-  { tab = "Catalog", type = "box", children = [
+  { tab = "Catalog", type = "box", detachable = true, closable = true, children = [
     { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
       { type = "button", text = "Refresh", variant = "primary", do = [{ refresh = ["categories", "detail"] }] },
       { type = "entry", id = "filter", layout = { side = "left", stretch = "x", grow = true, pad = [8, 0] }, filter_on = "cats" },
@@ -37,7 +37,7 @@ children = [
       ] },
     ] },
   ] },
-  { tab = "Overrides (registry.ini)", type = "box", fetch = ["ini_entries"], children = [
+  { tab = "Overrides (registry.ini)", type = "box", detachable = true, closable = true, fetch = ["ini_entries"], children = [
     { type = "row", layout = { stretch = "x", pad = [0, [4, 4]] }, children = [
       { type = "button", text = "+ Add / Edit override…", variant = "primary", do = [{ dialog = "edit_ini" }] },
       { type = "button", text = "Remove selected", variant = "danger", from_table = "ini_table", enable_if = "{row.category}", layout = { pad = [6, 0] }, do = [

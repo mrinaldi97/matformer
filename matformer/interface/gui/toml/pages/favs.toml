@@ -13,7 +13,7 @@ rpc = "fav.list"
 type = "paned"
 layout = { stretch = "both", grow = true }
 children = [
-  { type = "box", weight = 1, children = [
+  { type = "box", weight = 1, closable = true, detachable = true, panel_title = "Favourite Models", children = [
     { type = "head", text = "Favourite models", layout = { stretch = "x" } },
     { type = "table", id = "models", source = "favs", at = "models", transform = "items", column = "item", columns = ["item"], height = 12, empty = "No favourite models yet.", layout = { stretch = "both", grow = true }, on_double = [{ open = "model", path = "{row.item}" }], menu = [
       { label = "Load model", do = [{ open = "model", path = "{row.item}" }] },
@@ -27,7 +27,7 @@ children = [
       { type = "button", text = "Load model", from_table = "models", enable_if = "{row.item}", do = [{ open = "model", path = "{row.item}" }] },
     ] },
   ] },
-  { type = "box", weight = 1, children = [
+  { type = "box", weight = 1, closable = true, detachable = true, panel_title = "Favourite Datasets", children = [
     { type = "head", text = "Favourite datasets", layout = { stretch = "x" } },
     { type = "table", id = "datasets", source = "favs", at = "datasets", transform = "items", column = "item", columns = ["item"], height = 12, empty = "No favourite datasets yet.", layout = { stretch = "both", grow = true }, on_double = [{ open = "dataset", path = "{row.item}", when = { field = "row.item", not_contains = "://" } }], menu = [
       { label = "Open in Data & MDAT", do = [{ open = "dataset", path = "{row.item}", when = { field = "row.item", not_contains = "://" } }] },

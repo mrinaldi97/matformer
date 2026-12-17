@@ -1,13 +1,4 @@
-"""The contract between a page spec and a frontend.
-
-The runtime owns data: sources, templating, actions, events, dialogs. It never imports a GUI
-toolkit. Everything visual is asked of a ``Renderer``: a Tk, curses or web backend implements
-these methods and the same TOML drives all three.
-
-A backend's ``create`` is the one big dispatch (table, button, console, ...). Container nodes may
-call ``page.build(...)`` to place their children; core handles ids, tips and packing for the node
-it just created, so no backend repeats that bookkeeping.
-"""
+"""Abstract Renderer interface and reactive Var separating Layer 2 from any GUI toolkit."""
 
 
 class Var:
@@ -71,6 +62,20 @@ class Renderer:
 
     def set_page_server(self, page, name):
         raise NotImplementedError
+
+    # ── panel docking & detachment ─────────────────────────────────────────────
+    def set_panel_visible(self, page, panel_id: str, visible: bool) -> bool:
+        return False
+
+    def open_detached_panel(self, app, parent_page, spec, *, title: str, size=None,
+                            mode: str = "detach", on_redock=None, on_close=None):
+        return None
+
+    def focus_detached_panel(self, handle) -> bool:
+        return False
+
+    def close_detached_panel(self, handle):
+        pass
 
     # ── scheduling ─────────────────────────────────────────────────────────────
     def schedule(self, widget, ms, fn):

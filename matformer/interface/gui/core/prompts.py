@@ -1,12 +1,10 @@
-"""Prompt history and saved prompt library for Task pages (pure Python, zero toolkit imports)."""
+"""Prompt history and saved prompt library (Layer 2 — pure Python)."""
 from __future__ import annotations
 
 import json
-import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from .page import handler
 
@@ -14,26 +12,19 @@ PROMPTS_FILE = Path.home() / ".matformer_prompts.json"
 MAX_HISTORY = 200
 
 
-def _store_path() -> Path:
-    return PROMPTS_FILE
-
-
 def _load_store(path: Path | None = None) -> dict:
-    p = path or _store_path()
+    p = path or PROMPTS_FILE
     try:
         data = json.loads(p.read_text("utf-8"))
         if isinstance(data, dict):
-            return {
-                "history": list(data.get("history") or []),
-                "saved": list(data.get("saved") or []),
-            }
+            return {"history": list(data.get("history") or []), "saved": list(data.get("saved") or [])}
     except (OSError, json.JSONDecodeError):
         pass
     return {"history": [], "saved": []}
 
 
 def _save_store(data: dict, path: Path | None = None) -> None:
-    p = path or _store_path()
+    p = path or PROMPTS_FILE
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(data, indent=2, ensure_ascii=False), "utf-8")
@@ -56,20 +47,14 @@ def record_prompt_history(text: str, *, task: str = "", model: str = "", path: P
         return None
     store = _load_store(path)
     hist = store["history"]
-    # Deduplicate consecutive identical prompts
     if hist and hist[0].get("text") == clean and hist[0].get("task", "") == (task or ""):
         hist[0]["timestamp"] = _now_iso()
         if model:
             hist[0]["model"] = model
         _save_store(store, path)
         return hist[0]
-    entry = {
-        "id": uuid.uuid4().hex[:10],
-        "text": clean,
-        "task": str(task or ""),
-        "model": str(model or ""),
-        "timestamp": _now_iso(),
-    }
+    entry = {"id": uuid.uuid4().hex[:10], "text": clean, "task": str(task or ""),
+             "model": str(model or ""), "timestamp": _now_iso()}
     hist.insert(0, entry)
     del hist[MAX_HISTORY:]
     _save_store(store, path)
@@ -84,45 +69,36 @@ def upsert_saved_prompt(*, text: str, title: str = "", category: str = "General"
     cat = str(category or "").strip() or "General"
     lbl = str(title or "").strip() or _preview(clean, 48)
     store = _load_store(path)
-    saved = store["saved"]
     now = _now_iso()
     if entry_id:
-        for item in saved:
+        for item in store["saved"]:
             if item.get("id") == entry_id:
                 item.update({"title": lbl, "category": cat, "text": clean, "task": str(task or ""), "updated_at": now})
                 _save_store(store, path)
                 return item
-    item = {
-        "id": entry_id or uuid.uuid4().hex[:10],
-        "title": lbl,
-        "category": cat,
-        "text": clean,
-        "task": str(task or ""),
-        "updated_at": now,
-    }
-    saved.insert(0, item)
+    item = {"id": entry_id or uuid.uuid4().hex[:10], "title": lbl, "category": cat,
+            "text": clean, "task": str(task or ""), "updated_at": now}
+    store["saved"].insert(0, item)
     _save_store(store, path)
     return item
 
 
-def delete_saved_prompt(entry_id: str, path: Path | None = None) -> bool:
+def _delete_entry(bucket: str, entry_id: str, path: Path | None = None) -> bool:
     store = _load_store(path)
-    before = len(store["saved"])
-    store["saved"] = [x for x in store["saved"] if x.get("id") != entry_id]
-    if len(store["saved"]) != before:
+    before = len(store[bucket])
+    store[bucket] = [x for x in store[bucket] if x.get("id") != entry_id]
+    if len(store[bucket]) != before:
         _save_store(store, path)
         return True
     return False
+
+
+def delete_saved_prompt(entry_id: str, path: Path | None = None) -> bool:
+    return _delete_entry("saved", entry_id, path)
 
 
 def delete_history_entry(entry_id: str, path: Path | None = None) -> bool:
-    store = _load_store(path)
-    before = len(store["history"])
-    store["history"] = [x for x in store["history"] if x.get("id") != entry_id]
-    if len(store["history"]) != before:
-        _save_store(store, path)
-        return True
-    return False
+    return _delete_entry("history", entry_id, path)
 
 
 def clear_history(path: Path | None = None) -> int:
@@ -135,48 +111,37 @@ def clear_history(path: Path | None = None) -> int:
 
 def _filter_query(page) -> tuple[str, str]:
     g = getattr(page, "getters", {}) or {}
-    q = str(g["prompt_search"]() if "prompt_search" in g else "").strip().lower()
-    cat = str(g["prompt_category"]() if "prompt_category" in g else "").strip()
-    return q, cat
+    return (
+        str(g["prompt_search"]() if "prompt_search" in g else "").strip().lower(),
+        str(g["prompt_category"]() if "prompt_category" in g else "").strip(),
+    )
 
 
 def saved_prompts_rows(page) -> list[dict]:
-    store = _load_store()
     q, cat = _filter_query(page)
     rows = []
-    for item in store["saved"]:
+    for item in _load_store()["saved"]:
         item_cat = str(item.get("category") or "General")
         if cat and cat != "All categories" and item_cat.lower() != cat.lower():
             continue
         hay = f"{item.get('title', '')} {item_cat} {item.get('text', '')} {item.get('task', '')}".lower()
         if q and q not in hay:
             continue
-        rows.append({
-            **item,
-            "category": item_cat,
-            "preview": _preview(item.get("text", "")),
-        })
+        rows.append({**item, "category": item_cat, "preview": _preview(item.get("text", ""))})
     return rows
 
 
 def history_prompts_rows(page) -> list[dict]:
-    store = _load_store()
     q, _cat = _filter_query(page)
-    rows = []
-    for item in store["history"]:
-        hay = f"{item.get('text', '')} {item.get('task', '')} {item.get('model', '')}".lower()
-        if q and q not in hay:
-            continue
-        rows.append({
-            **item,
-            "preview": _preview(item.get("text", "")),
-        })
-    return rows
+    return [
+        {**item, "preview": _preview(item.get("text", ""))}
+        for item in _load_store()["history"]
+        if not q or q in f"{item.get('text', '')} {item.get('task', '')} {item.get('model', '')}".lower()
+    ]
 
 
 def prompt_categories_rows(_page) -> list[dict]:
-    store = _load_store()
-    cats = sorted({str(item.get("category") or "General") for item in store["saved"]})
+    cats = sorted({str(item.get("category") or "General") for item in _load_store()["saved"]})
     return [{"category": "All categories"}] + [{"category": c} for c in cats]
 
 
@@ -194,6 +159,23 @@ def _refresh_prompt_views(app, page=None):
                 pass
 
 
+def _load_prompt_into_box(app, page, ctx) -> str | None:
+    text = str(((ctx or {}).get("row") or {}).get("text") or "").strip()
+    if not text:
+        app.toast("select a prompt first", error=True)
+        return None
+    box = page.refs.get("prompt")
+    if box is not None:
+        page.renderer.set_value(box, text)
+    tabs = page.refs.get("center_tabs")
+    if tabs is not None:
+        try:
+            page.renderer.select_tab(tabs, 0)
+        except Exception:
+            pass
+    return text
+
+
 @handler("prompt_refresh")
 def prompt_refresh(app, page, ctx):
     _refresh_prompt_views(app, page)
@@ -201,46 +183,21 @@ def prompt_refresh(app, page, ctx):
 
 @handler("prompt_use")
 def prompt_use(app, page, ctx):
-    row = (ctx or {}).get("row") or {}
-    text = str(row.get("text") or "").strip()
-    if not text:
-        return app.toast("select a prompt first", error=True)
-    box = page.refs.get("prompt")
-    if box is not None:
-        page.renderer.set_value(box, text)
-    tabs = page.refs.get("center_tabs")
-    if tabs is not None:
-        try:
-            page.renderer.select_tab(tabs, 0)
-        except Exception:
-            pass
-    app.toast("loaded prompt into input box")
+    if _load_prompt_into_box(app, page, ctx):
+        app.toast("loaded prompt into input box")
 
 
 @handler("prompt_send_now")
 def prompt_send_now(app, page, ctx):
-    row = (ctx or {}).get("row") or {}
-    text = str(row.get("text") or "").strip()
-    if not text:
-        return app.toast("select a prompt first", error=True)
-    box = page.refs.get("prompt")
-    if box is not None:
-        page.renderer.set_value(box, text)
-    tabs = page.refs.get("center_tabs")
-    if tabs is not None:
-        try:
-            page.renderer.select_tab(tabs, 0)
-        except Exception:
-            pass
-    from .task import send
-    send(app, page, ctx)
+    if _load_prompt_into_box(app, page, ctx):
+        from .task import send
+        send(app, page, ctx)
 
 
 @handler("prompt_save_dialog")
 def prompt_save_dialog(app, page, ctx):
     step = (ctx or {}).get("step") or {}
-    source = step.get("source", "current")
-    if source == "row":
+    if step.get("source", "current") == "row":
         row = (ctx or {}).get("row") or {}
         initial = {
             "id": row.get("id", "") if step.get("edit") else "",
@@ -250,25 +207,21 @@ def prompt_save_dialog(app, page, ctx):
         }
     else:
         getter = (getattr(page, "getters", {}) or {}).get("prompt")
-        cur_text = str(getter() if getter else "").strip()
-        initial = {"id": "", "title": "", "category": "General", "text": cur_text}
+        initial = {"id": "", "title": "", "category": "General", "text": str(getter() if getter else "").strip()}
     spec = (page.spec.get("dialog") or {}).get("save_prompt")
-    if not spec:
-        return
-    dlg_ctx = page.context({"prompt_edit": initial})
-    page.renderer.open_dialog(app, spec, dlg_ctx)
+    if spec:
+        page.renderer.open_dialog(app, spec, page.context({"prompt_edit": initial}))
 
 
 @handler("prompt_upsert")
 def prompt_upsert(app, page, ctx):
     answers = dict((ctx or {}).get("answers") or {})
-    task_type = page.spec.get("page", {}).get("task_type", "")
     try:
         item = upsert_saved_prompt(
             text=answers.get("text", ""),
             title=answers.get("title", ""),
             category=answers.get("category", "General"),
-            task=task_type,
+            task=page.spec.get("page", {}).get("task_type", ""),
             entry_id=answers.get("id", ""),
         )
     except ValueError as exc:
@@ -279,8 +232,7 @@ def prompt_upsert(app, page, ctx):
 
 @handler("prompt_delete_saved")
 def prompt_delete_saved(app, page, ctx):
-    row = (ctx or {}).get("row") or {}
-    pid = str(row.get("id") or "")
+    pid = str(((ctx or {}).get("row") or {}).get("id") or "")
     if not pid:
         return app.toast("select a saved prompt first", error=True)
     if delete_saved_prompt(pid):
@@ -290,8 +242,7 @@ def prompt_delete_saved(app, page, ctx):
 
 @handler("prompt_delete_history")
 def prompt_delete_history(app, page, ctx):
-    row = (ctx or {}).get("row") or {}
-    pid = str(row.get("id") or "")
+    pid = str(((ctx or {}).get("row") or {}).get("id") or "")
     if not pid:
         return app.toast("select a history entry first", error=True)
     if delete_history_entry(pid):

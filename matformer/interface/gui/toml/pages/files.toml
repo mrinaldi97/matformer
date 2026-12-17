@@ -23,11 +23,11 @@ menu = [
   { label = "Load as model in Tasks", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".ckpt", ".pt", ".safetensors", ".bin"] } ] }, do = [ { open = "model", path = "{path}" } ] },
   { label = "Import plugin (unmounted)", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".pt"] } ] }, do = [ { handler = "file_import_plugins" } ] },
   { label = "Load as plugin…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".pt"] } ] }, do = [ { handler = "file_load_plugin" } ] },
-  { label = "Manage in Activation Store", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { handler = "file_open_store_manager" } ] },
-  { label = "Open in Activations Explorer", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { handler = "file_open_activations" } ] },
-  { label = "Open in Vectors & Steering", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { handler = "file_open_vectors" } ] },
-  { label = "Inspect in Lazy Dataset Explorer", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".jsonl", ".json", ".csv", ".tsv", ".conll", ".conllu"] } ] }, do = [ { handler = "file_open_lazy" } ] },
-  { label = "Open in Generative Dataset", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".pl"] } ] }, do = [ { handler = "file_open_generative" } ] },
+  { label = "Manage in Activation Store", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { call = "open_store", args = ["{path}", "store_manager"] } ] },
+  { label = "Open in Activations Explorer", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { call = "open_store", args = ["{path}", "activations"] } ] },
+  { label = "Open in Vectors & Steering", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".lmdb", ".duckdb", ".db"] } ] }, do = [ { call = "open_store", args = ["{path}", "steering"] } ] },
+  { label = "Inspect in Lazy Dataset Explorer", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".jsonl", ".json", ".csv", ".tsv", ".conll", ".conllu"] } ] }, do = [ { call = "open_lazy_dataset", args = ["{path}"] } ] },
+  { label = "Open in Generative Dataset", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".pl"] } ] }, do = [ { call = "open_generative", args = ["{path}"] } ] },
   { label = "Preview…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".jsonl", ".csv", ".tsv"] } ] }, do = [ { rpc = "fs.preview", params = { path = "{path}" }, window = "Preview: {name}" } ] },
   { label = "Preview…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".json", ".txt", ".log", ".md", ".pl"] } ] }, do = [ { rpc = "fs.preview", params = { path = "{path}" }, at = "text", window = "Preview: {name}" } ] },
   { label = "Annotate…", when = { all = [ { field = "dir", is = false }, { field = "ext", in = [".jsonl", ".json", ".csv"] } ] }, do = [ { wizard = "annotate", initial = { input = "{path}" } } ] },
@@ -43,5 +43,5 @@ menu = [
 ]
 blank_menu = [
   { label = "New folder…", do = [ { file = { op = "mkdir" } } ] },
-  { label = "Refresh", do = [ { handler = "file_refresh" } ] },
+  { label = "Refresh", do = [ { widget_call = { target = "explorer", method = "refresh_fs" } } ] },
 ]
