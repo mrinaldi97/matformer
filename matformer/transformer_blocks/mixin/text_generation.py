@@ -259,7 +259,10 @@ class GenerationMixin:
             if len(set(input_ids.ne(pad_token_id).sum(-1).tolist() + [prompt_len])) > 1:
                 raise ValueError("Paged generation cannot start from a padded batch: every sequence "
                                  "needs the same number of real tokens.")
-            kv = self.paged_cache(batch_size * (prompt_len + max_new_tokens)).new_state(batch_size)
+            # Round each sequence's budget up to the kernel's page size so batched short prompts get >=1 page per sequence.
+            page_sz = max(16, max((l.get("page_multiple", 1) for l in getattr(self.cache, "kv_layers", {}).values()), default=1))
+            per_seq = -(-(prompt_len + max_new_tokens) // page_sz) * page_sz
+            kv = self.paged_cache(batch_size * per_seq).new_state(batch_size)
             owned = True
 
         state = GenerationState(

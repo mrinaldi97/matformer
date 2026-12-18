@@ -201,6 +201,7 @@ class PagedSDPAKernel(nn.Module):
         self.layer_idx = 0 if layer_idx is None else layer_idx
         self.alibi = 'alibi' in (positional_encoding or [])
         self.cache = cache
+        self.supports_gqa_kw = True
 
     def forward(self, q=None, k=None, v=None, query_input=None, key_input=None, **kwargs):
         state = (getattr(query_input, 'attributes', None) or {}).get('kv_state')
@@ -209,20 +210,62 @@ class PagedSDPAKernel(nn.Module):
             prefix_k, prefix_v = state.gather(keys), state.gather(values)
         else:                                   # no cache asked for: attend over this call only
             prefix_k, prefix_v = k, v
+        q, prefix_k, prefix_v = (t.transpose(-3, -2) for t in (q, prefix_k, prefix_v))
+        q_len, kv_len = q.shape[-2], prefix_k.shape[-2]
+
+        # Fast path: delegate to PyTorch Flash/Memory-Efficient SDPA (O(L) VRAM) when no softcap/ALiBi
+        if not self.attn_logit_softcap and not self.alibi:
+            sdpa_mask = None
+            use_causal = False
+            if self.sliding_window is not None:
+                rows = torch.arange(q_len, device=q.device)[:, None] + (kv_len - q_len)
+                columns = torch.arange(kv_len, device=q.device)[None, :]
+                allowed = (rows - columns).abs() < self.sliding_window
+                if self.is_causal:
+                    allowed &= rows >= columns
+                sdpa_mask = allowed.view(1, 1, q_len, kv_len)
+            elif self.is_causal:
+                if q_len == kv_len:
+                    use_causal = True
+                elif q_len > 1:
+                    rows = torch.arange(q_len, device=q.device)[:, None] + (kv_len - q_len)
+                    columns = torch.arange(kv_len, device=q.device)[None, :]
+                    sdpa_mask = (rows >= columns).view(1, 1, q_len, kv_len)
+                # When q_len == 1, the single trailing token attends to all kv_len prefix tokens (no mask needed)
+            gqa_kw = {'enable_gqa': True} if (self.nheads != self.num_kv_heads and self.supports_gqa_kw) else {}
+            if not gqa_kw and self.nheads != self.num_kv_heads:
+                rep = self.nheads // self.num_kv_heads
+                prefix_k = prefix_k.repeat_interleave(rep, dim=-3)
+                prefix_v = prefix_v.repeat_interleave(rep, dim=-3)
+            try:
+                out = torch.nn.functional.scaled_dot_product_attention(
+                    q, prefix_k, prefix_v, attn_mask=sdpa_mask, is_causal=use_causal, **gqa_kw
+                )
+                return out.transpose(-3, -2)
+            except (TypeError, RuntimeError):
+                if gqa_kw:
+                    self.supports_gqa_kw = False
+                    rep = self.nheads // self.num_kv_heads
+                    prefix_k = prefix_k.repeat_interleave(rep, dim=-3)
+                    prefix_v = prefix_v.repeat_interleave(rep, dim=-3)
+                    out = torch.nn.functional.scaled_dot_product_attention(
+                        q, prefix_k, prefix_v, attn_mask=sdpa_mask, is_causal=use_causal
+                    )
+                    return out.transpose(-3, -2)
+                raise
+
         repeat = self.nheads // self.num_kv_heads
         if repeat > 1:
-            prefix_k, prefix_v = (t.repeat_interleave(repeat, dim=-2) for t in (prefix_k, prefix_v))
-        q, prefix_k, prefix_v = (t.transpose(-3, -2) for t in (q, prefix_k, prefix_v))
+            prefix_k, prefix_v = (t.repeat_interleave(repeat, dim=-3) for t in (prefix_k, prefix_v))
         scores = q @ prefix_k.transpose(-1, -2) / self.head_dim ** 0.5
         if self.attn_logit_softcap:
             scores = self.attn_logit_softcap * torch.tanh(scores / self.attn_logit_softcap)
         if self.alibi:
-            scores = scores + self.cache.get_alibi_bias(
-                q.shape[-2], prefix_k.shape[-2], self.nheads, q.device, q.dtype)
+            scores = scores + self.cache.get_alibi_bias(q_len, kv_len, self.nheads, q.device, q.dtype)
         if self.is_causal or self.sliding_window is not None:
-            rows = torch.arange(q.shape[-2], device=q.device)[:, None] + (prefix_k.shape[-2] - q.shape[-2])
-            columns = torch.arange(prefix_k.shape[-2], device=q.device)[None, :]
-            allowed = torch.ones((q.shape[-2], prefix_k.shape[-2]), dtype=torch.bool, device=q.device)
+            rows = torch.arange(q_len, device=q.device)[:, None] + (kv_len - q_len)
+            columns = torch.arange(kv_len, device=q.device)[None, :]
+            allowed = torch.ones((q_len, kv_len), dtype=torch.bool, device=q.device)
             if self.is_causal:
                 allowed &= rows >= columns
             if self.sliding_window is not None:

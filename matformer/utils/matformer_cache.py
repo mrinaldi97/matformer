@@ -138,17 +138,20 @@ class RopeCacheMixin:
             if cached_len >= seq_len and cos.dtype == dtype:
                 return cos[:seq_len], sin[:seq_len]
 
+        # Grow cached length geometrically (next power of 2 >= 256) so incremental decode
+        # does not recompute the full RoPE table on every single generated token.
+        alloc_len = max(256, 1 << (max(seq_len, 1) - 1).bit_length())
         inv_freq, mscale = self._compute_inv_freq(
             rotary_dim, theta, device, scaling_type, scaling_factor,
             original_max_position_embeddings, beta_fast, beta_slow,
             attention_factor, low_freq_factor, high_freq_factor,
         )
-        t = torch.arange(seq_len, device=device, dtype=torch.float32)
+        t = torch.arange(alloc_len, device=device, dtype=torch.float32)
         freqs = torch.outer(t, inv_freq)
         freqs = torch.cat([freqs, freqs], dim=-1)
         cos, sin = (freqs.cos() * mscale).to(dtype), (freqs.sin() * mscale).to(dtype)
-        self.rotary_emb_cache[key] = (cos, sin, seq_len)
-        return cos, sin
+        self.rotary_emb_cache[key] = (cos, sin, alloc_len)
+        return cos[:seq_len], sin[:seq_len]
 
 
 class KVCacheMixin:
@@ -179,8 +182,10 @@ class KVCacheMixin:
             )
         geometry = self.kv_layers[max(self.kv_layers)]
         page_size = max(page_size, max(l['page_multiple'] for l in self.kv_layers.values()))
+        # Size by max layer_idx + 1 (not len) so hybrid models with sparse attention layers don't IndexError;
+        # unused slots stay None and allocate zero GPU memory.
         kv = PagedKVCache(
-            num_layers=len(self.kv_layers),
+            num_layers=max(self.kv_layers) + 1,
             num_kv_heads=geometry['num_kv_heads'],
             head_dim=geometry['head_dim'],
             dtype=dtype,

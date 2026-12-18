@@ -44,13 +44,11 @@ class FlashRotaryEmbedding(nn.Module):
         return device is None or torch.device(device).type == "cuda"
     
     def __init__(self, interleaved: bool = False, **kwargs):
-        """
-        Args:
-            interleaved: If True, rotate pairs of even and odd dimensions (GPT-J style).
-                        If False, rotate 1st half and 2nd half (GPT-NeoX style, default).
-        """
         super().__init__()
         self.interleaved = interleaved
+        from flash_attn.layers.rotary import apply_rotary_emb, apply_rotary_emb_qkv_
+        self._apply_rotary_emb = apply_rotary_emb
+        self._apply_rotary_emb_qkv_ = apply_rotary_emb_qkv_
     
     def _halve_cos_sin(self, cos: Tensor, sin: Tensor) -> Tuple[Tensor, Tensor]:
         """
@@ -96,7 +94,8 @@ class FlashRotaryEmbedding(nn.Module):
             - If qkv input was provided: (rotated_qkv, None, None)
             - If q, k inputs were provided: (None, rotated_q, rotated_k)
         """
-        from flash_attn.layers.rotary import apply_rotary_emb, apply_rotary_emb_qkv_
+        apply_rotary_emb = self._apply_rotary_emb
+        apply_rotary_emb_qkv_ = self._apply_rotary_emb_qkv_
         
         # Halve cos/sin to match Flash Attention's expected format
         cos_half, sin_half = self._halve_cos_sin(cos, sin)

@@ -131,6 +131,7 @@ class FLASequenceMixer(MatformerModule):
         self._last_logs = {}
         fla_cls = self._resolve_fla_cls()
         self.inner = fla_cls(**self._layer_kwargs(fla_cls, config, hidden_size=hidden_size, layer_idx=layer_idx))
+        self.layer_idx = layer_idx
         self.config = config
         self.merge = config.bidirectional_merge_type
         self.bidirectional = config.allow_bidirectionalize and ((not is_causal) or is_hybrid)
@@ -152,8 +153,15 @@ class FLASequenceMixer(MatformerModule):
         else:
             hidden, cu_seqlens, attn_mask = x.tensor if hasattr(x, 'tensor') else x, None, None
 
+        kv_state = (getattr(x, 'attributes', None) or {}).get('kv_state') if use_cache else None
+        fla_cache = None
+        if kv_state is not None:
+            fla_cache = kv_state.backend_state.get('fla_cache')
+            if fla_cache is None:
+                from fla.models.utils import Cache as FLACache
+                fla_cache = kv_state.backend_state['fla_cache'] = FLACache()
         out = mixer(hidden, attention_mask=attn_mask, cu_seqlens=cu_seqlens,
-                    past_key_values=None, use_cache=False)[0]
+                    past_key_values=fla_cache, use_cache=(fla_cache is not None))[0]
 
         if self._diagnostics:
             with torch.no_grad():
@@ -195,7 +203,7 @@ class FLASequenceMixer(MatformerModule):
 
     def forward(self, x, original_x=None, is_causal=None, interpretability=False,
                 document_mask=None, use_cache=True, **kwargs):
-        fwd_out = self._run(self.inner, x, False)
+        fwd_out = self._run(self.inner, x, bool(use_cache and not self.bidirectional))
         if not self.bidirectional:
             return fwd_out
         return self._merge(fwd_out, self.bwd.run(x, self._run))

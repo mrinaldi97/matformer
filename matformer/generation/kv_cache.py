@@ -120,10 +120,13 @@ class KVBatchState:
         self.positions = torch.tensor(old, dtype=torch.int32, device=device).repeat_interleave(q) + local
         self.seq_lens = self.kv_last_page_len.new_tensor(self.lengths, dtype=torch.int32)
         self.cache_seqlens = self.seq_lens - q.to(self.seq_lens.device)
-        self.write_pages = torch.tensor([self.page_ids[int(b)][int(p) // page_size]
-                                         for b, p in zip(self.batch_indices.tolist(),
-                                                         self.positions.tolist())],
-                                        dtype=torch.long, device=device)
+        # Compute write_pages on CPU from q_lens/old/page_ids to avoid GPU->CPU .tolist() syncs
+        write_pages = [
+            self.page_ids[b][(p0 + step) // page_size]
+            for b, (p0, n) in enumerate(zip(old, q_lens))
+            for step in range(n)
+        ]
+        self.write_pages = torch.tensor(write_pages, dtype=torch.long, device=device)
         self.write_offsets = (self.positions % page_size).long()
         width = max(len(pages) for pages in self.page_ids)
         self.page_table = torch.tensor(
@@ -146,3 +149,4 @@ class KVBatchState:
         self.cache.release(page for pages in self.page_ids for page in pages)
         self.page_ids = [[] for _ in self.page_ids]
         self.lengths = [0] * len(self.lengths)
+        self.backend_state.clear()

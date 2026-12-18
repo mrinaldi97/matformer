@@ -793,6 +793,9 @@ class TaskSession:
         lines += ['', self.stats.full(self.model)]
         return '\n'.join(lines)
 
+    def probe_memory(self, **kwargs) -> dict:
+        return self.task.probe_memory(**kwargs)
+
     def run(self) -> dict:
         return self._run()[1]
 

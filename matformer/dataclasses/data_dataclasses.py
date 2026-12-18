@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from typing import Any, Optional, Literal, ClassVar, Dict, List
+from typing import Any, Optional, Literal, ClassVar, Dict, List, Union
 from matformer.dataclasses.matformer_config import MatformerConfig, MatformerMultiConfig
 from matformer.matformer_registry import registry
 from matformer.utils.env_variables import IGNORE_INDEX
@@ -10,7 +10,7 @@ class DataConfig(MatformerMultiConfig):
     name: Optional[str] = field(default="train", kw_only=True)
     _linked_fields: ClassVar[list] = ["tokenizer", "model", "training"]
     data_root: str = "/data"
-    batch_size: int = 32
+    batch_size: Union[int, str] = 32  # positive int, or "auto" (memory probe finds largest fitting batch)
     num_workers: int = 1
     keep_metadata: bool = False
     metadata_columns: Optional[List[str]] = None

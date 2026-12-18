@@ -60,6 +60,9 @@ class AttentionConfig(MatformerConfig):
     rope_scaling_attention_factor: Optional[float] = None
     partial_rotary_factor: Optional[float] = 1.0
 
+_ORDER_STRIP = str.maketrans('', '', '?B')
+
+
 @registry.register("sequence_mixer", "attention", "default", priority=10, constraints={"is_interpretable": False})
 class MultiHeadAttention(MatformerModule):
     # Stable parameter names
@@ -143,6 +146,18 @@ class MultiHeadAttention(MatformerModule):
             self.v_proj=registry.create('linear','linear',in_features=self.config.v_dim, out_features=self.head_dim * self.config.num_key_value_heads,bias=self.config.qkv_bias)
 
         self.out_proj = registry.create('linear','linear', in_features=self.q_inner_dim, out_features=self.config.q_dim, bias=self.config.attn_output_bias)
+        self._rope_kwargs = dict(
+            theta=self.config.rope_theta,
+            partial_rotary_factor=self.config.partial_rotary_factor,
+            scaling_type=self.config.rope_scaling_type,
+            scaling_factor=self.config.rope_scaling_factor,
+            original_max_position_embeddings=self.config.rope_scaling_original_max_position_embeddings,
+            low_freq_factor=self.config.rope_scaling_low_freq_factor,
+            high_freq_factor=self.config.rope_scaling_high_freq_factor,
+            beta_fast=self.config.rope_scaling_beta_fast,
+            beta_slow=self.config.rope_scaling_beta_slow,
+            attention_factor=self.config.rope_scaling_attention_factor,
+        )
 
     def _init_sockets(self):
         self.init_sockets()
@@ -255,7 +270,7 @@ class MultiHeadAttention(MatformerModule):
 
     @staticmethod
     def _pack_qkv(q, k, v):
-        normalize = lambda s: s.translate(str.maketrans('', '', '?B'))
+        normalize = lambda s: s.translate(_ORDER_STRIP)
         assert normalize(q.tensor_order) == normalize(k.tensor_order) == normalize(v.tensor_order), "QKV must have same tensor order"
         assert q.tensor.shape == k.tensor.shape == v.tensor.shape, "_pack_qkv requires Q, K, V to have identical shapes (MHA only). Use separate projections for GQA."
         current_order_norm = normalize(q.tensor_order)
@@ -307,9 +322,8 @@ class MultiHeadAttention(MatformerModule):
         """
         if not isinstance(tensor, TensorDC) or not hasattr(tensor, 'tensor_order'):
             raise Exception
-        normalize = lambda s: s.translate(str.maketrans('', '', '?B'))
-        wanted = normalize(wanted_from_kernel)
-        current = normalize(tensor.tensor_order)
+        wanted = wanted_from_kernel.translate(_ORDER_STRIP)
+        current = tensor.tensor_order.translate(_ORDER_STRIP)
         if current == wanted:
             return tensor  # No change required, great!
         if (current=='SHD' and wanted=='HSD') or (current=='HSD' and wanted == 'SHD'):
@@ -449,20 +463,8 @@ class MultiHeadAttention(MatformerModule):
             # its own absolute position, which the batch carries: the table is built long enough to
             # contain it and the rotation is told where inside it this call starts.
             offset = int((getattr(query_input, 'attributes', None) or {}).get('seqlen_offsets', 0))
-            rope_kwargs = dict(
-                theta=self.config.rope_theta,
-                partial_rotary_factor=self.config.partial_rotary_factor,
-                scaling_type=self.config.rope_scaling_type,
-                scaling_factor=self.config.rope_scaling_factor,
-                original_max_position_embeddings=self.config.rope_scaling_original_max_position_embeddings,
-                low_freq_factor=self.config.rope_scaling_low_freq_factor,
-                high_freq_factor=self.config.rope_scaling_high_freq_factor,
-                beta_fast=self.config.rope_scaling_beta_fast,
-                beta_slow=self.config.rope_scaling_beta_slow,
-                attention_factor=self.config.rope_scaling_attention_factor,
-            )
             cos, sin = self.cache.get_rotary_cos_sin(
-                max_seq_len + offset, self.head_dim, query_input.device, query_input.dtype, **rope_kwargs
+                max_seq_len + offset, self.head_dim, query_input.device, query_input.dtype, **self._rope_kwargs
             )
             # 2. Rotate query and keys
             # cu_seqlens refers to the packed layout; if the sequence was repadded

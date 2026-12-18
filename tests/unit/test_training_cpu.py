@@ -129,6 +129,53 @@ def test_trainer_utils_step_counts_speed_and_memory_probe_helpers(monkeypatch, t
     monkeypatch.setenv("MATFORMER_MEMORY_REPORT", str(tmp_path / "mem"))
     memory_probe.write_memory_report(SimpleNamespace(fabric=SimpleNamespace(global_rank=0, device=torch.device("cpu"))))
 
+    # Shared search_batch_size & task probe_memory / auto-batch
+    from matformer.tasks.task import MatformerTask, TaskConfig
+
+    class _DummyTask(MatformerTask):
+        def __init__(self, cfg, model):
+            self.seen = []
+            super().__init__(cfg, model=model)
+
+        def process_batch(self, batch):
+            self.seen.append(batch.tensor.shape[0])
+            return batch, None
+
+        def reset(self):
+            self.seen.clear()
+
+    class _DummyDM:
+        def __init__(self, cfg):
+            self.config = cfg
+            self.rebuilt = 0
+
+        def setup(self):
+            pass
+
+        def collate_fn(self, items):
+            from matformer.dataclasses.tensors_dataclasses import NormalTensor
+            return NormalTensor(tensor=torch.tensor([i["object"] for i in items], dtype=torch.long))
+
+        def train_dataloader(self):
+            self.rebuilt += 1
+            return [self.collate_fn([{"object": [1, 2, 3, 4]}])]
+
+    data_cfg = SimpleNamespace(name="test", batch_size="auto", max_seq_len=8, task="lm")
+    data_cfg.instantiate = lambda **kw: _DummyDM(data_cfg)
+    tcfg = TaskConfig(name="dummy")
+    tcfg.data = data_cfg
+    dummy_model = SimpleNamespace(
+        device=torch.device("cpu"),
+        runtime_mode="live",
+        configs=SimpleNamespace(model=SimpleNamespace(vocab_size=32), tokenizer=SimpleNamespace(pad_token_id=0)),
+        cache=None,
+    )
+    task = _DummyTask(tcfg, dummy_model)
+    assert task._auto_batch and data_cfg.batch_size == 1
+    rep = task.probe_memory(seq_len=8, steps=1, apply=True, report_path=tmp_path / "task_probe")
+    assert rep["fits"] and rep["rows_per_rank"] >= 1 and (tmp_path / "task_probe" / "memory_probe.json").is_file()
+    assert task.datamodule.rebuilt >= 2 and task.seen == []
+
 
 def test_control_mailbox_pause_resume_task_and_live_settings(tmp_path):
     class FakeTrainer:

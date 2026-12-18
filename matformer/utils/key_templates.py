@@ -18,10 +18,12 @@ _LAYER_N_RE = re.compile(r"\blayer_N\b")
 _LAYERS_SEG_RE = re.compile(r"(?:^|[.*])layers\.([^.]+)(?:\.|$)")
 _LAYER_IDX_RE = re.compile(r"(?:layers|blocks\.layers)\.(\d+)")
 _COMPONENT_RULES = (
+    ("rope", "rope", ("rope", "rotary"), ("rotary",)),
     ("embed", "embedding", ("embed", "wte", "wpe"), ()),
-    ("norm", "norm", ("norm", "ln_", "rmsnorm"), ()),
+    ("attn_kernel", "attention_kernel", ("attn_kernel",), ("attentionkernel", "sdpakernel")),
+    ("norm", "norm", ("norm", "ln_", "rmsnorm"), ("rmsnorm", "layernorm")),
     ("attn", "attention", ("attn", "attention", "mixer", "qkv", "q_proj", "k_proj", "v_proj", "o_proj"), ("attention",)),
-    ("mlp", "mlp", ("mlp", "ffn", "gate_proj", "up_proj", "down_proj"), ()),
+    ("mlp", "mlp", ("mlp", "ffn", "gate_proj", "up_proj", "down_proj"), ("swiglu", "geglu", "mlp")),
     ("head", "head", ("head", "lm_head", "classifier"), ()),
     ("block", "block", ("block",), ("layer",)),
 )

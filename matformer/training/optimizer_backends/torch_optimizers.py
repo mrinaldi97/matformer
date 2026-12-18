@@ -38,38 +38,52 @@ def build_param_groups(model, config) -> list:
     return groups
 
 
+def _fused_kwarg(groups: list, config) -> dict:
+    if not getattr(config, "fused_optimizer", False):
+        return {}
+    params = [p for g in groups for p in g["params"]]
+    can_fuse = bool(params) and torch.cuda.is_available() and all(p.is_cuda and p.is_floating_point() for p in params)
+    return {"fused": True} if can_fuse else {}
+
+
 @registry.register("optimizer", "adamw", "default")
 class MatformerAdamW(torch.optim.AdamW):
     def __init__(self, model, config):
+        groups = build_param_groups(model, config)
         super().__init__(
-            build_param_groups(model, config),
+            groups,
             lr=config.lr,
             betas=tuple(getattr(config, "betas", (0.9, 0.999))),
             eps=getattr(config, "eps", 1e-8),
             weight_decay=getattr(config, "weight_decay", 0.01),
+            **_fused_kwarg(groups, config),
         )
 
 
 @registry.register("optimizer", "adam", "default")
 class MatformerAdam(torch.optim.Adam):
     def __init__(self, model, config):
+        groups = build_param_groups(model, config)
         super().__init__(
-            build_param_groups(model, config),
+            groups,
             lr=config.lr,
             betas=tuple(getattr(config, "betas", (0.9, 0.999))),
             eps=getattr(config, "eps", 1e-8),
             weight_decay=getattr(config, "weight_decay", 0.0),
+            **_fused_kwarg(groups, config),
         )
 
 
 @registry.register("optimizer", "sgd", "default")
 class MatformerSGD(torch.optim.SGD):
     def __init__(self, model, config):
+        groups = build_param_groups(model, config)
         super().__init__(
-            build_param_groups(model, config),
+            groups,
             lr=config.lr,
             momentum=getattr(config, "momentum", 0.0),
             weight_decay=getattr(config, "weight_decay", 0.0),
+            **_fused_kwarg(groups, config),
         )
 
 

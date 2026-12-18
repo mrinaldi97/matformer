@@ -57,6 +57,8 @@ RUNS_EXPORT_TEXT_CHUNK_CHARS = _int("MATFORMER_RUNS_EXPORT_TEXT_CHUNK_CHARS", 65
 RUNS_EXPORT_RECORD_PAGE_SIZE = _int("MATFORMER_RUNS_EXPORT_RECORD_PAGE_SIZE", 500)
 # MATFORMER_PROFILER_MIN_SECONDS: denominator floor for profiler time fractions (default: 1e-9)
 PROFILER_MIN_SECONDS = _float("MATFORMER_PROFILER_MIN_SECONDS", 1e-9)
+# MATFORMER_PROFILER_EVENT_FLUSH: max buffered CUDA event records before flushing in ComponentProfiler (default: 4096)
+PROFILER_EVENT_FLUSH = _int("MATFORMER_PROFILER_EVENT_FLUSH", 4096)
 
 # --- Presentations, Schema & Generation ---
 # MATFORMER_TABLE_CELL_MAX_CHARS: max displayed characters per table cell (default: 80)

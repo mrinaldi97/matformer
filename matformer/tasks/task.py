@@ -157,6 +157,7 @@ class MatformerTask(ABC):
     """
     requires_data: ClassVar[bool] = True
     _defer_record_gather: bool = False
+    _auto_batch: bool = False
 
     @property
     def runtime(self) -> Runtime:
@@ -201,14 +202,20 @@ class MatformerTask(ABC):
         self._defer_record_gather = False
 
         # Instantiate dataloader
+        self.datamodule = None
         self.dataloader = None
+        self._auto_batch = False
         data = getattr(config, 'data', None)
         if data is not None:
+            self._auto_batch = str(getattr(data, 'batch_size', '') or '').strip().lower() == 'auto'
+            if self._auto_batch:
+                data.batch_size = 1
             eff_devices = self.runtime.dp_world_size if self.runtime.is_distributed else num_devices
             datamodule = data.instantiate(num_devices=eff_devices,
                                           tokenizer=getattr(model, 'tokenizer', None),
                                           runtime=self.runtime)
             datamodule.setup()
+            self.datamodule = datamodule
             self.dataloader = datamodule.train_dataloader()
             if self.model and self.model.runtime_mode == 'virtual':
                 self.model.activation_store.switch_databank(data.name, rewind=True)
@@ -409,6 +416,13 @@ class MatformerTask(ABC):
             self.logger.finish_task(self.execution)
             self.execution = None
 
+    def probe_memory(self, fill=None, max_rows: int = 0, steps: int = 2,
+                     seq_len: int | None = None, apply: bool = False, report_path=None) -> dict:
+        """Probe the largest fitting batch size for this task (reuses training.memory_probe)."""
+        from matformer.training.memory_probe import probe_task_memory
+        return probe_task_memory(self, fill=fill, max_rows=max_rows, steps=steps,
+                                 seq_len=seq_len, apply=apply, report_path=report_path)
+
     def run(self) -> dict | None:
         """Run process_batch() on every batch, then compute() once and return the summary.
 
@@ -417,6 +431,9 @@ class MatformerTask(ABC):
         if self.dataloader is None and self.requires_data:
             raise AssertionError("run() needs a data_config at construction time. If you want to "
                                  "run the task interactively, call it without .run()")
+        if self._auto_batch and self.dataloader is not None and self.model is not None:
+            self.probe_memory(apply=True)
+            self._auto_batch = False
         self.stream_callback = None
         self.interactive = False
         self.save_results = True

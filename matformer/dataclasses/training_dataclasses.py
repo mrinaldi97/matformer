@@ -34,6 +34,7 @@ class TrainingConfig(MatformerConfig, RuntimeConfig):
 
     # Optimizer 
     optimizer: str = "adamw"
+    fused_optimizer: bool = False  # Opt-in fused CUDA optimizer kernel (PyTorch 2.9 default foreach=True is often faster on bf16)
     lr: float = 5e-4
     final_lr: float = 2e-5
     weight_decay: float = 0.01

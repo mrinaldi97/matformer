@@ -322,6 +322,8 @@ def test_presentations_preferences_catalog_schema_and_profiler_logger(tmp_path, 
 
     assert schema.is_path_name("save_dir") and not schema.is_path_name("model_class")
     assert classify_component("layers.0.attn.q_proj")[1] == "attention"
+    assert classify_component("layers.0.attn.rotary_embedding")[1] == "rope"
+    assert classify_component("layers.0.attn.attn_kernel")[1] == "attention_kernel"
 
     logged = {}
     class _Sink:
@@ -331,6 +333,11 @@ def test_presentations_preferences_catalog_schema_and_profiler_logger(tmp_path, 
 
     mod = nn.Module()
     mod.attn = nn.Linear(4, 4)
-    with ComponentProfiler(mod, logger=MatformerLogger(_Sink()), step=3):
-        mod.attn(torch.randn(2, 4))
+    mod.rotary_embedding = nn.Identity()
+    with ComponentProfiler(mod, logger=MatformerLogger(_Sink()), step=3) as prof:
+        with prof.phase("forward"):
+            mod.rotary_embedding(mod.attn(torch.randn(2, 4)))
     assert logged["profile/attention/calls"] == 1 and "profile/total_seconds" in logged
+    assert "profile/attention/self_seconds" in logged and logged["profile/rope/calls"] == 1
+    assert logged["profile/phase.forward/calls"] == 1 and "Phases:" in prof.format_summary()
+    assert "weights_mib" in prof.memory_breakdown()

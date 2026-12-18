@@ -9,7 +9,11 @@ class Stream:
 
     def bind(self, sockets): self.sockets = sockets
     def init(self, x):       self.x, self.visits = x, {}
-    def exit(self):          return self.x
+    def exit(self):
+        # Release the stream's reference so logits/block activations aren't pinned in VRAM across backward/steps
+        out = self.x
+        self.x = None
+        return out
 
     def apply(self, name, **kw):
         self.visits[name] = self.visits.get(name, 0) + 1
@@ -23,8 +27,11 @@ class Stream:
         branch = type(self)()
         branch.bind(self.sockets)
         branch.init(self.x)
-        yield branch
-        self.merge(branch)
+        try:
+            yield branch
+            self.merge(branch)
+        finally:
+            branch.x = None
 
 
 @registry.register("stream", "residual_stream", "default")

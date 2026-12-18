@@ -45,14 +45,17 @@ def _num_classes(configs) -> int:
     return 2
 
 
-def _mock_batch(trainer, rows: int, seq_len: int):
-    pad = int(getattr(getattr(trainer.configs, "tokenizer", None), "pad_token_id", 0) or 0)
-    vocab = max(int(getattr(trainer.configs.model, "vocab_size", 0) or 0), pad + 2, 2)
+def make_mock_batch(datamodule, configs, rows: int, seq_len: int, device):
+    pad = int(getattr(getattr(configs, "tokenizer", None), "pad_token_id", 0) or 0)
+    vocab = max(int(getattr(getattr(configs, "model", None), "vocab_size", 0) or 0), pad + 2, 2)
     ids = np.random.randint(1, vocab, size=(rows, seq_len))
     if pad:
         ids[ids == pad] = 1
-    task = str(getattr(trainer.datamodule.config, "task", "lm") or "lm")
-    classes = max(_num_classes(trainer.configs), 1)
+    if datamodule is None:
+        from matformer.dataclasses.tensors_dataclasses import NormalTensor
+        return NormalTensor(tensor=torch.as_tensor(ids, dtype=torch.long, device=device))
+    task = str(getattr(datamodule.config, "task", "lm") or "lm")
+    classes = max(_num_classes(configs), 1)
     labels = (
         np.random.randint(0, classes, size=(rows, seq_len))
         if task == "token-level"
@@ -66,18 +69,42 @@ def _mock_batch(trainer, rows: int, seq_len: int):
         if labels is not None:
             item["labels"] = labels[row].tolist() if task == "token-level" else int(labels[row])
         items.append(item)
-    return trainer.datamodule.collate_fn(items).to(trainer.fabric.device)
+    return datamodule.collate_fn(items).to(device)
+
+
+def _mock_batch(trainer, rows: int, seq_len: int):
+    return make_mock_batch(trainer.datamodule, trainer.configs, rows, seq_len, trainer.fabric.device)
+
+
+def measure_step(fn, device, *, cleanup=None):
+    acc = accelerator.for_device(device)
+    has_gpu = acc.is_accelerator
+    floor, allocated, reserved, phys_used = 0, 0, 0, 0
+    if has_gpu:
+        floor = acc.memory_allocated(device)
+        acc.reset_peak_memory_stats(device)
+    try:
+        fn()
+        fits = True
+    except Exception as raised:
+        if not acc.is_oom_error(raised):
+            raise
+        fits = False
+    if has_gpu:
+        allocated = acc.max_memory_allocated(device)
+        reserved = acc.max_memory_reserved(device)
+        phys_used = acc.memory_used(device)
+    if cleanup is not None:
+        cleanup(fits)
+    if has_gpu and not fits:
+        gc.collect()
+        acc.empty_cache()
+    return fits, floor, allocated, reserved, phys_used
 
 
 def _probe_step(trainer, rows: int, seq_len: int, optimize: bool = False, sync_gradients: bool = False,
                 zero_after: bool = True):
-    acc = accelerator.for_device(trainer.fabric.device)
-    has_gpu = acc.is_accelerator
-    floor, allocated, reserved, phys_used = 0, 0, 0, 0
-    if has_gpu:
-        floor = acc.memory_allocated(trainer.fabric.device)
-        acc.reset_peak_memory_stats(trainer.fabric.device)
-    try:
+    def _run():
         batch = _mock_batch(trainer, rows, seq_len)
         with trainer.fabric.no_backward_sync(trainer.model, enabled=not sync_gradients):
             loss = trainer.model.training_step(batch, 0)
@@ -88,29 +115,222 @@ def _probe_step(trainer, rows: int, seq_len: int, optimize: bool = False, sync_g
                 )
                 for optimizer in trainer.optimizers:
                     optimizer.step()
-        fits = True
-    except Exception as raised:
-        if not acc.is_oom_error(raised):
-            raise
-        fits = False
 
-    if has_gpu:
-        allocated = acc.max_memory_allocated(trainer.fabric.device)
-        reserved = acc.max_memory_reserved(trainer.fabric.device)
-        phys_used = acc.memory_used(trainer.fabric.device)
-    if zero_after or not fits:
-        for optimizer in trainer.optimizers:
-            optimizer.zero_grad(set_to_none=True)
-    cache = getattr(trainer.model, "cache", None)
-    if getattr(cache, "storage", None):
-        cache.storage.clear()
-    if getattr(cache, "clear_cache", None):
-        cache.clear_cache()
-    batch = None
-    if has_gpu and not fits:
-        gc.collect()
+    def _clean(fits: bool):
+        if zero_after or not fits:
+            for optimizer in trainer.optimizers:
+                optimizer.zero_grad(set_to_none=True)
+        cache = getattr(trainer.model, "cache", None)
+        if getattr(cache, "storage", None):
+            cache.storage.clear()
+        if getattr(cache, "clear_cache", None):
+            cache.clear_cache()
+
+    return measure_step(_run, trainer.fabric.device, cleanup=_clean)
+
+
+def search_batch_size(
+    run_step,
+    *,
+    device,
+    seq_len: int,
+    fill=None,
+    max_rows: int = 0,
+    steps: int = 3,
+    initial_low: int = 1,
+    runtime=None,
+    fabric=None,
+    confirm_kwargs=None,
+    after_confirm=None,
+    warmup_fn=None,
+    verbose: bool = True,
+) -> dict:
+    if fill is None:
+        fill = env_variables.MEMORY_PROBE_FILL
+    acc = accelerator.for_device(device)
+    cuda = acc.is_accelerator
+    total = acc.total_memory(device) if cuda else 0
+    budget = int(total * fill)
+
+    def _world() -> int:
+        if fabric is not None:
+            return max(int(fabric.world_size or 1), 1)
+        if runtime is not None:
+            return max(int(runtime.world_size or 1), 1)
+        return 1
+
+    world = _world()
+
+    def _emit(msg: str) -> None:
+        if not verbose:
+            return
+        if fabric is not None:
+            fabric.print(msg, flush=True)
+        elif runtime is not None:
+            runtime.print(msg, flush=True)
+        else:
+            print(msg, flush=True)
+
+    def _all_reduce_scalar(val: float, op: str) -> float:
+        if world <= 1:
+            return val
+        if fabric is not None:
+            return float(fabric.all_reduce(torch.tensor([float(val)], device=device), reduce_op=op).item())
+        return float(runtime.all_reduce_scalars([float(val)], op=op)[0])
+
+    if world > 1:
+        budget = int(_all_reduce_scalar(budget, "min"))
+        if max_rows:
+            max_rows = int(_all_reduce_scalar(max_rows, "min"))
+
+    attempts, peak, fits, slope, low = [], 0, True, 0.0, max(int(initial_low or 1), 1)
+
+    def probe(rows, step_verbose=False, **kw):
+        began = time.perf_counter()
+        ok, floor, measured_alloc, measured_res, measured_phys = run_step(rows, **kw)
+        measured = max(measured_alloc, measured_res, measured_phys)
+        seconds = max(time.perf_counter() - began, 1e-9)
+        if world > 1:
+            ok = bool(_all_reduce_scalar(1.0 if ok else 0.0, "min"))
+            measured = int(_all_reduce_scalar(measured, "max"))
+        attempts.append({
+            "rows": rows,
+            "tokens": rows * seq_len,
+            "fits": ok,
+            "floor_mib": round(floor / 2**20),
+            "peak_mib": round(measured_alloc / 2**20),
+            "reserved_mib": round(measured_res / 2**20),
+        })
+        if step_verbose:
+            if ok:
+                _emit(f"[probe]   Trying batch size {rows:>6} ... OK  ({rows * seq_len / seconds:,.0f} tokens/s)")
+            else:
+                _emit(f"[probe]   Trying batch size {rows:>6} ... FAILED (out of memory)")
+        return ok, measured
+
+    _emit("\n[probe] Determining the largest batch this run fits ...")
+    if warmup_fn is not None:
+        warmup_fn()
+    base = max(acc.memory_reserved(device), acc.memory_allocated(device)) if cuda else 0
+    if world > 1 and cuda:
+        base = int(_all_reduce_scalar(base, "max"))
+
+    if cuda:
+        fits, peak_one = probe(1, step_verbose=True)
+        low, points, high = (1, [(1, peak_one)], None) if fits else (0, [], 1)
+
+        def fit():
+            if len(points) < 2:
+                return max(peak_one - base, 1), base
+            (r1, p1), (r2, p2) = points[-2], points[-1]
+            s = max((p2 - p1) / max(r2 - r1, 1), 1.0)
+            return s, p2 - s * r2
+
+        candidate = 2
+        for _ in range(12):
+            candidate = max(int(candidate), low + 1)
+            if max_rows:
+                candidate = min(candidate, int(max_rows))
+            if candidate <= low or (high is not None and candidate >= high):
+                break
+            fits, peak = probe(candidate, step_verbose=True)
+            if not fits:
+                high = candidate
+                candidate = (low + high) // 2
+                continue
+            low, peak = candidate, peak
+            points.append((candidate, peak))
+            slope, intercept = fit()
+            if peak >= budget * 0.85:
+                break
+            predicted = int((budget - intercept) / slope)
+            candidate = min(2 * low, predicted) if len(points) < 3 else predicted
+        slope, _ = fit()
+        low = min(low, int(max_rows)) if max_rows else low
+        if peak > budget and low > 1:
+            slope, intercept = fit()
+            low = max(min(low, int((budget - intercept) / slope)), 1)
+
+    target_steps = max(int(steps), 1)
+
+    def confirm(rows):
+        if cuda:
+            gc.collect()
+            acc.empty_cache()
+        began, measured_peak, tokens, done = time.perf_counter(), 0, 0, 0
+        for idx in range(target_steps):
+            kw = confirm_kwargs(idx, target_steps) if confirm_kwargs is not None else {}
+            ok, measured = probe(rows, step_verbose=False, **kw)
+            if not ok:
+                break
+            measured_peak = max(measured_peak, measured)
+            tokens, done = tokens + rows * seq_len, done + 1
+        if after_confirm is not None:
+            after_confirm()
+        seconds = time.perf_counter() - began
+        holds = done == target_steps
+        within = holds and (not cuda or not budget or measured_peak <= budget)
+        status = (
+            f"OK  ({tokens / max(seconds, 1e-9):,.0f} tokens/s)"
+            if within
+            else f"FAILED (over the {budget / 2**20:,.0f} MiB ceiling)"
+            if holds
+            else "FAILED (out of memory)"
+        )
+        _emit(f"[probe]   Trying batch size {rows:>6} ... {status}")
+        return within, measured_peak, seconds, tokens
+
+    accepted, seconds, tokens = None, 0.0, 0
+    if low >= 1:
+        within, peak, seconds, tokens = confirm(low)
+        if within:
+            accepted = (low, seconds, tokens, peak)
+        else:
+            high, low = low, 1
+            for _ in range(int(math.log2(max(high, 2))) + 2):
+                if high - low <= 1:
+                    break
+                mid = (low + high) // 2
+                if mid <= low or mid >= high:
+                    break
+                within, mid_peak, mid_seconds, mid_tokens = confirm(mid)
+                if within:
+                    low = mid
+                    accepted = (mid, mid_seconds, mid_tokens, mid_peak)
+                    if not cuda or not total or total - mid_peak <= 3 * 2**30:
+                        break
+                else:
+                    high = mid
+        if accepted and accepted[0] == low:
+            fits, seconds, tokens, peak = True, accepted[1], accepted[2], accepted[3]
+        else:
+            fits, peak, seconds, tokens = confirm(low)
+
+    if cuda:
         acc.empty_cache()
-    return fits, floor, allocated, reserved, phys_used
+
+    gpu_name = acc.device_name(device) if cuda else ""
+    return {
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "gpu": gpu_name,
+        "world_size": world,
+        "max_seq_len": seq_len,
+        "fill": fill,
+        "vram_mib": round(total / 2**20),
+        "base_mib": round(base / 2**20),
+        "budget_mib": round(budget / 2**20),
+        "rows_per_rank": low,
+        "tokens_per_rank": low * seq_len,
+        "peak_mib": round(peak / 2**20),
+        "headroom_mib": round((budget - peak) / 2**20),
+        "bytes_per_token": round(slope / seq_len) if (slope and seq_len) else 0,
+        "bytes_per_row": round(slope),
+        "probes": attempts,
+        "fits": bool(fits and low >= 1),
+        "confirm_seconds": seconds,
+        "confirm_tokens": tokens,
+        "confirm_steps": target_steps,
+    }
 
 
 def probe_memory(
@@ -132,33 +352,13 @@ def probe_memory(
         or getattr(trainer.configs.model, "max_position_embeddings", 0)
         or 0
     )
-    acc = accelerator.for_device(trainer.fabric.device)
-    cuda = acc.is_accelerator
-    total = acc.total_memory(trainer.fabric.device) if cuda else 0
-    budget = int(total * fill)
-    world = max(int(trainer.fabric.world_size or 1), 1)
-    if world > 1:
-        budget = int(
-            trainer.fabric.all_reduce(
-                torch.tensor([float(budget)], device=trainer.fabric.device), reduce_op="min"
-            ).item()
-        )
-        if max_rows:
-            max_rows = int(
-                trainer.fabric.all_reduce(
-                    torch.tensor([float(max_rows)], device=trainer.fabric.device), reduce_op="min"
-                ).item()
-            )
     accumulate = int(getattr(training, "accumulate_grad_batches", 1) or 1)
-
     target = _unwrap_model(trainer.model)
     target.strict_steps = True
     selector = getattr(target, "learning_signal_selector", None)
     signals = list(getattr(selector, "learning_signals", []) or [])
     names = [type(one).__name__.replace("LearningSignal", "") for one in signals]
-    attempts, peak, fits, slope, low = [], 0, True, 0, max(int(training.batch_size or 1), 1)
 
-    # Pin masking rates to worst-case maximum and cycle through non-multitask signals
     rates = {}
     for signal in signals:
         maskerator = getattr(signal, "maskerator", None)
@@ -185,156 +385,37 @@ def probe_memory(
         cycle = itertools.cycle(signals)
         selector.pick = lambda batch, batch_idx=None: [next(cycle)]
 
-    def probe(rows, optimize=False, sync_gradients=False, verbose=False, zero_after=True):
-        began = time.perf_counter()
-        ok, floor, measured_alloc, measured_res, measured_phys = _probe_step(
-            trainer, rows, seq_len, optimize=optimize, sync_gradients=sync_gradients, zero_after=zero_after
-        )
-        measured = max(measured_alloc, measured_res, measured_phys)
-        seconds = max(time.perf_counter() - began, 1e-9)
-        if world > 1:
-            ok = bool(
-                trainer.fabric.all_reduce(
-                    torch.tensor([1.0 if ok else 0.0], device=trainer.fabric.device), reduce_op="min"
-                ).item()
-            )
-            measured = int(
-                trainer.fabric.all_reduce(
-                    torch.tensor([float(measured)], device=trainer.fabric.device), reduce_op="max"
-                ).item()
-            )
-        attempts.append({
-            "rows": rows,
-            "tokens": rows * seq_len,
-            "fits": ok,
-            "floor_mib": round(floor / 2**20),
-            "peak_mib": round(measured_alloc / 2**20),
-            "reserved_mib": round(measured_res / 2**20),
-        })
-        if verbose:
-            if ok:
-                trainer.fabric.print(
-                    f"[probe]   Trying batch size {rows:>6} ... OK  ({rows * seq_len / seconds:,.0f} tokens/s)",
-                    flush=True,
-                )
-            else:
-                trainer.fabric.print(f"[probe]   Trying batch size {rows:>6} ... FAILED (out of memory)", flush=True)
-        return ok, measured
-
     snapshot = moments = None
     try:
-        trainer.fabric.print("\n[probe] Determining the largest batch this run fits ...", flush=True)
         if keep_weights:
             snapshot = [p.detach().to("cpu") for p in trainer.model.parameters()]
             moments = [_to_cpu(opt.state_dict()) for opt in trainer.optimizers]
-        _probe_step(trainer, 1, seq_len, optimize=True, sync_gradients=True)
-        base = max(acc.memory_reserved(trainer.fabric.device), acc.memory_allocated(trainer.fabric.device)) if cuda else 0
-        if world > 1 and cuda:
-            base = int(
-                trainer.fabric.all_reduce(
-                    torch.tensor([float(base)], device=trainer.fabric.device), reduce_op="max"
-                ).item()
-            )
-
-        if cuda:
-            fits, peak_one = probe(1, verbose=True)
-            low, points, high = (1, [(1, peak_one)], None) if fits else (0, [], 1)
-
-            def fit():
-                if len(points) < 2:
-                    return max(peak_one - base, 1), base
-                (r1, p1), (r2, p2) = points[-2], points[-1]
-                s = max((p2 - p1) / max(r2 - r1, 1), 1.0)
-                return s, p2 - s * r2
-
-            candidate = 2
-            for _ in range(12):
-                candidate = max(int(candidate), low + 1)
-                if max_rows:
-                    candidate = min(candidate, int(max_rows))
-                if candidate <= low or (high is not None and candidate >= high):
-                    break
-                fits, peak = probe(candidate, verbose=True)
-                if not fits:
-                    high = candidate
-                    candidate = (low + high) // 2
-                    continue
-                low, peak = candidate, peak
-                points.append((candidate, peak))
-                slope, intercept = fit()
-                if peak >= budget * 0.85:
-                    break
-                predicted = int((budget - intercept) / slope)
-                candidate = min(2 * low, predicted) if len(points) < 3 else predicted
-            slope, _ = fit()
-            low = min(low, int(max_rows)) if max_rows else low
-            if peak > budget and low > 1:
-                slope, intercept = fit()
-                low = max(min(low, int((budget - intercept) / slope)), 1)
 
         target_steps = max(int(steps), len(signals) if cycle is not None else 1, 1)
+        core = search_batch_size(
+            lambda rows, **kw: _probe_step(trainer, rows, seq_len, **kw),
+            device=trainer.fabric.device,
+            seq_len=seq_len,
+            fill=fill,
+            max_rows=max_rows,
+            steps=target_steps,
+            initial_low=max(int(training.batch_size or 1), 1),
+            fabric=trainer.fabric,
+            warmup_fn=lambda: _probe_step(trainer, 1, seq_len, optimize=True, sync_gradients=True),
+            confirm_kwargs=lambda idx, total_s: {
+                "optimize": not (accumulate > 1 and idx == 0 and total_s > 1),
+                "sync_gradients": not (accumulate > 1 and idx == 0 and total_s > 1),
+                "zero_after": not (accumulate > 1 and idx == 0 and total_s > 1),
+            },
+            after_confirm=lambda: [opt.zero_grad(set_to_none=True) for opt in trainer.optimizers],
+        )
 
-        def confirm(rows):
-            if cuda:
-                gc.collect()
-                acc.empty_cache()
-            began, measured_peak, tokens, done = time.perf_counter(), 0, 0, 0
-            # When accumulate_grad_batches > 1, keep grads alive across an accumulation step
-            # so persistent grad buffers are included in the measured peak.
-            for idx in range(target_steps):
-                accum_hold = accumulate > 1 and idx == 0 and target_steps > 1
-                ok, measured = probe(
-                    rows,
-                    optimize=not accum_hold,
-                    sync_gradients=not accum_hold,
-                    verbose=False,
-                    zero_after=not accum_hold,
-                )
-                if not ok:
-                    break
-                measured_peak = max(measured_peak, measured)
-                tokens, done = tokens + rows * seq_len, done + 1
-            for optimizer in trainer.optimizers:
-                optimizer.zero_grad(set_to_none=True)
-            seconds = time.perf_counter() - began
-            holds = done == target_steps
-            within = holds and (not cuda or not budget or measured_peak <= budget)
-            status = (
-                f"OK  ({tokens / max(seconds, 1e-9):,.0f} tokens/s)"
-                if within
-                else f"FAILED (over the {budget / 2**20:,.0f} MiB ceiling)"
-                if holds
-                else "FAILED (out of memory)"
-            )
-            trainer.fabric.print(f"[probe]   Trying batch size {rows:>6} ... {status}", flush=True)
-            return within, measured_peak, seconds, tokens
-
-        speed, accepted = {}, None
-        if low >= 1:
-            within, peak, seconds, tokens = confirm(low)
-            if within:
-                accepted = (low, seconds, tokens, peak)
-            else:
-                high, low = low, 1
-                for _ in range(int(math.log2(max(high, 2))) + 2):
-                    if high - low <= 1:
-                        break
-                    mid = (low + high) // 2
-                    if mid <= low or mid >= high:
-                        break
-                    within, mid_peak, mid_seconds, mid_tokens = confirm(mid)
-                    if within:
-                        low = mid
-                        accepted = (mid, mid_seconds, mid_tokens, mid_peak)
-                        if not cuda or not total or total - mid_peak <= 3 * 2**30:
-                            break
-                    else:
-                        high = mid
-            if accepted and accepted[0] == low:
-                fits, seconds, tokens, peak = True, accepted[1], accepted[2], accepted[3]
-            else:
-                fits, peak, seconds, tokens = confirm(low)
-            speed = trainer._report_speed(seconds, tokens, low * target_steps, target_steps) if fits else {}
+        low, fits = core["rows_per_rank"], core["fits"]
+        speed = (
+            trainer._report_speed(core["confirm_seconds"], core["confirm_tokens"], low * core["confirm_steps"], core["confirm_steps"])
+            if fits
+            else {}
+        )
 
         if keep_weights and snapshot is not None:
             with torch.no_grad():
@@ -344,8 +425,6 @@ def probe_memory(
                     opt.load_state_dict(state)
                     trainer._optimizer_state_to_device(opt, trainer.fabric.device)
         snapshot = moments = None
-        if cuda:
-            acc.empty_cache()
     finally:
         target.strict_steps = False
         if cycle is not None:
@@ -360,30 +439,15 @@ def probe_memory(
                     maskerator.external_schedule,
                 ) = saved
 
-    gpu_name = acc.device_name(trainer.fabric.device) if cuda else ""
+    world = core["world_size"]
     report = {
-        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        "gpu": gpu_name,
+        **{k: v for k, v in core.items() if not k.startswith("confirm_")},
         "precision": training.precision,
-        "world_size": world,
         "accumulate_grad_batches": accumulate,
-        "max_seq_len": seq_len,
-        "fill": fill,
-        "vram_mib": round(total / 2**20),
-        "base_mib": round(base / 2**20),
-        "budget_mib": round(budget / 2**20),
-        "rows_per_rank": low,
-        "tokens_per_rank": low * seq_len,
         "rows_per_optimizer_step": low * world * accumulate,
         "token_per_batch": low * seq_len * accumulate,
         "token_per_batch_global": low * seq_len * world * accumulate,
-        "peak_mib": round(peak / 2**20),
-        "headroom_mib": round((budget - peak) / 2**20),
-        "bytes_per_token": round(slope / seq_len) if (slope and seq_len) else 0,
-        "bytes_per_row": round(slope),
         "signals_tested": names,
-        "probes": attempts,
-        "fits": bool(fits and low >= 1),
         "recommendation": f"training.batch_size={low}",
     }
     report.update({f"speed_{k}": v for k, v in speed.items() if v is not None})
@@ -419,6 +483,92 @@ def probe_memory(
         report.setdefault("run", training.run_name)
         if getattr(trainer.configs, "active_sweep", None) is not None:
             report["sweep"] = trainer.configs.active_sweep.asdict()
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "memory_probe.json").write_text(json.dumps(report, indent=1, default=str))
+    return report
+
+
+def probe_task_memory(
+    task,
+    *,
+    fill=None,
+    max_rows: int = 0,
+    steps: int = 2,
+    seq_len: int | None = None,
+    apply: bool = False,
+    report_path=None,
+) -> dict:
+    data = getattr(task.config, "data", None)
+    model_configs = getattr(task.model, "configs", None)
+    seq_len = int(
+        seq_len
+        or getattr(data, "max_seq_len", None)
+        or getattr(getattr(task.model, "config", None), "max_position_embeddings", 0)
+        or 512
+    )
+    device = task.runtime.device if task.runtime.is_distributed else getattr(task.model, "device", task.runtime.device)
+    datamodule = getattr(task, "datamodule", None)
+    if not max_rows and datamodule is not None:
+        try:
+            max_rows = max(int(len(datamodule) or 0), 0)
+        except Exception:
+            max_rows = 0
+
+    prev_save, prev_began = task.save_results, task._began
+    task.save_results = False
+    task.ensure_began()
+
+    def _run_one(rows: int):
+        def _fn():
+            batch = make_mock_batch(datamodule, model_configs, rows, seq_len, device)
+            with torch.no_grad(), task.runtime.autocast():
+                task.process_batch(batch)
+
+        def _clean(_fits: bool):
+            task.reset()
+            cache = getattr(task.model, "cache", None)
+            if getattr(cache, "storage", None):
+                cache.storage.clear()
+            if getattr(cache, "clear_cache", None):
+                cache.clear_cache()
+
+        return measure_step(_fn, device, cleanup=_clean)
+
+    try:
+        init_bs = getattr(data, "batch_size", 1) if data is not None else 1
+        init_low = int(init_bs) if isinstance(init_bs, int) and init_bs > 0 else 1
+        core = search_batch_size(
+            _run_one,
+            device=device,
+            seq_len=seq_len,
+            fill=fill,
+            max_rows=max_rows,
+            steps=steps,
+            initial_low=init_low,
+            runtime=task.runtime,
+            warmup_fn=lambda: _run_one(1),
+        )
+    finally:
+        task.reset()
+        task.save_results = prev_save
+        task._began = prev_began
+
+    low = core["rows_per_rank"]
+    secs = max(core["confirm_seconds"], 1e-9)
+    report = {
+        **{k: v for k, v in core.items() if not k.startswith("confirm_")},
+        "task": getattr(task.config, "name", type(task).__name__),
+        "speed_tokens_per_second": round(core["confirm_tokens"] / secs, 1) if core["fits"] else 0.0,
+        "recommendation": f"data.{getattr(data, 'name', 'test')}.batch_size={low}",
+    }
+    if apply and low >= 1 and data is not None and datamodule is not None:
+        data.batch_size = low
+        if getattr(datamodule, "mdat", None) is not None:
+            datamodule.mdat.batch_size = low
+        task.dataloader = datamodule.train_dataloader()
+        task.runtime.print(f"[probe]   Task batch size applied: {low} rows/rank", flush=True)
+    if report_path and task.runtime.is_global_zero:
+        path = Path(report_path)
         path.mkdir(parents=True, exist_ok=True)
         (path / "memory_probe.json").write_text(json.dumps(report, indent=1, default=str))
     return report
