@@ -1,22 +1,15 @@
 """
 File: matformer/transformer_blocks/transformer.py
 """
-#Torch
-import torch
+from typing import Optional
 import torch.nn as nn
-import torch.nn.functional as F
-#Matformer
+
 from matformer.matformer_module import MatformerModule
-from matformer.dataclasses.tensors_dataclasses import TensorDC, NormalTensor, PaddedTensor, UnpaddedTensor
-from matformer.dataclasses.model_dataclasses import ModelConfig, LayerConfig, is_disabled_component
+from matformer.dataclasses.model_dataclasses import ModelConfig, LayerConfig
 from matformer.plugins.socket_mixin import transfer_module_weights
-from matformer.utils.matformer_cache import ensure_cache, CachedStuff
+from matformer.utils.matformer_cache import ensure_cache
 from matformer.matformer_registry import registry
 
-#Other
-from contextlib import nullcontext
-from dataclasses import replace
-from typing import Optional, List, Literal, Any
 def repeat(layers, times):
     return list(layers) * times
 
@@ -27,121 +20,62 @@ def cut(ids, start=None, stop=None):
     if stop is not None:
         ids = ids[:len(ids) - ids[::-1].index(stop)]
     return ids
+
+
+def _norm_kwargs(config):
+    kw = {
+        "normalized_shape": config.hidden_size,
+        "eps": config.rms_norm_eps,
+        "elementwise_affine": getattr(config, "norm_affine", True),
+    }
+    if not getattr(config, "norm_bias", True):
+        kw["bias"] = False  # RMSNorm kernels reject a bias kwarg
+
+    return kw
+
+
 class TransformerBlock(MatformerModule):
-    """Transformer self-attention block with pre/post normalization and flexible hooks.
-    
-    Architecture:
-        - Configurable normalization position (pre/post)
-        - Self-attention layer
-        - Feed-forward (MLP) layer
-        - Residual connections
-        - Optional hook system for custom interventions
-    
-    Configuration is layer-specific: each layer can have different settings
-    as defined in ModelConfig, or use a direct LayerConfig.
+    """Transformer block with configurable pre/post norms, residual stream, and hot-swappable sockets.
+    Each layer resolves its own LayerConfig from ModelConfig (or takes a LayerConfig directly).
     """
-    
+
     # Stable parameter names (independent of internal implementation changes)
     attn_norm: "param_name:attn_norm"
     mlp_norm: "param_name:mlp_norm"
     self_attn: "param_name:attn"
     mlp: "param_name:mlp"
-    NORM_SLOTS = ["pre_attn", "post_attn", "post_add_attn", "pre_mlp", "post_mlp", "post_add_mlp"]
+    NORM_SLOTS = ("pre_attn", "post_attn", "post_add_attn", "pre_mlp", "post_mlp", "post_add_mlp")
 
     def __init__(self, config, layer_idx=None, cache=None, layer_config=None):
-        #@ Todo: the separation in build_component, the with scope and so on made the code heavier to read. I will recheck my own previous version and find a middle ground. 
-        """Initialize transformer block. 
-        Args:
-            config: ModelConfig or LayerConfig for this layer
-            layer_idx: Layer index for layer-specific configs
-            cache: Shared cache for registry and precomputed values
-        """
         super().__init__()
         self.cache = ensure_cache(cache)
-        
         if layer_config is None:
-            if isinstance(config, ModelConfig):
-                layer_config = (config.get_layer_config(layer_idx)
-                              if layer_idx is not None
-                              else config.default_layer)
-            else:
-                layer_config = config
+            layer_config = (
+                config.get_layer_config(layer_idx) if layer_idx is not None else config.default_layer
+            ) if isinstance(config, ModelConfig) else config
+
         self.config = config
         self.layer_idx = layer_idx
         self.layer_config = layer_config
         self.init_sockets(stream_type=layer_config.stream_type)
+
+        # Normalization slots (empty sockets act as identity while reserving attr for hot-swapping)
         self.norm_style = registry.create("norm_style", layer_config.normalization_position)
         for slot in self.NORM_SLOTS:
-            self.add_socket(slot)
-            self.sockets[slot].attr = self.norm_style.attr(slot) or f"{slot}_norm"
-            if self.norm_style(slot) and not is_disabled_component(layer_config.normalization):
-                self.register_socket(slot, self.build_component(slot), attr=self.norm_style.attr(slot))
+            attr = self.norm_style.attr(slot) or f"{slot}_norm"
+            norm = self.build_component(slot) if self.norm_style(slot) else None
+            self.register_socket(slot, norm, attr=attr)
 
-        scope = registry.scoped_constraints(['is_interpretable']) if layer_config.interpretability_friendly else nullcontext()
-        with scope:
-            for slot in ("self_attn", "mlp"):
-                self.add_socket(slot)
-                self.sockets[slot].attr = slot
-                comp = self.build_component(slot)
-                if comp is not None:
-                    self.register_socket(slot, comp, attr=slot)
+        # sequence mixer and MLP
+        constraints = ["is_interpretable"] if layer_config.interpretability_friendly else []
+        with registry.scoped_constraints(constraints):
+            self.register_socket("self_attn", self.build_component("self_attn"), attr="self_attn") #Still called self_attn but can be any sequence_mixer
+            self.register_socket("mlp", self.build_component("mlp"), attr="mlp")
+
         self.add_socket("layer_output")
 
-    def _norm_kwargs(self):
-        kw = {"normalized_shape": self.config.hidden_size,
-              "eps": self.config.rms_norm_eps,
-              "elementwise_affine": getattr(self.config, "norm_affine", True)}
-        if not getattr(self.config, "norm_bias", True):
-            kw["bias"] = False
-        return kw
-
-    def build_component(self, slot, variant=None, preferred=None, constraints=None, **overrides):
-        """Instantiate the registered module for `slot` ('self_attn', 'mlp', or a norm slot), or None if disabled."""
-        lc = self.layer_config
-        if slot in self.NORM_SLOTS:
-            v = lc.normalization if variant is None else variant
-            if is_disabled_component(v):
-                return None
-            return registry.create("norm", v, preferred=preferred, constraints=constraints, **{**self._norm_kwargs(), **overrides})
-        if slot == "self_attn":
-            v = lc.sequence_mixer if variant is None else variant
-            if is_disabled_component(v):
-                return None
-            kw = dict(config=lc.sequence_mixer_config, hidden_size=self.config.hidden_size,
-                      layer_idx=self.layer_idx, cache=self.cache, is_causal=self.config.is_causal,
-                      is_hybrid=self.config.training_objective == "hybrid", device=self.device)
-            kw.update(overrides)
-            return registry.create("sequence_mixer", v, preferred=preferred, constraints=constraints, **kw)
-        if slot == "mlp":
-            v = lc.ffn_activation if variant is None else variant
-            if is_disabled_component(v):
-                return None
-            kw = dict(hidden_size=self.config.hidden_size, ffn_factor=self.config.ffn_factor, bias=lc.mlp_bias)
-            kw.update(overrides)
-            return registry.create("mlp", v, preferred=preferred, constraints=constraints, **kw)
-        raise KeyError(f"Unknown TransformerBlock slot '{slot}'")
-
-    def replace_component(self, slot, component=None, *, variant=None, preferred=None,
-                          constraints=None, weights="transfer", **overrides):
-        """Replace `slot` with a module, 'nope'/None, or a freshly built registry variant/implementation."""
-        if is_disabled_component(component) and variant is None and preferred is None and constraints is None and not overrides:
-            new_comp = None
-        elif isinstance(component, nn.Module):
-            new_comp = component
-        else:
-            v = component if isinstance(component, str) and variant is None else variant
-            new_comp = self.build_component(slot, variant=v, preferred=preferred, constraints=constraints, **overrides)
-        return self.replace_socket(slot, new_comp, weights=weights)
-
     def forward(self, x, block_mask=None, sliding=False, is_causal=None, interpretability=False):
-        """Forward pass through transformer block.     
-        If self.norm_position == pre:
-            pre_attn => norm => attn => residual => pre_mlp => norm => mlp => residual => output
-        else (self.norm_position == post):
-            pre_attn => attn => norm => residual => pre_mlp => mlp => norm => residual => output
-        # WERSA attention requires original input
-
-        """
+        """Apply attention and MLP residual branches; empty norm slots are identity ops."""
         self.stream.init(x)
         if self.sockets["self_attn"].components:
             with self.stream.branch() as s:
@@ -159,44 +93,90 @@ class TransformerBlock(MatformerModule):
         self.stream.apply("layer_output")
         return self.stream.exit()
 
+    def build_component(self, slot, variant=None, preferred=None, constraints=None, **overrides):
+        """Instantiate the registered module for each slot (attn/norm/mlp) or None if disabled."""
+        lc, cfg = self.layer_config, self.config
+        if slot in self.NORM_SLOTS:
+            v = lc.normalization if variant is None else variant
+            if v in (None, "nope"):
+                return None
+            category, kw = "norm", _norm_kwargs(cfg)
+        elif slot == "self_attn":
+            v = lc.sequence_mixer if variant is None else variant
+            if v in (None, "nope"):
+                return None
+            category, kw = "sequence_mixer", {
+                "config": lc.sequence_mixer_config, "hidden_size": cfg.hidden_size,
+                "layer_idx": self.layer_idx, "cache": self.cache, "is_causal": cfg.is_causal,
+                "is_hybrid": cfg.training_objective == "hybrid", "device": self.device,
+            }
+        elif slot == "mlp":
+            v = lc.ffn_activation if variant is None else variant
+            if v in (None, "nope"):
+                return None
+            category, kw = "mlp", {
+                "hidden_size": cfg.hidden_size, "ffn_factor": cfg.ffn_factor, "bias": lc.mlp_bias,
+            }
+        else:
+            raise KeyError(f"Unknown TransformerBlock slot '{slot}'")
+
+        return registry.create(category, v, preferred=preferred, constraints=constraints, **{**kw, **overrides})
+
+    def replace_component(self, slot, component=None, *, variant=None, preferred=None,
+                          constraints=None, weights="transfer", **overrides):
+        """Replace the slot with a module (either given or supplied by registry) or disable it"""
+        has_build_args = any(x is not None for x in (variant, preferred, constraints)) or bool(overrides)
+        if isinstance(component, nn.Module):
+            new_comp = component
+        elif component in (None, "nope") and not has_build_args:
+            new_comp = None
+        else:
+            v = component if isinstance(component, str) and variant is None else variant
+            new_comp = self.build_component(slot, variant=v, preferred=preferred, constraints=constraints, **overrides)
+        return self.replace_socket(slot, new_comp, weights=weights)
+
+
 class NakedTransformer(MatformerModule):
     """
     This transformer module misses the embedding as well as the "unembedding" layer.
     The reason is that is a Transformer meant to run only on "patches".
     It applies n transformer blocks as defined in the ModelConfig
-    """  
+    """ 
     # Stable parameter names
     norm: "param_name:norm"
     layers: "param_name:layers"
+
     def __init__(self, config: ModelConfig, cache=None, **kwargs):
         super().__init__()
         self.config = config
         self.cache = ensure_cache(cache)
         self.init_sockets(stream_type=config.stream_type)
-        
-        # bias only when explicitly disabled: RMSNorm kernels take no bias argument
-        norm_kwargs = {
-            "normalized_shape": config.hidden_size,
-            "eps": config.rms_norm_eps,
-            "elementwise_affine": getattr(config, "norm_affine", True)
-        }
-        if not getattr(config, "norm_bias", True):
-            norm_kwargs["bias"] = False
-        n = config.num_hidden_layers
-        self.schedule = config.layer_schedule or list(range(n)) #Can be used for looped transformers
-        self.layers = nn.ModuleList([
-            TransformerBlock(config=config, layer_idx=i, cache=self.cache) for i in range(n)])
-        for i, layer in enumerate(self.layers):
-            self.register_socket(f"layer_{i}", layer)           
-        if getattr(config, "final_norm", True) and not is_disabled_component(config.default_layer["normalization"]):
-            self.register_socket("final_norm",
-                registry.create("norm", config.default_layer["normalization"], **norm_kwargs),
-                attr="norm")
-        else:
-            self.add_socket("final_norm")
-            self.sockets["final_norm"].attr = "norm"
 
+        n = config.num_hidden_layers
+        self.schedule = config.layer_schedule or list(range(n))  # Supports looped transformers
+        self.layers = nn.ModuleList([
+            TransformerBlock(config=config, layer_idx=i, cache=self.cache) for i in range(n)
+        ])
+        for i, layer in enumerate(self.layers):
+            self.register_socket(f"layer_{i}", layer)
+
+        norm_type = config.default_layer["normalization"]
+        final_norm = (
+            registry.create("norm", norm_type, **_norm_kwargs(config))
+            if getattr(config, "final_norm", True) and norm_type not in (None, "nope")
+            else None
+        )
+        self.register_socket("final_norm", final_norm, attr="norm")
         self.add_socket("before_unembed")
+
+    def forward(self, x, start=None, stop=None, skip_final_norm=False, **kwargs):
+        self.stream.init(x)
+        for i in cut(self.schedule, start, stop):
+            self.stream.apply(f"layer_{i}", **kwargs)
+        if not skip_final_norm:
+            self.stream.apply("final_norm")
+            self.stream.apply("before_unembed")
+        return self.stream.exit()
 
     def replace_layer(self, layer_idx: int, layer_config=None, module: Optional[nn.Module] = None,
                       weights: str = "transfer"):
@@ -205,15 +185,17 @@ class NakedTransformer(MatformerModule):
         idx = layer_idx + n if layer_idx < 0 else layer_idx
         if not (0 <= idx < n):
             raise IndexError(f"Layer index {layer_idx} out of range for {n} layers")
+
         old_layer = self.layers[idx]
         if module is not None:
             new_layer = module
         else:
             if isinstance(layer_config, dict):
-                base = self.config.get_layer_config(idx).asdict()
                 from matformer.dataclasses.matformer_config import deep_merge
+                base = self.config.get_layer_config(idx).asdict()
                 layer_config = LayerConfig.from_dict(deep_merge(base, layer_config))
             new_layer = TransformerBlock(config=self.config, layer_idx=idx, cache=self.cache, layer_config=layer_config)
+
         report = transfer_module_weights(old_layer, new_layer, mode=weights, fallback_owner=self)
         self.layers[idx] = new_layer
         sock = self.sockets[f"layer_{idx}"]
@@ -221,14 +203,3 @@ class NakedTransformer(MatformerModule):
         sock.components[pos] = new_layer
         self.invalidate_mappings()
         return report
-
-    def forward(self, x, start=None, stop=None, skip_final_norm=False, **kwargs):
-        self.stream.init(x)
-        for i in cut(self.schedule, start, stop):
-            name = f"layer_{i}"
-            self.stream.apply(name, **kwargs)
-        if not skip_final_norm:
-            self.stream.apply("final_norm")
-            self.stream.apply("before_unembed")
-        return self.stream.exit()
-

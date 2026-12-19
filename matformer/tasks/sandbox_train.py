@@ -6,7 +6,7 @@ from matformer.matformer_registry import accelerator, registry
 from matformer.tasks.task import MatformerTask, TaskConfig
 from matformer.matformer_configs import MatformerConfigs
 from matformer.training.matformer_trainer import MatformerTrainer
-
+from matformer.training.utils import optimizer_state_to_device
 @registry.register_dataclass("task", "sandbox_train")
 @dataclass
 class SandboxTrainConfig(TaskConfig):
@@ -51,7 +51,7 @@ class SandboxTrain(MatformerTask):
             p.grad = None
         raw.to('cpu')
         for opt in t.optimizers:
-            MatformerTrainer._optimizer_state_to_device(opt, 'cpu')
+            optimizer_state_to_device(opt, 'cpu')
 
         # 3. Drop the DDP wrapper (see notes)
         self._raw_model = raw
@@ -93,7 +93,7 @@ class SandboxTrain(MatformerTask):
             for name in self._forward_methods:
                 t.model.mark_forward_method(name)
             for opt in t.optimizers:
-                MatformerTrainer._optimizer_state_to_device(opt, self._device)
+                optimizer_state_to_device(opt, self._device)
             self._raw_model = None
         if self.snapshot_path is not None:
             self.fabric.barrier()  # nobody is still reading the snapshot

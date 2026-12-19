@@ -27,6 +27,7 @@ from matformer.interface.server.jobs import Resources, Slots
 from matformer.interface.commands.sysinfo import RegCommands, SysCommands
 from matformer.tasks.task import MatformerTask, TaskConfig
 from matformer.training.matformer_trainer import MatformerTrainer
+from matformer.training.utils import num_classes_targets
 from matformer.utils import env_variables
 from matformer.utils.presentations.progress import MatformerProgress, natural_sort_key, progress
 from matformer.utils.tensor_stats import compute_tensor_stats, safe_quantile
@@ -179,7 +180,7 @@ def test_plugin_only_trainer_setup_checkpoint_without_model_config(tmp_path, mon
     trainer.fabric = SimpleNamespace(print=lambda *a, **k: None)
     trainer._setup_checkpoint()
     assert isinstance(trainer.checkpoint_holder, FakeHolder)
-    assert trainer._num_classes_targets() == [plugin_cfg]
+    assert num_classes_targets() == [plugin_cfg]
 
     # Also test without checkpoint (from scratch, still no model attribute) -> holder is None, no crash
     training_cfg.checkpoint = None

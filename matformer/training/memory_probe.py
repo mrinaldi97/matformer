@@ -12,7 +12,7 @@ from matformer.matformer_wrapper import MatformerModelWrapper
 from matformer.logging import run_dir_for
 from matformer.utils import env_variables
 from matformer.utils.gpu import accelerator
-
+from matformer.training.utils import optimizer_state_to_device
 
 def _unwrap_model(model):
     target = model
@@ -423,7 +423,7 @@ def probe_memory(
                     p.copy_(saved.to(p.device))
                 for opt, state in zip(trainer.optimizers, moments):
                     opt.load_state_dict(state)
-                    trainer._optimizer_state_to_device(opt, trainer.fabric.device)
+                    optimizer_state_to_device(opt, trainer.fabric.device)
         snapshot = moments = None
     finally:
         target.strict_steps = False

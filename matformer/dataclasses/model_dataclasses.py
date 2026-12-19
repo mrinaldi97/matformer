@@ -41,12 +41,6 @@ from matformer.dataclasses.matformer_config import MatformerConfig, MatformerMul
 from matformer.matformer_registry import registry
 from matformer.utils.key_templates import matches_layer_pattern, parse_layer_spec
 
-DISABLED_COMPONENT_VALUES = frozenset({"", "nope", "none"})
-
-
-def is_disabled_component(value: Any) -> bool:
-    return value is None or (isinstance(value, str) and value.strip().lower() in DISABLED_COMPONENT_VALUES)
-
 @registry.register_dataclass("layer", "default", default=True)
 @dataclass
 class LayerConfig(MatformerConfig):
@@ -67,7 +61,7 @@ class LayerConfig(MatformerConfig):
         if self.mlp_bias is None:
             self.mlp_bias = self.bias
         smc = self.sequence_mixer_config
-        if is_disabled_component(self.sequence_mixer):
+        if self.sequence_mixer=="nope":
             self.sequence_mixer_config = {}
             return
         if isinstance(smc, MatformerConfig):

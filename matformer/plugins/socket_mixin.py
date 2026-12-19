@@ -34,11 +34,11 @@ def transfer_module_weights(old_module, new_module, mode="transfer", fallback_ow
 
 
 class Socket:
-    def __init__(self, name, owner):
+    def __init__(self, name, owner, attr=None):
         self.name = name
-        self.owner = owner        
-        self.address = name                        
-        self.attr = None
+        self.owner = owner
+        self.address = name
+        self.attr = attr
         self.components, self.visits = [], 0
 
     def structural_index(self):
@@ -99,16 +99,20 @@ class SocketMixin:
         self.stream = registry.create("stream", stream_type)
         self.stream.bind(self.sockets)
 
-    def add_socket(self, name):
-        self.sockets[name] = Socket(name, owner=self)
+    def add_socket(self, name, attr=None):
+        self.sockets[name] = Socket(name, owner=self, attr=attr)
 
     def register_socket(self, name, component, attr=None):
-        """Structural component. attr is the attribute name on self, i.e. the checkpoint key."""
+        """Structural component. attr is the attribute name on self, i.e. the checkpoint key.
+        Passing component=None registers an empty (identity) socket while reserving `attr`."""
         if name not in self.sockets:
-            self.add_socket(name)
+            self.add_socket(name, attr=attr)
+        elif attr:
+            self.sockets[name].attr = attr
+        if component is None:
+            return
         if attr:
             setattr(self, attr, component)
-            self.sockets[name].attr = attr
         self.sockets[name].add(component)
 
     def replace_socket(self, name, component, weights="transfer", ref=None):
